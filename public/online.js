@@ -206,6 +206,8 @@ const makeOnline = app => {
     guest(id) { if (!lobby) send({ t: 'guest', id }); },
     // Say one of the ready-made lines. Only its number is sent.
     line(i) { if (state !== 'in' || strange() || performance.now() - lined < 1600) return false; lined = performance.now(); send({ t: 'line', i }); return true; }, get company() { return state === 'in' && !strange() && riders.size; },
+    // From the Share page: make sure there is a group, then send its link.
+    async invite() { if (!strange()) await (code ? share() : act.start({})); },
     meet, send, say, dig(m) { if (state === 'in' && !strange()) send({ t: 'dig', ...m }); }, get pub() { return pub; }, me: () => me, names: () => new Map([...riders.values()].map(r => [r.n, r.name])), flags: () => new Map([...riders.values()].map(r => [r.n, r.look?.flag])),
     changed, finish, show, events, leave: () => quit(), get joined() { return state === 'in'; }, get others() { return riders.size; }, board: () => code ? others().map(r => ({ name: r.name, points: r.final?.points ?? r.at?.points ?? 0, colour: colour(r.n) })) : [], draw: () => draw(true), get code() { return code; }, get lobby() { return !!lobby; }, get private() { return strange() ? '' : code; },
     menu: { title: 'Ride with friends', note: () => pub ? `On ${pub.name}` : lobby ? 'On the shared mountain' : code ? riders.size ? `${riders.size + 1} riding` : 'Waiting for friends' : 'Off', html, wire }

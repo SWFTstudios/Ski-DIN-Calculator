@@ -1,5 +1,6 @@
 // Accounts: emailed sign-in, saved profiles and the public profile page. Only hashes of tokens and codes are stored.
 import { clips, isRaw, publicClips, removeAll, serve } from './clips.js';
+import { all, beta, isTester, join, review } from './feedback.js';
 import { gallery } from './gallery.js';
 import { hook, isPro, pay, selling } from './pay.js';
 import { strangers } from './room.js';
@@ -18,7 +19,7 @@ const plain = o => !!o && typeof o === 'object' && !Array.isArray(o);
 const RESERVED = new Set(['admin', 'administrator', 'support', 'help', 'laps', 'steez', 'official', 'staff', 'moderator', 'security', 'root', 'me', 'api']);
 
 const parse = d => { try { return d ? JSON.parse(d) : null; } catch { return null; } };
-const mine = (u, pro) => ({ id: u.id, pro, email: u.email, handle: u.handle, public: !!u.public, held: !!u.held, owner: u.role === 'owner', rev: u.rev, data: parse(u.data) });
+const mine = async (env, u) => ({ id: u.id, pro: await isPro(env, u.id), beta: await isTester(env, u.id), email: u.email, handle: u.handle, public: !!u.public, held: !!u.held, owner: u.role === 'owner', rev: u.rev, data: parse(u.data) });
 
 // The colours and clothes of a rider someone else sent, with everything else dropped.
 export function publicLook(p) {
@@ -73,6 +74,7 @@ async function login(env, url, body, now) {
   const rid = random(16), token = random(32), code = sixDigits();
   await db.batch([db.prepare('INSERT INTO sends VALUES (?, ?)').bind(key, now),
     db.prepare('INSERT INTO logins (rid, token_hash, code_hash, email, expires) VALUES (?, ?, ?, ?, ?)').bind(rid, await sha(token), await sha(rid + code), email, now + LINK_LIFE)]);
+  if (body.beta === true) await db.prepare('UPDATE logins SET beta = 1 WHERE rid = ?').bind(rid).run();
   try { await sendMail(env, email, `${url.origin}/play#signin=${token}`, code); }
   catch (e) { // log the reason, never the address
     console.error('sign-in email failed', e?.code || e?.name); await db.prepare('DELETE FROM logins WHERE rid = ?').bind(rid).run();
@@ -83,16 +85,17 @@ async function login(env, url, body, now) {
 
 async function verify(env, body, now) {
   const db = env.DB; let row = null;
-  if (typeof body.token === 'string') row = await db.prepare('DELETE FROM logins WHERE token_hash = ? AND expires > ? RETURNING email').bind(await sha(body.token), now).first();
+  if (typeof body.token === 'string') row = await db.prepare('DELETE FROM logins WHERE token_hash = ? AND expires > ? RETURNING email, beta').bind(await sha(body.token), now).first();
   else if (typeof body.rid === 'string' && /^\d{6}$/.test(body.code)) { // five guesses per email sent
     const t = await db.prepare('UPDATE logins SET tries = tries + 1 WHERE rid = ? AND tries < 5 AND expires > ? RETURNING code_hash').bind(body.rid, now).first();
-    if (t && t.code_hash === await sha(body.rid + body.code)) row = await db.prepare('DELETE FROM logins WHERE rid = ? RETURNING email').bind(body.rid).first();
+    if (t && t.code_hash === await sha(body.rid + body.code)) row = await db.prepare('DELETE FROM logins WHERE rid = ? RETURNING email, beta').bind(body.rid).first();
   }
   if (!row) return fail('expired', 401);
   await db.prepare('INSERT INTO users (id, email, created) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING').bind(random(12), row.email, now).run();
   const user = await db.prepare('SELECT * FROM users WHERE email = ?').bind(row.email).first(), s = random(32);
   await db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').bind(await sha(s), user.id, now + SESSION_LIFE).run();
-  return json({ user: mine(user, await isPro(env, user.id)) }, 200, cookie(s, SESSION_LIFE / 1000));
+  if (row.beta) await join(env, user.id, now); // they opened the email, so the address is really theirs
+  return json({ user: await mine(env, user) }, 200, cookie(s, SESSION_LIFE / 1000));
 }
 
 // Who is signed in, or nothing.
@@ -117,22 +120,25 @@ export async function api(req, env) {
     try { body = JSON.parse(t || '{}'); } catch { return fail('json'); } if (!plain(body)) return fail('json');
     }
   }
-  if (req.method === 'POST' && ['login', 'link', 'verify', 'report', 'owner'].includes(path)) {
+  if (req.method === 'POST' && ['login', 'link', 'verify', 'report', 'owner', 'stars'].includes(path)) {
     if (!(await env.LIMIT.limit({ key: `${path}:${req.headers.get('cf-connecting-ip')}` })).success) return fail('slow', 429);
+    if (path === 'stars') return /^[0-9a-f]{32}$/.test(body.key) ? review(env, body, await sha(body.key), now) : fail('json');
     if (path === 'report') return report(env, user, body, now, url.origin);
     if (path === 'owner') return user ? claimOwner(env, user, await sha(String(body.code || '').trim())) : fail('signed_out', 401);
     if (path === 'login') return login(env, url, body, now); if (path === 'verify') return verify(env, body, now);
     const l = await db.prepare('SELECT email FROM logins WHERE token_hash = ? AND expires > ?').bind(await sha(String(body.token)), now).first(); return l ? json(l) : fail('expired', 401);
   }
   if (path.startsWith('pay/')) return (await env.LIMIT.limit({ key: `pay:${req.headers.get('cf-connecting-ip')}` })).success ? pay(req, env, path, user, body, now, url.origin) : fail('slow', 429);
-  if (get && path === 'me') return json({ user: user ? mine(user, await isPro(env, user.id)) : null, pay: selling(env), ...strangers(env) ? { shared: true } : {} }); // shared: the shared mountain is open (lobby.js)
+  if (get && path === 'me') return json({ user: user ? await mine(env, user) : null, pay: selling(env), ...strangers(env) ? { shared: true } : {} }); // shared: the shared mountain is open (lobby.js)
   if (get && path.startsWith('clip/')) return serve(req, env, path, user);
   if (path === 'gallery' || path.startsWith('gallery/')) return gallery(req, env, path, user, body, now, url);
   if (!user) return fail('signed_out', 401);
   if (path === 'clips' || path === 'projects' || path.startsWith('clips/')) return clips(req, env, path, user, body, now);
   if (path === 'blocks' || path.startsWith('blocks/')) return blocks(env, req.method, path, user, body, now);
   if (path === 'review') { if (user.role !== 'owner') return fail('missing', 404); return get ? queue(env) : req.method === 'POST' ? moderate(env, user, body, now) : fail('missing', 404); }
+  if (get && path === 'feedback') return user.role === 'owner' ? all(env) : fail('missing', 404);
   switch (`${req.method} ${path}`) {
+    case 'PUT beta': return beta(env, user, body, now);
     case 'POST appeal': return appeal(env, user, body, now, url.origin);
     case 'PUT data': {
       if (!plain(body.data) || !plain(body.data.p) || !plain(body.data.g) || !Number.isInteger(body.rev)) return fail('json');

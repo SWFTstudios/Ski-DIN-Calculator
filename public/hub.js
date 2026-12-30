@@ -53,6 +53,7 @@ const ACCOUNT = makeAccount({
   redraw: () => redrawAll(), sheet: h => openSheet(h), close: () => shut(), home: () => { if (!S.ready && S.intro) editSheet(); }, signedIn: () => { if (!S.intro) { S.intro = true; save(); } if (location.hash === '#me') route(); else location.hash = 'me'; if (!S.ready) editSheet(); },
   claim: async (from, to) => { SCAN.claim(from, to); await CLIPS.claim(from, to); clips.forEach(c => { if ((c.owner || '') === from) c.owner = to; }); }, cloud: () => CLOUD.refresh(), safety: () => SAFETY.banner(), wipe: () => [KEY, GEARKEY].forEach(k => localStorage.removeItem(k))
 });
+const SHARING = makeSharing({ user: () => ACCOUNT.user(), tester: on => ACCOUNT.tester(on), signIn: () => ACCOUNT.signIn('', true), call: (...a) => ACCOUNT.call(...a), invite: () => ONLINE.invite() });
 const STAT = ['Not yet', 'Learning', 'Landed'];
 const st = id => S.status[id] || 0, sportTricks = () => all.filter(t => t.sport === S.sport);
 
@@ -1006,6 +1007,7 @@ const MENU={
     wire:el=>{$('toNews').onclick=()=>handOver(showNews);el.querySelectorAll('[data-version]').forEach(b=>b.onclick=()=>handOver(was=>LIVE.show(+b.dataset.version,()=>{rideOptions('news');goOn=was;})));}},
   academy:{title:'Lessons',note:()=>SCHOOL.on?'Leave or change lesson':'STEEZ! Academy',html:()=>`<p>Short lessons you ride yourself, from pushing off to your first rail.</p><a class="btn main" href="#learn" data-leave>All lessons</a>${SCHOOL.busy?'<a class="btn" href="#ride" data-leave>Leave the lesson and ride</a>':''}`},
   online:ONLINE.menu,
+  share:{title:'Share',note:()=>'',html:()=>SHARING.html(),wire:el=>SHARING.wire(el)},
   contests:{title:'Contests',show:()=>!!CONTEST?.menu.show(),note:()=>CONTEST.menu.note(),html:()=>CONTEST.menu.html(),wire:(el,redraw)=>CONTEST.menu.wire(el,redraw)},
   ghosts:{...GHOSTS.menu,show:()=>!SCHOOL.busy&&!PARTY.on},
   riders:{...GUESTS.menu,show:()=>!SCHOOL.busy&&!PARTY.on},
@@ -1124,7 +1126,7 @@ const DOORS={
   calls:['Your phone','Texts from the crew, favors and dares for cash',['texts','favors','patrol','people','kit','dares']],
   mountain:['Mountain','Pick your mountain, set the weather, drop in',['mountain','map','finds','weather','gallery','worlds','parks','practice','hill']],
   contests:['Contests','Slopestyle, pipe and races. Go get that podium',['contests']],
-  friends:['Friends','Ride with the homies, online or on one screen',['online','ghosts','riders','party','match']],
+  friends:['Friends','Ride with the homies, online or on one screen',['online','share','ghosts','riders','party','match']],
   film:['Film','Watch your best lines and cut your own edit',['record','film']],
   rider:['Rider','Skis or board, your flag, as much help as you like',['aid','rider','flag','colors']],
   learn:['Learn','New here? From your first turn to your first rail',['academy','news','help']],
@@ -1135,7 +1137,7 @@ const doorOf=k=>Object.keys(DOORS).find(d=>DOORS[d][2].includes(k))||'settings';
 const pagesOf=d=>[...DOORS[d][2],...d==='settings'?Object.keys(MENU).filter(k=>!Object.values(DOORS).some(x=>x[2].includes(k))):[]].filter(k=>MENU[k]&&(!MENU[k].show||MENU[k].show()));
 let menuPage='';
 // Tiles on the front of the menu that are a page or another part of the app: their words, and the picture that stands for them.
-const TILES={skills:{pic:'superstar'},crew:{pic:'freeway'},online:{title:'Ride online',pic:'door-friends'},party:{pic:'laps'},ghosts:{pic:'freeway'},match:{pic:'superstar'}};
+const TILES={skills:{pic:'superstar'},crew:{pic:'freeway'},online:{title:'Ride online',pic:'door-friends'},party:{pic:'laps'},ghosts:{pic:'freeway'},share:{pic:'copper'},match:{pic:'superstar'}};
 const LINKS={gear:{title:'Gear'},tricks:{title:'Trick tips'},me:{title:'Me'}};
 // What is new in a section, for its card.
 const MOTION=matchMedia('(prefers-reduced-motion: reduce)');
@@ -1152,7 +1154,7 @@ function rideOptions(first=''){
       <div class="sides" role="group" aria-label="Menu for"${SCHOOL.busy?' hidden':''}></div>
       <section class="window"><div class="modes" aria-label="Who you are playing with"></div>
         <button data-shut class="main">Keep riding</button>
-        <div class="extras">${PARTY.on?'':'<button id="lookOn">Look around</button>'}<button id="goTop">${CONTEST?.on?'Start over':'Restart run'}</button></div></section>
+        <div class="extras">${PARTY.on?'':'<button id="lookOn">Look around</button>'}<button data-page="share">Share</button><button id="goTop">${CONTEST?.on?'Start over':'Restart run'}</button></div></section>
       <nav aria-label="Menu"></nav></div>
     <section class="menuSide" aria-labelledby="menuTitle"><div class="menuPic" aria-hidden="true"></div><div class="menuHead"><button id="menuBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7"/></svg><span>Back</span></button><div><h2 id="menuTitle"></h2><p id="menuLine"></p></div></div><div class="sideWindow"><button data-shut class="main">Keep riding</button></div><div class="menuTabs" role="group" aria-label="Pages"></div><div class="menuPage" id="menuPage" tabindex="-1"></div></section>
     <div class="lookBar"><button id="lookBack">Back</button><button id="lookCircle"></button><button id="lookShot" class="main">Take a photo</button><small></small></div></div>`);
@@ -1213,7 +1215,7 @@ function rideOptions(first=''){
       else{leaving=false;if(d.mode==='leave'){ONLINE.leave();side='solo';}modes();deal();drawName();}
     }
     else if(d.door){if(menuPage==='@more')under='@more';else{under='';cameFrom=`[data-door="${d.door}"]`;}hubOf='';const list=pagesOf(d.door);open(d.door==='controls'&&padOn?'controller':list.length>2?'@'+d.door:list[0]);page.focus({preventScroll:true});}
-    else if(d.page||d.go){const k=d.page||d.go, front=b.closest('nav');if(front){cameFrom=`[data-page="${k}"]`;hubOf=under='';}else if(menuPage==='@more'){under='@more';hubOf='';}else if(b.closest('#crewPage'))hubOf='online';/* Back goes to your group again */else if(hubOf!=='@'+doorOf(k))hubOf='';open(k);if(front||root.querySelector('.menuTabs').hidden||b.closest('.hub'))page.focus({preventScroll:true});else tabs.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});}
+    else if(d.page||d.go){const k=d.page||d.go, front=b.closest('nav');if(front){cameFrom=`[data-page="${k}"]`;hubOf=under='';}else if(menuPage==='@more'){under='@more';hubOf='';}else if(b.closest('#crewPage'))hubOf='online';/* Back goes to your group again */else if(b.closest('#sharePage'))hubOf='share';else if(hubOf!=='@'+doorOf(k))hubOf='';open(k);if(front||root.querySelector('.menuTabs').hidden||b.closest('.hub'))page.focus({preventScroll:true});else tabs.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});}
     else if(d.set&&b.getAttribute('aria-pressed')!=='true')change(d.set,d.to);
     else if('leave' in d){goOn=false;shut();}
   };
