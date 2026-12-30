@@ -499,7 +499,8 @@ function drawTricks(){
   const focus=pool.find(t=>st(t.id)===1)||byId[S.sport==='ski'?'rail':'b-board'];
   $('upnext').innerHTML=any?'':`<button data-open="${focus.id}"><small>${st(focus.id)===1?'CONTINUE':'3D BREAKDOWN'}</small><strong>${focus.name}</strong><span>Watch ${chapters(focus).length} steps →</span>
 </button>`;
-  document.querySelector('#v-tricks .trailChoices summary').textContent =
+  const browse = document.querySelector('#v-tricks .trailChoices summary');
+  if (browse) browse.textContent =
     [FIND.TYPES[f.type], FIND.PLACES[f.place]].filter(Boolean).join(' · ') || 'Browse by trick or terrain';
   $('count').innerHTML=`<b>${ts.length} trick${ts.length===1?'':'s'}</b>${any?'':` <span>${landed} landed</span>`}`;
   $('academyCard').innerHTML=any?'':SCHOOL.card();$('tipAid').textContent=AID;
@@ -1119,7 +1120,7 @@ const MENU={
   screen:{title:'Full screen',note:()=>document.fullscreenElement?'On':'',show:()=>!installed()||FULL.on(),
     html:()=>FULL.can?`<button id="fill" class="main">${FULL.on()?'Leave full screen':'Go full screen'}</button>${desk?'<small>Press Escape to leave it at any time. Your ride carries on.</small>':''}`:`<p>Put the game on your Home Screen and it opens without the browser bars.</p>
       <ol><li>Tap the Share button, the square with an arrow, next to the web address or at the bottom.</li><li>Choose <b>Add to Home Screen</b>. You may need to scroll, or tap <b>More</b>.</li><li>Leave <b>Open as Web App</b> on if you see it, then tap <b>Add</b>.</li></ol>
-      <p>${ACCOUNT.user()?'Sign in again there to bring your tricks and rider with you.':'It starts fresh there. To bring your tricks and rider with you, <a href="#me" data-leave>sign in on the Me tab</a> first, then sign in there too.'}</p>`,
+      <p>${ACCOUNT.user()?'Sign in again there to bring your tricks and rider with you.':'It starts fresh there. To bring your tricks and rider with you, <a href="#me" data-leave>sign in under Rider</a> first, then sign in there too.'}</p>`,
     wire:()=>{if(FULL.can)$('fill').onclick=async()=>{await FULL.toggle();goOn=true;shut();};}}
 };
 function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}W?.resetRun(spot,S.line??0,!!S.startSwitch);shut();}
@@ -1141,7 +1142,7 @@ const pagesOf=d=>[...DOORS[d][2],...d==='settings'?Object.keys(MENU).filter(k=>!
 let menuPage='';
 // Tiles on the front of the menu that are a page or another part of the app: their words, and the picture that stands for them.
 const TILES={skills:{pic:'superstar'},crew:{pic:'freeway'},online:{title:'Ride online',pic:'door-friends'},party:{pic:'laps'},ghosts:{pic:'freeway'},share:{pic:'copper'},match:{pic:'superstar'}};
-const LINKS={gear:{title:'Gear'},tricks:{title:'Trick tips'},me:{title:'Me'}};
+const LINKS={gear:{title:'Gear'},tricks:{title:'Trick tips'},me:{title:'My player'}};
 // What is new in a section, for its card.
 const MOTION=matchMedia('(prefers-reduced-motion: reduce)');
 const LATELY={story:'story',calls:'texts',mountain:'weather',contests:'contests',friends:'online',film:'film',rider:'rider'};
@@ -1176,7 +1177,9 @@ function rideOptions(first=''){
   const peek=()=>{const cv=root.querySelector('nav canvas');if(cv)PICK?.peek(cv).then(ok=>{if(ok)cv.classList.add('ready');}).catch(e=>console.warn(e));};
   // The pages of a section as tiles, the first one biggest. Each says what it is set to now.
   const hubHtml=door=>{
-    const list=door==='more'?DECK.MORE[side].map(tileOf).filter(Boolean):pagesOf(door).map(k=>{const m=MENU[k];let note='';try{note=m.note?.()||'';}catch{}return {kind:'page',id:k,title:m.title,line:DECK.SAY[k],note,door,hill:hillPic};}), big=door!=='more'&&list.shift(), put=(t,i,size)=>DECK.card(t.id,i,{...t,size},esc);
+    const list=door==='more'?DECK.MORE[side].map(tileOf).filter(Boolean):pagesOf(door).map(k=>{const m=MENU[k];let note='';try{note=m.note?.()||'';}catch{}return {kind:'page',id:k,title:m.title,line:DECK.SAY[k],note,door,hill:hillPic};});
+    if(door==='rider')list.unshift(...(DECK.RIDER_LINKS || ['go:gear','go:me']).map(k=>({...tileOf(k),door})));
+    const big=door!=='more'&&list.shift(), put=(t,i,size)=>DECK.card(t.id,i,{...t,size},esc);
     return `<div class="hub">${big?put(big,0,'big'):''}<div class="slabs" style="--n:${list.length}">${list.map((t,i)=>put(t,i+1,'slab')).join('')}</div></div>`;};
   // A page of settings: each choice in a pane of its own, with the words that belong to it.
   const cells=()=>{const own=[...page.children], heads=own.filter(e=>e.matches('fieldset,label'));if(heads.length<2||own.some(e=>e.matches('div,section,form')))return;let cell=null;const grid=document.createElement('div');grid.className='setGrid';
@@ -1320,7 +1323,7 @@ function drawMe() {
   ${stats(S.sport, S.status)}
   </details>${card('bag', 'Bag of tricks', icons.book)}
   ${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Mark a trick as landed and it goes in here. Practise the timing in Free Ride.</p><button data-quick class="main">Add what I can already do</button>'}${landed.length ? '<p><button data-quick>Add more</button></p>' : ''}
-  </details>${card('gear', 'My gear', icons.gear)}
+  </details>${card('gear', 'Gear', icons.gear)}
   <dl class="facts">${facts.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl><div class="appRow"><a class="btn" href="#gear">Wardrobe</a><a class="btn" href="#rig">${S.sport === 'ski' ? 'My skis' : 'My board'}</a>${S.sport === 'ski' ? '<a class="btn" href="#setup">Ski setup</a>' : ''}</div>
   </details>${card('clips', 'My clips', 'M3 5h13v14H3zM16 10l6-4v12l-6-4')}
   ${clipGrid(myClips()) || '<p class="soft">Open any trick to add a video or photo.</p>'}${CLOUD.projects.all().length ? `<h2>Projects</h2><ul class="projects">${CLOUD.projects.all().map(p => `<li><span><b translate="no">${esc(p.name || 'My line')}</b><small>${new Date(p.at).toLocaleDateString()}, ${(p.size / 1e6).toFixed(1)} MB</small></span><button data-project="${p.id}">Open</button><button data-unproject="${p.id}">Delete</button></li>`).join('')}</ul>` : ''}${ACCOUNT.user() ? `<label class="tick" style="margin-top:12px"><input type="checkbox" id="backup" ${S.backup ? 'checked' : ''}>Back up my clips</label><p class="soft">Backups are private and use your data plan. We remove hidden location details first. <span id="cloudState" role="status">${esc(CLOUD.status())}</span></p>${CLOUD.room() ? `<meter class="room" min="0" max="${CLOUD.room().total}" high="${CLOUD.room().total * .9}" value="${CLOUD.room().used}" aria-label="Space used in your account"></meter>` : ''}` : ''}</details>
@@ -1355,7 +1358,7 @@ $('v-me').addEventListener('click', e => { if (e.target.closest('#fullHow')) ope
 let hatOff = true; // the Hair section shows a bare head and face, so the cut can be seen
 let fitting = false, tuning = false, rigging = false, rail = 'kit', peeled = false; // peeled: the Body section shows the rider in the base layer, to see the shape itself
 // The title and the switch are the same on both halves and never move; only what is under them changes.
-const gearTop = on => SQUAD?.as ? `<div class="row gearTop"><h1>${SQUAD.name}’s kit</h1><a class="btn main" href="#ride">Done</a></div>` : inShop ? `<div class="row gearTop"><h1>${LODGE.name}</h1><a class="btn main" href="#ride">Leave the shop</a></div>` : `<div class="row gearTop"><h1>Gear</h1><nav class="gearTabs" aria-label="Gear">${[['gear', 'Wardrobe'], ['rig', S.sport === 'board' ? 'My board' : 'My skis'], ['setup', 'Ski setup']].map(([k, n]) => `<a href="#${k}"${k === on ? ' aria-current="page"' : ''}>${glyph(k === 'gear' ? 'M8 3q4 6 8 0l6 4-3 5-2-1v10H7V11l-2 1-3-5z' : k === 'rig' ? icons.mountain : icons.gear)}${n}</a>`).join('')}</nav></div>`;
+const gearTop = on => SQUAD?.as ? `<div class="row gearTop"><h1>${SQUAD.name}’s kit</h1><a class="btn main" href="#ride">Done</a></div>` : inShop ? `<div class="row gearTop"><h1>${LODGE.name}</h1><a class="btn main" href="#ride">Leave the shop</a></div>` : `<div class="row gearTop"><h1>Gear</h1><a class="btn" href="#me">‹ Rider</a><nav class="gearTabs" aria-label="Gear">${[['gear', 'Wardrobe'], ['rig', S.sport === 'board' ? 'My board' : 'My skis'], ['setup', 'Ski setup']].map(([k, n]) => `<a href="#${k}"${k === on ? ' aria-current="page"' : ''}>${glyph(k === 'gear' ? 'M8 3q4 6 8 0l6 4-3 5-2-1v10H7V11l-2 1-3-5z' : k === 'rig' ? icons.mountain : icons.gear)}${n}</a>`).join('')}</nav></div>`;
 const RAILS = { kit: 'Skins', body: 'Body', hair: 'Hair', hat: 'Hats', cut: 'Tops', legs: 'Pants', hands: 'Gloves', boots: 'Boots', face: 'Face', art: 'Graphics', extras: 'Extras', lodge: LODGE.name, kiosk: 'KIOSK', camera: 'Cameras' }, ALSO = { cut: ['cut', 'fit'], face: ['head', 'face', 'eyes'] };
 const picture = id => { const i = WARDROBE.PICTURES.indexOf(id), rows = Math.ceil(WARDROBE.PICTURES.length / 8); return `<span class="pic" aria-hidden="true" style="background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%"></span>`; };
 const swatches = (key, label, on) => `<fieldset class="tint"><legend class="lab">${label}</legend><div class="cols">${[...new Set([on, ...COL[key]])].filter(Boolean).map((c, i) => `<label style="--c:${c}"><input type="radio" name="tint-${key}" value="${c}" aria-label="${label} ${i + 1}" ${c === on ? 'checked' : ''}></label>`).join('')}</div></fieldset>`;
@@ -1567,7 +1570,7 @@ function route() { if(location.hash!=='#ride'){if(BUILD?.on)BUILD.stop();if(REAL
   showEye(!!t&&direct);
   if(W&&studyFit&&(was==='trick')!==(v==='trick'))W.setMe(rider());
   if (t && t.sport !== S.sport) { S.sport = t.sport; save(); if (W) W.setMe(rider()); } draw[v](); teach(direct);
-  document.querySelectorAll('.dock a').forEach(a => a.getAttribute('href') === '#' + (coloring ? 'colors' : fitting || tuning || rigging ? 'gear' : v === 'trick' || v === 'learn' ? 'tricks' : v === 'u' ? '' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (!same || t || fitting + tuning * 2 + rigging * 4 !== wasGear) scrollTo(0, v === 'tricks' ? route.y || 0 : 0); $('slow').setAttribute('aria-pressed', false); if (v === 'ride' && !lesson && W && (borrowed || W.currentRun() === 'academy') && W.currentRun() !== (S.run || 'laps')) { borrowed = false; paused = false; goRun(S.run || 'laps'); } sync3d(); if (lesson) SCHOOL.begin(lesson); }
+  document.querySelectorAll('.dock a').forEach(a => a.getAttribute('href') === '#' + (coloring ? 'colors' : fitting || tuning || rigging ? 'me' : v === 'trick' || v === 'learn' ? 'tricks' : v === 'u' ? '' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (!same || t || fitting + tuning * 2 + rigging * 4 !== wasGear) scrollTo(0, v === 'tricks' ? route.y || 0 : 0); $('slow').setAttribute('aria-pressed', false); if (v === 'ride' && !lesson && W && (borrowed || W.currentRun() === 'academy') && W.currentRun() !== (S.run || 'laps')) { borrowed = false; paused = false; goRun(S.run || 'laps'); } sync3d(); if (lesson) SCHOOL.begin(lesson); }
 addEventListener('scroll', () => { if (view === 'tricks') route.y = scrollY; }, { passive: true });
 
 function redrawAll() {
