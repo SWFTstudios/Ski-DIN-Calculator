@@ -55,3 +55,50 @@ export function leg(w,v,rate){
   return {x:down?SPREAD*a:SPREAD*(1-back),z:down?mix(.12,-.22,a):mix(-.22,.12,back),lift:.13*lift,yaw:open,edge:drive,load:down?Math.sin(pi*a):0,pitch:.05*lift};
 }
 export const over=u=>Math.cos(2*pi*(u-.14)); // which ski carries you: +1 the left, -1 the right
+
+/* A hard push. Push, let go and push again (or keep tapping) and the next stroke is a hard one: the whole body goes into it, and it still works at
+   speeds where an easy push no longer catches the snow. Tapping faster than you can move your arms only asks for the next one. Every hard push costs
+   breath, and it comes back while you glide, so the first few are the strongest.
+   Strapped in on a board, or too fast for poles, your legs do it instead: sink, then spring up and forward. On the flat that is a small scoot.
+   Coming out of a dip or a hard turn, where the snow is already pushing back at you, standing up against it is real speed. That is pumping. */
+export const HARD={surge:0,strap:0,pumpT:0,hard:0,hardOn:0,wind:1,easedAt:9,easedOff:false,feltLoad:1,pumpMore:0,pumpS:0,gained:0};
+export const POLED=11.5; // m/s: past this the snow runs away under a pole faster than an arm can push it
+const AGAIN=.7, BUMPS=1.8, SINK=.42, RISE=.78, PUMP=.66; // the longest gap between two taps (from one roller to the next is longer), when the legs start and stop pushing, and seconds for one pump
+export const low=t=>t<=0?0:ease(t/SINK)*(1-ease((t-SINK)/(RISE-SINK))); // how far the legs are bent for it
+export const high=t=>t<=0?0:ease((t-SINK)/(RISE-SINK))*(1-ease((t-RISE)/(1-RISE)));
+/* Listens for the second tap. `can`: on the snow with the hands and feet free for it. */
+export function listen(p,gas,can,board,dt){
+  p.wind=Math.min(1,p.wind+.16*dt);p.easedAt+=dt;
+  if(gas<.25){if(!p.easedOff){p.easedOff=true;p.easedAt=0;}}
+  else if(gas>.6&&p.easedOff){
+    p.easedOff=false;
+    const legs=board||p.v>POLED;
+    if(can&&p.easedAt<(legs?BUMPS:AGAIN)){if(legs)p.pumpMore=1;else p.hard=1;}
+  }
+  if(!can)p.hard=p.hardOn=p.pumpMore=0;
+}
+const spend=p=>{const s=.4+.6*p.wind;p.wind=Math.max(0,p.wind-.22);return s;};
+/* One step of poling or skating hard, called once the clock has moved from `was`. */
+export function strokeOn(p,was,dt){
+  if(stroke(p.phase)<stroke(was)){p.hardOn=p.hard?spend(p):0;p.hard=0;}
+  p.surge+=((p.hard||p.hardOn&&stroke(p.phase)<.8?1:0)-p.surge)*(1-Math.exp(-11*dt));if(p.surge<.001)p.surge=0;
+}
+// m/s² on top of an easy push: with poles while they are in the snow, without them off each ski in turn.
+export function extra(p,rate,poles){
+  if(!p.hardOn)return 0;
+  const u=stroke(p.phase), shape=poles?u<DRIVE?(1-Math.cos(2*pi*u/DRIVE))/DRIVE:0:1-.4*Math.cos(2*p.phase);
+  return p.hardOn*(poles?2.7:2.2)*(p.mono?.4:1)*clamp((14-p.v)/5)*shape*rate/(2*pi);
+}
+/* One step of a pump, m/s². `load` is how hard the snow pushes back, 1 standing still. The legs work against whatever is more than that. */
+export function pumping(p,load,dt){
+  p.feltLoad=Math.max(load,p.feltLoad+(1-p.feltLoad)*(1-Math.exp(-6*dt))); // a moment late still counts
+  if(p.pumpMore&&!p.pumpT){p.pumpT=1e-4;p.pumpMore=0;p.pumpS=spend(p);p.gained=0;}
+  p.strap+=((p.pumpT?1:0)-p.strap)*(1-Math.exp(-(p.pumpT?12:1.6)*dt));if(p.strap<.001)p.strap=0;
+  if(!p.pumpT)return 0;
+  const t=p.pumpT;p.pumpT+=dt/PUMP;if(p.pumpT>=1)p.pumpT=0;
+  if(t<SINK||t>RISE)return 0;
+  const long=(RISE-SINK)*PUMP, shape=(1-Math.cos(2*pi*(t-SINK)/(RISE-SINK)))/long, LEGS=.8; // metres: the legs, and the arms thrown up with them
+  const swing=9.81*clamp(p.feltLoad-1.12,0,1.6)*LEGS/Math.max(4,p.v), scoot=1.25*clamp((11-p.v)/5);
+  p.gained+=swing*p.pumpS*shape*dt;
+  return p.pumpS*(swing+scoot)*shape;
+}

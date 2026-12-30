@@ -70,9 +70,9 @@ function buildSet(show){
 
 /* ---------- the riders ---------- */
 const riders=new Map();
-function riderOf(sport,skin,who){
-  const folk=FOLK[who], k=sport+skin+(who??'');if(riders.has(k))return riders.get(k);
-  const r=makeRider({...(folk||LOOKS[sport]),...(skin==='dressed'?{}:skin==='open'?{open:true}:{base:true,eyes:'none',...(folk?{}:{hat:'none',face:'none'})})});
+function riderOf(sport,skin,who,bare){
+  const folk=FOLK[who], k=sport+skin+(who??'')+(bare?'-':'');if(riders.has(k))return riders.get(k);
+  const r=makeRider({...(folk||LOOKS[sport]),...(bare?{poles:false}:{}),...(skin==='dressed'?{}:skin==='open'?{open:true}:{base:true,eyes:'none',...(folk?{}:{hat:'none',face:'none'})})});
   r.root.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});r.root.visible=false;scene.add(r.root);
   if(skin==='joints'){const gear=new Set([...r.kit,...r.poles]);r.root.traverse(o=>{if(!o.isMesh||gear.has(o))return;o.castShadow=false;for(const m of [].concat(o.material)){m.transparent=true;m.opacity=.4;m.depthWrite=false;m.emissive?.set('#55656e');}});r.bonesDrawn=drawBones();}
   riders.set(k,r);return r;
@@ -102,7 +102,7 @@ export function rideOf(m){
 }
 /* `with_` is the ride of the other person, when two of them meet: their hands go to the same spot (meet.js). */
 export function makeShow(m,skin='dressed',with_=null){
-  const ride=rideOf(m), {course:c}=ride, p=spawn(c,0,0), play=makePlayer(ride.tape), r=riderOf(m.sport,skin,m.who), mate=m.mate&&makeShow(m.mate,skin,ride), left=[], hip=V(), centre=V();let t=null, laidDown=null, still=null;
+  const ride=rideOf(m), {course:c}=ride, p=spawn(c,0,0), play=makePlayer(ride.tape), r=riderOf(m.sport,skin,m.who,m.poles===false), mate=m.mate&&makeShow(m.mate,skin,ride), left=[], hip=V(), centre=V();let t=null, laidDown=null, still=null;
   p.board=m.sport==='board';
   const two=mate?mate.ride:with_, q2=two&&spawn(two.course,0,0), play2=two&&makePlayer(two.tape), tall2=two&&riderOf(two.move.sport,skin,two.move.who).H;
   const UP=V(0,1,0), n=V(), q=new THREE.Quaternion(), e=new THREE.Euler();
