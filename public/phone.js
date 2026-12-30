@@ -61,7 +61,7 @@ function makePhone(o){
     let down=false, eaten=false;const mine=()=>on&&p===host;
     return {
       drive:(x,y)=>{if(mine())o.act.drive(x,y);},
-      load:(x,y)=>{if(!mine())return;if(!down){down=true;eaten=!!o.press();}if(!eaten)o.act.load(x,y);},
+      thumb:(x,y)=>{if(!mine())return;if(!down){down=true;eaten=!!o.press();}if(!eaten)o.act.thumb(x,y);}, // a thumb on glass: up or down presses, only the middle pops
       release:()=>{const was=down&&!eaten;down=eaten=false;if(mine()&&was)o.act.release();},
       cancel:()=>{const was=down&&!eaten;down=eaten=false;if(mine()&&was)o.act.cancel();}
     };

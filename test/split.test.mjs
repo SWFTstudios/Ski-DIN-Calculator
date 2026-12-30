@@ -12,7 +12,7 @@ test('the panes fill the screen without overlapping, on a wide and a tall one',(
 });
 
 const S={x:0,y:0,hx:0,hy:0,held:false,lost:false,taps:0};
-function rig(){const did=[],act={drive:(x,y)=>act.at=[x,y],load:(x,y)=>did.push('load'),release:()=>did.push('release'),cancel:()=>did.push('cancel')},h=LINK.hands(act);let n=0;
+function rig(){const did=[],act={drive:(x,y)=>act.at=[x,y],thumb:(x,y)=>did.push('load'),release:()=>did.push('release'),cancel:()=>did.push('cancel')},h=LINK.hands(act);let n=0;
   return {did,act,h,send:s=>h.hear(LINK.open(LINK.pack(++n,{...S,...s}))),at:(k,s)=>h.hear(LINK.open(LINK.pack(k,{...S,...s})))};}
 test('what a thumb does survives the trip, and junk does not get in',()=>{
   const b=LINK.pack(70000,{x:-1,y:.5,hx:.25,hy:-.75,held:true,lost:false,taps:300}),o=LINK.open(b);
