@@ -275,7 +275,7 @@ function guardEdges(p,course,oldX,oldS){
 /* The pop pad. On snow and steel, holding it bends the legs and lifting it pops: a quick tap is a quick pop, a longer hold
    springs higher. While it is held, the steering stick loads an end: back is a tail press, forward a nose press, and
    sideways then turns you around that end. Slide the thumb out and it pops straight into that grab. In the air the pad is
-   a dial seen from above. */
+   a dial seen from above. A thumb on glass can also press with this pad alone, see thumbPad. */
 // A press this close to landing, in seconds, is meant for the snow: it pops as you touch down, or crouches if you are still holding.
 export const SOON=.3;
 // Letting go this many seconds before the lip is a perfect pop, or still a good one.
@@ -305,6 +305,24 @@ export function loadPad(p,x,y,course,tweak=false){
   p.held=true;p.hand=x;p.weight=y;
   if(far>.42)aimGrab(p,Math.round(Math.atan2(x,y)/(pi/4)+8)%8,tweak);
   else p.tweak=tweak;
+}
+/* The pop pad under a real thumb. The middle pops. Up or down is a press: touch Nose or Tail, or put the thumb down anywhere and push
+   it straight up or down. Lifting out there lets the end back down and never pops. Back in the middle it is a held pop again.
+   Sideways still pops into a grab, and in the air it is the same dial as for everyone. */
+const NOSETAIL=.5, PUSHED=.42, MIDDLE=.25, UPRIGHT=1.2;
+export function thumbPad(p,x,y,course){
+  if(p.foot||p.fix||p.seated)return;
+  const snow=p.surface!=='air', far=Math.abs(y), first=!p.held;
+  if(p.padPressure){
+    if(!snow||Math.hypot(x,y)>MIDDLE){if(far>MIDDLE)p.padPressure=Math.sign(y)*Math.max(.8,far);return;}
+    p.padPressure=0;
+  }else if(snow&&!p.plain&&!p.spent&&(first||p.low)&&far>UPRIGHT*Math.abs(x)){
+    if(far>(first?NOSETAIL:PUSHED)&&(first||Math.hypot(x-p.from[0],y-p.from[1])>.3)){
+      Object.assign(p,{held:false,flick:false,low:false,hand:0,weight:0,padPressure:Math.sign(y)*Math.max(.8,far)});return;
+    }
+    if(!first){p.hand=x;p.weight=y;return;} // on its way up or down, and not there yet
+  }
+  loadPad(p,x,y,course);
 }
 function latePop(p){did(p,'pop',false,-p.airTime);p.popped=true;p.vy+=power(p)*.55;announce(p,'Late pop');}
 // Rolled off the end of a rail a moment before you let go: there is still a push in it, enough to reach the next one if it is close.
@@ -867,6 +885,7 @@ function tap(p,course,f){
 }
 // Lifting the thumb lets go of the grab. A second quick push in the same direction is the double tap.
 export function release(p,course){
+  if(p.padPressure){p.padPressure=0;p.held=p.flick=false;return;} // out of a press the thumb pad was holding: the end comes down, no pop
   // `spent` counts too: a press held through a landing still has to be let go, or every later pop is ignored.
   if(!p.held&&!p.flick&&!p.spent)return;
   const spent=p.spent, low=p.low;

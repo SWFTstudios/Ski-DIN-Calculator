@@ -3,7 +3,7 @@
    `w` is what world.js lends: its scene and mountain, and the parts of a frame that are the same for everyone. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import {chase,firstPerson,eyes,makeLook,makeFollower,makeHand,strength,carried} from './views.js';
-import {advance,animateRide,doubleTap,loadPad,neutral,release,spawn} from './freeride.js';
+import {advance,animateRide,doubleTap,loadPad,neutral,release,spawn,thumbPad} from './freeride.js';
 
 export const SEATS=4, SPLITVIEWS=['near','mid','far','eye'];
 /* Where the panes go, as shares of the screen from the top left. Side by side shows the most of the hill below, so a wide screen
@@ -98,6 +98,7 @@ export function makeSplit(w){
       return {
         drive(x,y){const q=p();if(q){q.move=x;q.gas=y;}},
         load(x,y,tweak){if(ok())loadPad(p(),x,y,w.course(),tweak);},
+        thumb(x,y){if(ok())thumbPad(p(),x,y,w.course());},
         release(){if(ok())release(p(),w.course());},
         look(x,y){const q=seats[i];if(q){q.gaze.x=x;q.gaze.y=y;}},
         turn(dx,dy,held){const q=seats[i];if(q){q.gaze.drag=!!held;if(dx||dy)q.gaze.swipe(dx,dy,q.view==='eye',q.p.foot,2.2);}},
