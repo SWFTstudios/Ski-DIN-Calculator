@@ -64,17 +64,20 @@
   </section>
   <section id="v-tricks" aria-label="Tricks">
     <div class="brand"><h1>Trick tips</h1><div class="badges"><b id="xp"></b><small id="signal"></small></div></div>
-    <div class="tipLead"><p>Learn a trick here, then land it in real life.</p><small id="tipAid"></small></div>
-    <div class="row"><div class="seg" id="sport" role="group" aria-label="Sport"><button data-v="ski">Ski</button><button data-v="board">Snowboard</button></div></div><div class="row search"><input id="find" type="search" placeholder="Try “720 mute”" aria-label="Search tricks" autocomplete="off"><button id="filter"></button></div>
+    <div class="row"><div class="seg" id="sport" role="group" aria-label="Sport"><button data-v="ski">Ski</button><button data-v="board">Snowboard</button></div></div>
+    <div class="trailGrid"><div id="academyCard"></div><div id="upnext"></div></div>
+    <div class="row search"><input id="find" type="search" placeholder="Try “720 mute”" aria-label="Search tricks" autocomplete="off"><button id="filter"></button></div>
+    <details class="trailChoices"><summary>Browse by trick or terrain</summary>
     <small class="chipName" id="typesName">Trick type</small><div class="chips" id="types" role="group" aria-labelledby="typesName"></div>
     <small class="chipName" id="placesName">Obstacle</small><div class="chips" id="places" role="group" aria-labelledby="placesName"></div>
-    <div id="academyCard"></div><div id="active"></div><div id="upnext"></div>
+    </details><div id="active"></div>
+    <div class="tipLead"><p id="tipAid"></p></div>
     <div class="results"><p id="count" role="status"></p><button id="clear" data-reset hidden>Clear</button><select id="sort" aria-label="Sort tricks"></select></div><div id="list"></div>
   </section>
   <section id="v-start" aria-label="Welcome"></section>
   <section id="v-learn" aria-label="STEEZ! Academy"></section>
   <section id="v-trick" aria-label="Trick"></section>
-  <section id="v-me" aria-label="Me"></section>
+  <section id="v-me" aria-label="My player"></section>
   <section id="v-replay" aria-label="Replay and edit"></section>
   <section id="v-u" aria-label="Profile"></section>
 </main>
