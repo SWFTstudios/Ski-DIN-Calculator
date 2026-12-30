@@ -5,7 +5,7 @@ import { makeCaked, cake } from './caked.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { sculpt, clothe, clothOf, BONES, SPINE, MARKS } from './body.js';
 import { ready, cutCloth, topOf, onRack, pictureOf, LOWS, VESTS, beneath, opens, piece as shapeOf } from './tailor.js';
-import { cutOpen, insulate, netOf, sheetOf, shadeOf } from './openfront.js';
+import { cutOpen, vestFit, insulate, netOf, sheetOf, shadeOf } from './openfront.js';
 import { printOf } from './kioskprint.js';
 import { hat, soft, extras, COVERS } from './wear.js';
 import { hairdo } from './hair.js';
@@ -13,7 +13,7 @@ import { read, trunk, HL, HR, SL, SR, HD, EL, ER, WL, KL, KR, FL, FR, TL } from 
 import { mitt, cuff, HOLD, EDGE } from './gloves.js';
 import { gear } from './stuff.js';
 import { garmentFit, figure, cutBones, bonesOf, reshape, SKULL } from './shape.js';
-import { dangle } from './dangle.js';
+import { dangle, twoFaced } from './dangle.js';
 import { makeProd, makePartner, clearOfSnow, boombox, makeSwing, makePerch, BOX, DROP } from './carry.js';
 import { cutBody, bodyOf, limbsOf, SLEEVE } from './anatomy.js';
 import { restOn } from './drape.js';
@@ -405,9 +405,9 @@ export function makeRider(o) {
   if (draped) {
     skeleton = new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
     const carried = ['cape', 'wings', 'teddy', 'pack', 'sling', 'bib', 'bumbag'].some(k => C.extras.includes(k)), sized = (geo, top) => reshape(geo, garmentFit(fig, top, carried, top ? topEase : legEase, top && padded, ajar), cutFor[0], L, bind0, bindPose(L, R)); // a few sizes up, if the outfit is worn that way
-    const fitted = name => { const c = cutCloth(name.trim(), H, g, o.lite); c.geo = name.endsWith(' ') ? worn(c.geo) : sized(c.geo, false); return c; }, cutTop = cutCloth(topCut, H, g, o.lite), strapped = ['pack', 'sling', 'cape', 'wings'].some(k => C.extras.includes(k)); if (ajar) { if (strapped) skin = sized(cutTop.geo, true); cutTop.geo = cutOpen(cutTop.geo, cutTop.hem, padded ? .013 * Math.max(0, topEase) : 0); } cutTop.geo = sized(cutTop.geo, true);
-    if (ajar) { const net = netOf(cutTop.geo, H, { held: strapped, stiff: padded ? 1.52 : 1, vest, padded, ease: topEase / 10 }), board_ = isBoard ? [{ bone: 13, a: [-.72, .03, 0], b: [.72, .03, 0], ra: [.05, .05], rb: [.05, .05] }] : [13, 14].map(bone => ({ bone, a: [0, .03, -.75], b: [0, .03, .8], ra: [.045, .045], rb: [.045, .045] }));
-      coat = dangle([net], [...limbsOf(fig, L), HELMET(H), ...(['jacket', 'hoodie'].includes(topCut) ? [{ bone: 1, a: [-.045 * H, .265 * H, -.09 * H], b: [.045 * H, .265 * H, -.09 * H], ra: [.045 * H, .045 * H], rb: [.045 * H, .045 * H] }] : []), ...board_], H); sheet = sheetOf(net.nodes); meets_ = [...bones, ...(isBoard ? [deck] : boots)]; }
+    const fitted = name => { const c = cutCloth(name.trim(), H, g, o.lite); c.geo = name.endsWith(' ') ? worn(c.geo) : sized(c.geo, false); return c; }, cutTop = cutCloth(topCut, H, g, o.lite), strapped = ['pack', 'sling', 'cape', 'wings'].some(k => C.extras.includes(k)); if (vest) vestFit(cutTop.geo, H, Math.sqrt(g)); if (ajar) { if (strapped) skin = sized(cutTop.geo, true); cutTop.geo = cutOpen(cutTop.geo, cutTop.hem, padded ? .013 * Math.max(0, topEase) : 0); } cutTop.geo = sized(cutTop.geo, true);
+    if (ajar) { const net = netOf(cutTop.geo, H, { held: strapped, cape: C.extras.includes('cape'), stiff: padded ? 1.52 : 1, vest, padded, ease: topEase / 10 }), board_ = isBoard ? [{ bone: 13, a: [-.72, .03, 0], b: [.72, .03, 0], ra: [.05, .05], rb: [.05, .05] }] : [13, 14].map(bone => ({ bone, a: [0, .03, -.75], b: [0, .03, .8], ra: [.045, .045], rb: [.045, .045] }));
+      coat = dangle([net], [...limbsOf(fig, L), HELMET(H), ...(['jacket', 'hoodie'].includes(topCut) ? [{ bone: 1, a: [-.045 * H, .265 * H, -.09 * H], b: [.045 * H, .265 * H, -.09 * H], ra: [.045 * H, .045 * H], rb: [.045 * H, .045 * H] }] : []), ...board_, ...(!isBoard && o.poles ? [15, 16].map(bone => ({ bone, a: [0, .33 * H, 0], b: [0, -.33 * H, 0], ra: [.005 * H, .005 * H], rb: [.005 * H, .005 * H] })) : [])], H); sheet = sheetOf(net.nodes); meets_ = [...bones, ...(isBoard ? [deck] : boots)]; }
     insulate(cutTop.geo, C.cut, H, cutTop.hem, o.lite);
     const over = skinHem = Math.min(cutTop.hem, shirt ? shapeOf(shirt.piece[0]).hem : 9); for (const name of [lowCut, topCut, ...(shirt ? [shirt.piece[0] + ' '] : [])]) { const low_ = name === lowCut, in_ = name.endsWith(' '), piece = name === topCut ? cutTop : fitted(name), m = snowy(clothe(in_ ? { ...C, cut: shirt.cut, under: shirt.cut === 'knit' ? shirt.color : null, jacket: shirt.color, second: shirt.color, print: 'none', mark: undefined, flag: undefined, scan: {} } : C, C.mask, piece.kind === 'top' ? 'core' : 'hips', air, within, cling, fall, tuck, { ...piece, tee: name === 'tee' || name === 'tee ', fold, over, rest: resting, picture: pictureOf(name === topCut ? sewn : in_ ? shirt.piece[1] : name), under: in_ && shirt.hide, layered: low_ && !!shirt, sheet: !low_ && !in_ && sheet?.sheet, lining: liningOf(C) }, feel)), x = new THREE.SkinnedMesh(piece.geo, m); mats['draped' + name] = m; geos.push(piece.geo); if (piece === cutTop && !skin || in_ && ajar && !strapped) skin = piece.geo; if (piece === cutTop && sheet) x.customDepthMaterial = mats.shade = shadeOf(sheet.sheet);
       for (const k of piece.kind === 'top' ? ['core', 'shoulders', 'arms'] : ['hips', 'thighs', 'knees', 'shins']) (glow[k] ||= []).push(m); x.frustumCulled = false; body.add(x); x.bind(skeleton, new THREE.Matrix4()); }
@@ -447,7 +447,7 @@ export function makeRider(o) {
   // Long hair under a mask that hides the whole head waits out of sight until the mask is knocked off
   const under = COVERS.includes(C.hat), tresses = o.base ? [] : locks(under, 'loose').loose, wild = [...(load.loose || []), ...tresses, ...(over && !o.base && over.userData.loose || [])], flakes_ = { much: { gear: { value: 0 } } }; let loose = null, hatBits = null, hid = null;
   if (wild.length) {
-    const worn = load.loose?.length || 0, own = worn + tresses.length; loose = dangle(wild, [...limbsOf(fig, L), HELMET(H)], H); for (const b of loose.bones) body.add(b); mats.loose = cake(gear({ side: THREE.DoubleSide }), flakes_, 'gear');
+    const worn = load.loose?.length || 0, own = worn + tresses.length; loose = dangle(wild, [...limbsOf(fig, L), HELMET(H)], H); for (const b of loose.bones) body.add(b); mats.loose = cake(gear({ side: THREE.DoubleSide, key: 'loose', more: twoFaced(H) }), flakes_, 'gear');
     for (const [lo, hi, k] of [...(under ? [[0, worn, 0], [worn, own, 1]] : [[0, own, 0]]), [own, wild.length, 2]]) { const geo = loose.geometry(join, lo, hi); if (!geo) continue; const x = new THREE.SkinnedMesh(geo, mats.loose); geos.push(geo); x.frustumCulled = false; x.castShadow = true; body.add(x); x.bind(loose.skeleton, new THREE.Matrix4()); carried.push(x); if (k === 2) hatBits = x; if (k === 1) { hid = x; x.layers.mask = 0; } }
   }
   // How the bones have moved a spot on the resting jacket, or on the head.
@@ -464,7 +464,7 @@ export function makeRider(o) {
   const cell = o.selfie?.on || o.cell?.on || o.handy ? cellPhones(o.cell || {}) : null; if (cell) { body.add(cell.group); geos.push(...cell.geos); cell.mats.forEach((m, i) => { mats['cell' + i] = m; }); }
   // `fold` closes a hand: first round the edge of a ski or board, then all the way on a pole. hands[0] is the left one.
   const hands = [0, 1].map(n => { const m = new THREE.Group(), x = solid(mitt(H, n ? -1 : 1, C), m, gloved), k = x.morphTargetInfluences; m.userData.fold = (hook, shut) => { if (k) { k[1] = shut; k[0] = hook * (1 - shut); } }; body.add(m); const wide = cuff(H, C); if (wide) { const x = solid(wide, bones[8 + n]); x.position.y = -L.fore; carried.push(x); m.userData.cuff = x; } return m; });
-  const poles = !board && o.poles ? [1, -1].map(() => solid(pole(H * .66, C), body)) : [];
+  const poles = !board && o.poles ? [1, -1].map(() => solid(pole(H * .66, C), body)) : []; meets_?.push(...poles);
   // The boombox (carry.js). `by` is the hand it is in, + the left one, `way` how it is held, and `k` how far each arm has gone to it.
   const boom = C.extras.includes('boombox') && !o.base ? (() => { const g = new THREE.Group(), made = boombox(C), m = mats.boom = gear(), bail = new THREE.Mesh(made.bail, m); geos.push(made.box, made.bail); g.add(new THREE.Mesh(made.box, m), bail); bail.position.y = made.hinge; g.traverse(x => { x.castShadow = x.receiveShadow = true; }); body.add(g);
     return { group: g, bail, by: 1, way: 'low', k: [0, 0], want: [0, 0], live: false, swing: makeSwing(), perch: makePerch(), from: V(), fromQ: new THREE.Quaternion(), fade: 1, get knock() { return this.way === 'low' ? this.swing.knock : 0; } }; })() : null;
@@ -602,6 +602,8 @@ export function makeRider(o) {
     boomQ.copy(unturn).multiply(boom.swing.q); turnTo(i, barDir.set(0, 0, 1).applyQuaternion(boomQ), .8); f.copy(fist(i)); boomAt.set(0, -DROP, 0).applyQuaternion(boomQ).add(f); layBoom(boomAt, boomQ);
   }
   // The free hand takes both ski poles. If it holds a camera, they ride along the skis. When the skis change hands, so do the poles.
+  // Tells the clothes where the poles are, so cloth gives way to them.
+  const poleEnd = V(); function pressPoles() { if (resting) poles.forEach((m, i) => { const w = resting.press.value, on = m.visible && m.layers.mask ? 1 : 0; for (const e of [0, 1]) { poleEnd.set(0, (e ? -.33 : .33) * H, 0).applyQuaternion(m.quaternion).add(m.position); w[6 + i * 2 + e].set(poleEnd.x, poleEnd.y, poleEnd.z, e ? on : .013 * H); } }); }
   const bundleP = V(), bundleQ = new THREE.Quaternion();
   function stowPoles(c) {
     if (bearer < 0 || !poles.length) return;
@@ -1025,7 +1027,7 @@ export function makeRider(o) {
       [0, 1].forEach(i => { const a = elbows[i], b = hands[i].position; w[i * 2].set(a.x + (b.x - a.x) * .55, a.y + (b.y - a.y) * .55, a.z + (b.z - a.z) * .55, .034 * H); w[i * 2 + 1].set(b.x + (b.x - a.x) * .18, b.y + (b.y - a.y) * .18, b.z + (b.z - a.z) * .18, p.pocket || 0); });
       const on = bearer >= 0 && !isBoard && !swapPoles ? ease(((p.haul ?? 0) - .7) / .3) : 0; swingD.set(0, 0, .3 * H).applyQuaternion(carryQ); w[4].set(middle.x - swingD.x, middle.y - swingD.y, middle.z - swingD.z, .036 * H); w[5].set(middle.x + swingD.x, middle.y + swingD.y, middle.z + swingD.z, on); }
     }; solve(null);
-    if (stick) aimStick(0); else if (boom && poles.length && Math.max(...boom.k) > .5) twoPoles(boom.by > 0 ? 0 : 1); stowPoles(p.carry); if (boom?.on) boomStill();
+    if (stick) aimStick(0); else if (boom && poles.length && Math.max(...boom.k) > .5) twoPoles(boom.by > 0 ? 0 : 1); stowPoles(p.carry); if (boom?.on) boomStill(); pressPoles();
     measure(leanA, twist, roll);
     if (loose) { body.updateWorldMatrix(true, false); readBones(); loose.follow(body.matrixWorld, ridesOn, bones); }
     if (coat) { body.updateWorldMatrix(true, false); readBones(); coat.follow(body.matrixWorld, ridesOn, meets_); sheet.move(coat.now); }
@@ -1200,7 +1202,7 @@ export function makeRider(o) {
       else if (snow) { const f = world(fist(i), goingV); prod.at.copy(clearOfSnow(f, hold_.applyMatrix4(body.matrixWorld), len, snow, prod.on > .5)); hold_.applyMatrix4(un); }
       polesIn(m, i, hold_); });
     if (boom?.on) boomMoves(dt, sky); if (poles.length && both >= 0) { twoPoles(both, dt, bearer < 0 ? sky?.snow : null); paired = true; }
-    stowPoles(carry_); hems(dt, sky);
+    stowPoles(carry_); pressPoles(); hems(dt, sky);
   }
   /* The joints physics takes over in a fall, in the world: hips, shoulders, head, elbows, hands, knees, feet and a point near the tip of each ski. */
   function bones15() {
