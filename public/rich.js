@@ -6,9 +6,16 @@ import { fetchBough, fetchSpruce } from './scans.js';
 // Soft leaf edges. The picture itself must stay solid, or the page behind it shows through at every edge, as dark specks in fog.
 export const LEAFY={alphaToCoverage:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.ZeroFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor};
 import {BEAM,lendBeams} from './beams.js';
-export const RICH={grown:0,keen:1,leafless:0,fine:{value:0},near:{value:0},eye:{value:new T.Vector3()},clear:{value:0},air:{value:new T.Vector3(1,1,1)},
+export const RICH={grown:0,keen:1,leafless:0,fine:{value:0},near:{value:0},eye:{value:new T.Vector3()},clear:{value:0},ahead:{value:new T.Vector4()},you:{value:new T.Vector3()},air:{value:new T.Vector3(1,1,1)},
   // For glass: the far mountains and the colours of the sky (mountain.js, makeFar). lamps: how much the lamps count at this hour. town: x, z and reach of the village you are at.
-  pano:{value:null},fells:{value:1},lamps:{value:0},town:{value:new T.Vector3()},sky:Object.fromEntries(['low','mid','high','haze'].map(k=>[k,{value:new T.Vector3()}]).concat([['gone',{value:0}]]))}; // keen: how far out the landmarks of a made-up world stand, 1 on a strong computer. grown: counts the groups of trees made. leafless: the share of them without leaves on this mountain (wild.js). clear: metres of branches to look through, so none hides the rider. air: the light of the hour on the trees, which are painted
+  pano:{value:null},fells:{value:1},lamps:{value:0},town:{value:new T.Vector3()},sky:Object.fromEntries(['low','mid','high','haze'].map(k=>[k,{value:new T.Vector3()}]).concat([['gone',{value:0}]]))}; // keen: how far out the landmarks of a made-up world stand, 1 on a strong computer. grown: counts the groups of trees made. leafless: the share of them without leaves on this mountain (wild.js). clear: metres of branches to look through, so none hides the rider. ahead: a spot in front of the rider, and in w how see-through the branches before it get, 0 to 1. you: the rider's middle. air: the light of the hour on the trees, which are painted
+/* What the trees let you see. `rider` is where they stand and `cam` who looks. Everything between the two is cleared, up to `far` metres. `way` is where the
+   rider is going, [across, up, downhill], for the cameras that follow them: the branches in front of that thin out too. Without it only the first part is done. */
+export const CHASED=26, FILMED=14;
+export function seePast(cam,rider,way=null,on=true){
+  const d=on?rider.distanceTo(cam)-.6:0;RICH.eye.value.copy(cam);RICH.clear.value=d>1&&d<(way?CHASED:FILMED)?d:0;
+  if(way&&RICH.clear.value)RICH.ahead.value.set(rider.x+way[0]*12,rider.y+1.2+way[1]*12,rider.z+way[2]*12,.72),RICH.you.value.set(rider.x,rider.y+.8,rider.z);else RICH.ahead.value.w=0;
+}
 export const NOISE='float grain_(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}';
 
 /* ---------- shade and glare ----------
@@ -114,14 +121,20 @@ function fir(seed,laden){
   if(laden)fetchSpruce([5,23,71].indexOf(seed),t=>{for(const [k,w] of [['position',3],['normal',3],['uv',2],['deep',1]])g.setAttribute(k,new T.BufferAttribute(t[k],w));g.setIndex(new T.BufferAttribute(t.index,1));}); // the painted shape holds its place until the grown one arrives
   return g;
 }
-const FADE=`uniform vec3 eye_;uniform float near_;varying float gone_;varying vec3 at_;`, SWAP='at_=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;gone_=near_>0.?smoothstep(near_,near_-BAND_,distance((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz,eye_.xz)):0.;'.replace('BAND_',BAND.toFixed(1));
+const FADE=`uniform vec3 eye_;uniform float near_;varying float gone_;varying vec3 at_;varying vec2 core_;`, SWAP='core_=transformed.xz;at_=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;gone_=near_>0.?smoothstep(near_,near_-BAND_,distance((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz,eye_.xz)):0.;'.replace('BAND_',BAND.toFixed(1));
 export const THIN='if(clear_>0.&&1./gl_FragCoord.w<clear_*1.15&&grain_(gl_FragCoord.xy+7.)>=smoothstep(clear_*.7,clear_*1.15,1./gl_FragCoord.w))discard;\n';
+/* Past the rider the branches in front of where you are going turn thin, out to about 20 metres, so you see what comes next. The trunk stays: that is what you would hit. */
+const PAST=`if(ahead_.w>0.&&length(core_)>.17){float z_=1./gl_FragCoord.w;vec3 to_=normalize(ahead_.xyz-eye_),me_=normalize(at_-eye_);
+  float k_=ahead_.w*smoothstep(.33,.16,length(me_-to_))*smoothstep(clear_+22.,clear_+15.,z_);
+  if(z_<clear_+3.)k_=max(k_,smoothstep(.34,.2,length(me_-normalize(you_-eye_)))); // you, right up against a tree or lying under it
+  if(grain_(gl_FragCoord.xy+3.)<k_)discard;}
+`;
 const LIT='vec3 raw_=diffuseColor.rgb/max(air_,vec3(.05));\n#include <color_fragment>\ndiffuseColor.rgb+=raw_*beams_(at_,vec3(0.));';
-const lend=s=>{lendBeams(s);s.uniforms.eye_=RICH.eye;s.uniforms.near_=RICH.near;s.uniforms.clear_=RICH.clear;s.uniforms.air_=RICH.air;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+FADE).replace('#include <project_vertex>','#include <project_vertex>\n'+SWAP);};
+const lend=s=>{lendBeams(s);s.uniforms.eye_=RICH.eye;s.uniforms.near_=RICH.near;s.uniforms.clear_=RICH.clear;s.uniforms.ahead_=RICH.ahead;s.uniforms.you_=RICH.you;s.uniforms.air_=RICH.air;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+FADE).replace('#include <project_vertex>','#include <project_vertex>\n'+SWAP);};
 // The card trees step back where a solid one stands.
 export function yielding(m){
   m.onBeforeCompile=s=>{lend(s);s.vertexShader=s.vertexShader.replace(SWAP,SWAP+'if(gone_>=1.)gl_Position=vec4(2.,2.,2.,1.);');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float gone_;uniform float clear_;uniform vec3 air_;varying vec3 at_;'+BEAM+NOISE).replace('#include <map_fragment>',THIN+'if(gone_>.5&&grain_(gl_FragCoord.xy)<gone_*2.-1.)discard;\n#include <map_fragment>\ndiffuseColor.rgb*=air_;').replace('#include <color_fragment>',LIT);};
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float gone_;uniform float clear_;uniform vec3 air_,eye_,you_;uniform vec4 ahead_;varying vec3 at_;varying vec2 core_;'+BEAM+NOISE).replace('#include <map_fragment>',THIN+PAST+'if(gone_>.5&&grain_(gl_FragCoord.xy)<gone_*2.-1.)discard;\n#include <map_fragment>\ndiffuseColor.rgb*=air_;').replace('#include <color_fragment>',LIT);};
   m.customProgramCacheKey=()=>'yielding';return m;
 }
 export function makeSolid(scene,sun){
@@ -132,8 +145,8 @@ export function makeSolid(scene,sun){
       const m=new T.MeshBasicMaterial({map,alphaTest:.4,side:T.DoubleSide,...LEAFY});
       m.onBeforeCompile=s=>{lend(s);s.uniforms.sun_={value:sun};s.uniforms.laden_={value:laden};
         s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float deep;varying float deep_;varying vec3 out_;').replace(SWAP,SWAP+'deep_=deep;out_=mat3(modelMatrix)*mat3(instanceMatrix)*normal;');
-        s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 sun_;uniform float laden_;varying float gone_,deep_;varying vec3 out_;uniform float clear_;uniform vec3 air_;varying vec3 at_;'+BEAM+NOISE)
-          .replace('#include <map_fragment>',THIN+`if(grain_(gl_FragCoord.xy)>=gone_*2.)discard;
+        s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 sun_;uniform float laden_;varying float gone_,deep_;varying vec3 out_;uniform float clear_;uniform vec3 air_,eye_,you_;uniform vec4 ahead_;varying vec3 at_;varying vec2 core_;'+BEAM+NOISE)
+          .replace('#include <map_fragment>',THIN+PAST+`if(grain_(gl_FragCoord.xy)>=gone_*2.)discard;
             float bark=step(vMapUv.x,-.5);vec4 k=texture2D(map,vMapUv);if(bark>.5)k=vec4(.022,.020,.018,1.);
             float white=smoothstep(.35,.7,k.g);
             // From below you see the dark side of a branch: needles, no snow.

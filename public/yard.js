@@ -25,6 +25,9 @@ export const strain={
 // The skis that let go under these two strains, as bits.
 export const letGo=(p,[l,r])=>{if(p.board||p.foot||p.keeps)return 0;if(p.mono)l=r=Math.max(l,r)*.9; /* both boots on one board: it goes as one, and comes off as the first ski */const k=p.din/(p.dinFit||p.din)*(p.elastic||1);return (l>k&&!(p.lost&1)?1:0)|(r>k&&!p.mono&&!(p.lost&2)?2:0);};
 export const YARD=5.1; // metres a second taken off you in a tenth of a second
+/* A trunk stops you dead at any speed, so against trees, towers and people it is how fast you came that counts. Slower than this, 45 km/h, you
+   only go down. Your skis stay on below `HOLD`, 30 km/h, whatever your DIN. */
+export const POST=12.5, HOLD=8.4;
 
 /* ---------- throwing ---------- */
 const throwOf=(at,vel)=>({t:0,s:at[2],x:at[0],y:at[1],vs:vel[2],vx:vel[0],vy:vel[1],k:Math.random()*97});

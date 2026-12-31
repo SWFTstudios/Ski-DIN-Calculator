@@ -57,7 +57,7 @@ import {makeWet,makeBreath} from './wet.js';
 import {seenThrough,hasLens} from './headgear.js';
 import {soft as softHat} from './wear.js';
 import {CHOICES,PLAIN,STEPS,guess,makeTuner,pixels,roof} from './graphics.js';
-import {RICH,makeSolid} from './rich.js';
+import {RICH,makeSolid,seePast} from './rich.js';
 import {drawLamps,makePlace,litBy} from './lighting.js';
 import {airAt,airAtHour,isDark,litHour,skyFor,clean as cleanAir} from './weather.js';
 import {RATE} from './clock.js';
@@ -956,11 +956,13 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     clouds.step(dt); prints.age(dt, outside.fall);
     for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; const soft = q[5] || pk[i * 3] > .5, drag = Math.exp(-(soft ? 3.2 : .7) * dt); q[0] *= drag; q[2] *= drag; q[1] = q[1] * drag - (q[5] ? -.35 : soft ? 4 : 9.8) * dt; if (soft) pk[i * 3] += dt * 1.6; pk[i * 3 + 1] = Math.min(1, q[3] * (soft ? 1.5 : 5)) * (soft ? q[4] : .95); pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = pgm.attributes.grain.needsUpdate = true;
   }
+  // Which way a rider is going in the world, [across, up, downhill], for looking past the trees.
+  const headed = p => { const way = p.turn + (course.open ? p.base || 0 : course.turned(p.s)); return [Math.sin(way), course.pitch(p.s + 4, p.x), Math.cos(way)]; };
   // Riders sharing this screen, each in their own pane (split.js).
   const split = makeSplit({ gl, scene, canvas, P, me: () => me, course: () => course, mountain: () => mountain, lane: () => course.decor.indoor ? indoorLane : 0, fit, snowAt, effects, breathe, mark, drift, outside: () => outside, running: () => running, gated: () => gate,
     steady: () => calm ?? reduced.matches, shake: () => shaking, company: (dt, gap) => company(dt, gap, false).filter(f => f.here), hear: (p, real, dt, turned, inside) => { if (running && real > 0) listen(null, real, dt, p, turned, inside); },
     rider: o => { const r = addRider(o); r.root.visible = true; return r; },
-    surround(c, at, p, dt) { hill.visible = false; mountain.group.visible = track.visible = holes.visible = clouds.points.visible = true; trenches.forEach(t => t.show(true)); prints.show(true); far.position.copy(c.position); sky(); snowing(c, dt, canvas.clientHeight / (split.count > 2 ? 2 : 1)); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); RICH.near.value = 0; } });
+    surround(c, at, p, dt, eye) { hill.visible = false; mountain.group.visible = track.visible = holes.visible = clouds.points.visible = true; trenches.forEach(t => t.show(true)); prints.show(true); far.position.copy(c.position); sky(); snowing(c, dt, canvas.clientHeight / (split.count > 2 ? 2 : 1)); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); RICH.near.value = 0; seePast(c.position, at, eye ? null : headed(p), !eye); } });
   // One picture, `real` seconds after the last one. Saving a video calls this directly, as fast as the device can draw.
   /* Building your own park: the hill with nobody on it, seen from the camera in parkview.js. */
   const yard = makeParkView({ scene, cam, canvas, course: () => course, again: () => { if (!running && mode === 'build') once(); } });
@@ -968,7 +970,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if (!yard.on) return; if (flag) flag.visible = false; yard.frame(running ? real : 0); hill.visible = track.visible = holes.visible = clouds.points.visible = false; mountain.group.visible = true;
     const s = yard.at.s, reach = yard.at.far * 1.4 + 50; mountain.update(s - 10, running ? real : 0, reach + 60);
     sky(); far.position.copy(cam.position); far.rotation.y = 0; feet.set(course.centre(s) + yard.at.x, course.height(s, yard.at.x), s); light.follow(feet, false, STEPS[step].reach > 24 && cam.getWorldDirection(ahead));
-    solid.follow(mountain.group, cam.position, 0); RICH.fine.value = STEPS[step].rich ? 1 : 0; RICH.clear.value = 0;
+    solid.follow(mountain.group, cam.position, 0); RICH.fine.value = STEPS[step].rich ? 1 : 0; RICH.clear.value = RICH.ahead.value.w = 0;
     renderLens(scene, cam, 0, [], real, true, null, null, null, STEPS[step].rich); drawLabels();
   }
   let circling = true; // whether the camera goes round you by itself while you are paused or looking at your gear
@@ -1070,7 +1072,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     sky(); snowing(cam, cut ? 0 : real); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead)); shine();
     snowClose.value = mode === 'ride' && f && !firstView() ? 1 : 0; beams.follow(me, cam, night && lampOn && mode === 'ride' && !(P.lost & 16) ? 1 : 0, mode === 'ride' && f ? f.film?.lamp ?? 0 : 0, firstView());
     solid.follow(mountain.group, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].firs : 0); wild.follow(course, mountain.ground, mountain.tint, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].grass[0] : 0, STEPS[step].grass[1], clock); RICH.fine.value = STEPS[step].rich ? 1 : 0;
-    { const d = me && mode === 'ride' && !firstView() ? me.root.position.distanceTo(cam.position) - .6 : 0; RICH.clear.value = d > 1 && d < 14 ? d : 0; }
+    seePast(cam.position, me ? me.root.position : feet, ['near', 'mid', 'far'].includes(view) && !rest ? headed(P) : null, !!me && mode === 'ride' && !firstView());
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
     if(actionView()||handView())gate_.flush(); // these draw the hill themselves
     if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate,open:f?.open??null});

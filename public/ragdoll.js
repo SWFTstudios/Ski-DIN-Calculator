@@ -36,7 +36,7 @@ export function makeDoll(at,vel,turn,{board=false,skis=true}={}){
   else ties.push([FL,TL,tip,tip,1],[FR,TR,tip,tip,1],[FL,FR,.15,1.15,.8]);
   // Nobody goes quite limp: arms and legs keep pulling back towards half bent, weakly, and less as the fall goes on.
   const tone=[[HL,FL,(thigh+shin)*.74],[HR,FR,(thigh+shin)*.74],[SL,WL,(up+fore)*.7],[SR,WR,(up+fore)*.7]];
-  const d_={x,v,ties,tone,board,shin,hung:0,off:[!skis,!skis],t:0,calm:0,hit:0,jolt:0,dent:x.map(()=>0),clear:x.map(()=>1),slap:0,wrench:[0,0],twist:[0,0],left:0};if(!skis){unclip(d_,0);unclip(d_,1);}return d_;
+  const d_={x,v,ties,tone,board,shin,hung:0,off:[!skis,!skis],t:0,calm:0,hit:0,jolt:0,post:-9,dent:x.map(()=>0),clear:x.map(()=>1),slap:0,wrench:[0,0],twist:[0,0],left:0};if(!skis){unclip(d_,0);unclip(d_,1);}return d_;
 }
 // A binding lets go: that leg is only a boot from here on.
 const TOE=.2;
@@ -99,7 +99,7 @@ function step(d,world,h){
       if(i>=TL)continue;
       for(const o of world.posts||[]){
         if(q[1]>o.top)continue;const a=q[0]-o.x,b=q[2]-o.z,far=Math.hypot(a,b)||.001,room=o.r+THICK[i]*.85-far;
-        if(room>0){const e=[a/far,0,b/far];q[0]+=e[0]*room;q[2]+=e[2]*room;push[i]+=room;grip[i]=e;}
+        if(room>0){d.post=d.t;const e=[a/far,0,b/far];q[0]+=e[0]*room;q[2]+=e[2]*room;push[i]+=room;grip[i]=e;}
       }
       for(const o of world.bars||[]){const e=o.hit(q,THICK[i]);if(e){push[i]+=e[3];grip[i]=e;}}
     }
