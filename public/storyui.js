@@ -109,6 +109,13 @@ export function makeStoryScreen(app){
     if(!at?.step.lines||c.told[at.step.id]||soon()?.wait||still<.9||now<shownTill-2600)return;
     if(app.scene?.(script(at.step),'Let’s go',null,more)){c.told[at.step.id]=1;app.save();still=0;}
   }
+  // Results and the pause menu can both arrive while the ride clock is stopped.
+  function refresh(){
+    load();
+    if(!Object.keys(c.told).length&&!Object.keys(c.done).length)return;
+    const news=S.look(app.outside(),now_());
+    if(news.length){remember();tell(news);app.save();}
+  }
   const bout=()=>{const m=app.world().contest?.();return m?.jam?{run:m.run,over:m.over}:null;};
   // Once a picture while you ride. Leaving the home hill, or starting a lesson, ends the story until you come back to it.
   function tick(p){
@@ -116,7 +123,7 @@ export function makeStoryScreen(app){
     if(back&&!app.no()){back=false;if(app.world().currentRun() in HOME){on=true;document.body.classList.add('story');}else stay(false);}
     if(on&&!playing())leave();if(on&&p.v>6&&shownTill>now+1500)shownTill=now+1500;
     // A sponsor, a contest or a new face counts wherever you are, once you have started the story.
-    if(now-looked>1500){looked=now;load();if(Object.keys(c.told).length||Object.keys(c.done).length){const news=S.look(app.outside(),now_());if(news.length){remember();tell(news);app.save();}}}
+    if(now-looked>1500){looked=now;refresh();}
     free(p);if(!on){ask(p,now);return;}load();
     p.knack=knack(c);if(ended&&!p.done){ended=false;fresh=[];}const news=S.tick(p,app.world().currentRun(),now_(),bout());
     const day=soon(), id=day?.wait?day.step.id:'';if(held&&!id&&day&&!c.told[held]&&$('storyNews').hidden)app.news?.('It’s time',day.step.name,'Stop for a second and they’ll tell you.');if(!held||!id)held=id;
@@ -169,7 +176,7 @@ export function makeStoryScreen(app){
   const menu={
     title:'Story',note:()=>{load();return stepOf(c)?.step.name||'';},
     html(){
-      load();const here=app.world().currentRun(), at=soon(on?here:''), started=Object.keys(c.log).length||Object.keys(c.done).length, now=at?CHAPTERS.indexOf(at.chapter):CHAPTERS.findIndex(x=>!x.steps);
+      refresh();const here=app.world().currentRun(), at=soon(on?here:''), started=Object.keys(c.log).length||Object.keys(c.done).length, now=at?CHAPTERS.indexOf(at.chapter):CHAPTERS.findIndex(x=>!x.steps);
       const route=winter(c), parts=at?.chapter.steps||[], i=parts.indexOf(at?.step);
       return `${started?`<div class="rated"><b>${overall(c)}</b><span>${sport==='board'?'Snowboarder':'Skier'}<small>${c.over?'One of the crew':opening(c)?'Nobody knows you here':'The one with the busted phone'}</small></span></div>`:'<p>Ride around, have fun, learn your tricks. Then somebody at the bottom has a question for you.</p>'}
         ${at?.wait?`<section class="upNext"><p>Coming up</p><h3>${esc(at.step.name)}</h3><p>It’s ${when(at.wait)}. Until then the mountain is yours: ride, help somebody out, or just hang around.</p><button class="main" data-act>Ride</button><button data-help>Help somebody out</button>${app.clock?.()?'<button data-rest>Rest until then</button>':''}</section>`:at?`<section class="upNext"><p>${started?'Do this next':'First'}<span>${at.n} of ${at.of}</span></p><i aria-hidden="true" style="--at:${((at.n-1)/at.of).toFixed(3)}"></i><h3>${esc(at.goal.title)}</h3><p>${esc(at.goal.how)}</p>${S.far(at.goal)?`<em>${esc(S.far(at.goal))}</em>`:''}
@@ -206,5 +213,5 @@ export function makeStoryScreen(app){
     wire(el,redraw){el.onclick=e=>{const b=e.target.closest('[data-build]');if(!b)return;const k=b.dataset.build;if(!build(c,k))return;rich=canBuild(c);app.save();redraw();const again=el.querySelector(`[data-build="${k}"]:not(:disabled)`)||el.querySelector('[data-build]:not(:disabled)');again?.focus();};}
   };
   // How good you are just now, for the crew to keep up with: your rating where skills count, or the top of the scale.
-  return {page,get level(){if(!on&&!earning)return TOP;return overall(c);},menu,tick,next,finish,wire,leave,go,get on(){return on;},get opening(){return on&&!!c&&opening(c);},get early(){return fresh_();}};
+  return {page,refresh,get level(){if(!on&&!earning)return TOP;return overall(c);},menu,tick,next,finish,wire,leave,go,get on(){return on;},get opening(){return on&&!!c&&opening(c);},get early(){return fresh_();}};
 }
