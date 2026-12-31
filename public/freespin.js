@@ -7,19 +7,19 @@
      cinch curl    how far the arms, and the knees, are pulled in, 0 to 1
      shifty        radians the legs are turned against the chest                                                                                  */
 import { hard, grade } from './help.js';
-import { LEAST, fill, whipped } from './whip.js';
+import { LEAST, LONG, GLIDE, rate, tuckNow, fill, whipped } from './whip.js';
+export { rate };
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), follow=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt)), pi=Math.PI, full=2*pi;
 export const SPIN={free:false,sinceThrow:-1,spinH:0,flipH:0,cinch:0,curl:0,shifty:0,crisp:.94,settleV:0,offLean:0};
-export const rate=k=>.55+.85*k;                 // how fast a shape turns: about two and a half times as fast shut tight as wide open
-const REST=.42, LONG=.12, LATEST=.42, SURE=.12;  // an ordinary shape, stretched out, and until when the stick can still throw a turn, in seconds
+const REST=.42, LATEST=.42, SURE=.12;            // an ordinary shape, and until when the stick can still throw a turn, in seconds
 export const freeing=p=>p.free&&p.own&&!p.plain&&!p.taught&&!p.pipe&&!p.approach&&!p.fromRail&&!p.railFlight&&!p.over&&!p.thrown&&!p.slip;
 // The push counts from when you give it, not from the lip: the arms and shoulders can start a turn any time there is still room to finish one, a little weaker up there.
 const ROOM=.28, windowOf=t=>clamp((LATEST-t)/(LATEST-SURE)), throwable=p=>p.left<ROOM&&p.airTime>LATEST?0:windowOf(p.sinceThrow<0?p.airTime:p.sinceThrow);
 const weaker=p=>1-.3*clamp((p.airTime-.25)/.8);
 // Turns a second that bring you round `n` times in the air you have.
 const flipFor=(p,n,y=1)=>clamp(n*full/Math.max(.35,p.left-.1)/rate(REST)*(.86+.14*Math.abs(y)),2.4,12.5);
-// A pushed flip: one, stretched out, as slow as the flight allows.
-const longFor=(p,y=1)=>clamp(fill(p)/rate(LONG)*(.9+.1*Math.abs(y)),1.8,10.5);
+// A pushed flip: one, stretched out for most of the flight, with a tuck to finish it.
+const longFor=(p,y=1)=>clamp(GLIDE*fill(p)/rate(LONG)*(.9+.1*Math.abs(y)),1.8,10.5);
 export function leaveFree(p){ // the first moment in the air
   const wound=Math.abs(p.set)>.2?p.set:0;
   p.spinH=p.spin*.9;if(wound&&p.spinReady)p.spinH=2.6*wound*p.crisp+p.spinH*.8;
@@ -30,8 +30,8 @@ export function throwStyle(p,st,able){ // a trick picked with a stick move
   if(st.n){p.longFlip=false;p.flipH=st.dir*Math.max(flipFor(p,st.n),p.whip?whipped(p,4,12.5):0)*p.crisp;p.spinH=follow(p.spinH,st.turn*5.6*p.crisp*able,1,.8);}
 }
 // The shape that brings `at` to a whole number of `step`s just as you land. A rider who knows the trick does this without thinking.
-function shapeFor(at,h,left,step,from=0,like=REST){
-  let best=like, miss=9;const t=Math.max(.05,left-.03), go=h*t;if(Math.abs(h)<.6)return like;
+function shapeFor(at,h,left,step,from=0){
+  const like=REST;let best=like, miss=9;const t=Math.max(.05,left-.03), go=h*t;if(Math.abs(h)<.6)return like;
   const a=(at-from+go*rate(0))/step, b=(at-from+go*rate(1))/step, lo=Math.ceil(Math.min(a,b)-.001), hi=Math.floor(Math.max(a,b)+.001);
   if(lo>hi){const n=Math.round((at-from+go*rate(like))/step);return clamp(((from+n*step-at)/go-.55)/.85);}
   for(let n=lo;n<=hi;n++){const k=((from+n*step-at)/go-.55)/.85, d=Math.abs(k-like);if(d<miss){miss=d;best=k;}}
@@ -70,8 +70,8 @@ export function freeSpin(p,dt,able=1){
   // Shape. The way you are turning pulls in, the other way opens, and letting go is an ordinary shape, or the right one if you have help.
   const half=pi, held=p.tucked||0, open=p.stretch||0;
   const shape=(push,h,auto)=>end?0:Math.abs(push)>.25&&Math.abs(h)>.8?push*h>0?.5+.5*Math.abs(push):0:auto;
-  const like=p.longFlip?LONG:REST; // a long flip stays long while you hold it. Pushing the other way opens it all the way
-  let arms=shape(st?.n&&out?0:x,p.spinH,REST+aid*(shapeFor(p.yaw,p.spinH,p.left,half,p.turn)-REST)), knees=shape(st?.n||p.longFlip&&y*p.flipH>0?0:y,p.flipH,like+(st?.n?1:aid)*(shapeFor(p.pitch,p.flipH,p.left,full,0,like)-like));
+  const long=p.longFlip&&flipping&&!st?.n?tuckNow(p,y,p.flipH*rate(LONG),dt,helped):p.pullIn=0;if(long)p.flipH*=p.zipped;
+  let arms=shape(st?.n&&out?0:x,p.spinH,REST+aid*(shapeFor(p.yaw,p.spinH,p.left,half,p.turn)-REST)), knees=p.longFlip&&!st?.n?end||y*p.flipH<0?0:LONG+(1-LONG)*long:shape(st?.n?0:y,p.flipH,REST+(st?.n?1:aid)*(shapeFor(p.pitch,p.flipH,p.left,full)-REST));
   if(held)arms=Math.max(arms,REST+.1*held),knees=Math.max(knees,p.longFlip?LONG+.12*held*(1-Math.min(1,aid)):REST+.22*held);if(open)arms*=1-.5*open,knees*=1-.7*open;
   p.cinch=follow(p.cinch,arms,end?14:8,dt);p.curl=follow(p.curl,knees,end?14:8,dt);
   if(p.laid&&p.curl>.55)p.laid=follow(p.laid,0,7,dt); // pull the knees in and a laid-out flip is a tuck
