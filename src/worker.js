@@ -74,6 +74,8 @@ import pauseDeck from '../public/pausedeck.js';
 import rideHudCss from '../public/ridehud.css';
 import rideHud from '../public/ridehud.js';
 import bar from '../public/bar.js';
+import statsJs from '../public/stats.js';
+import stats from './stats.js';
 import keysCss from '../public/keys.css';
 import menuCss from '../public/menu.css';
 import keys from '../public/keys.js';
@@ -499,6 +501,7 @@ const FILES = {
   '/howto.js': [howto, JS],
   '/trickrun.js': [trickrun, JS], '/trickrunui.js': [trickrunui, JS],
   '/lang.js': [langJs, JS],
+  '/stats.js': [statsJs, JS],
   '/sharing.js': [sharingJs, JS], '/sharing.css': [sharingCss, CSS],
   '/lang-fr.js': [langFr, JS],
   '/lang-de.js': [langDe, JS],
@@ -582,6 +585,7 @@ export default {
   async fetch(req, env) {
     const at = new URL(req.url).pathname;
     if (at === '/api/kiosk') return line(req);
+    if (at === '/api/stats') return stats(req, env);
     if (at === '/api/live' || at === '/updates.json') {
       const all = versions(updatesText, sw, env.LIVE?.timestamp);
       return at === '/api/live' ? live(all, new URL(req.url).searchParams.get('v')) : Response.json(all, { headers: { 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' } });
