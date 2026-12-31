@@ -2,14 +2,17 @@
    the whole game stands still while it does: a few times a tenth of a second on a computer, a lot longer on a phone. That is what used to stop the ride
    at the start and again just before the base. So nothing is drawn until its program is there. The card prepares them on the side, and whatever is
    not ready yet is left out of the picture for those few moments. It is far away then, or still hidden, so nobody sees it come in.
-   Its pictures go over to the card first as well, one at a time. */
+   Its pictures go over to the card first as well, one at a time. Nothing is ever done all at once, not even while you stand still: a few milliseconds a
+   picture, or the first second on the mountain is one long stop. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-const NEW=2, LATE=4000; // how many new kinds are begun in one picture while you ride, and after how many ms something is drawn anyway
+const NEW=2, SLICE=9, LATE=4000; // how many new kinds are begun in one picture while you ride, how many ms a picture may spend on them while you stand still, and after how many ms something is drawn anyway
 const kindOf=o=>`${o.isInstancedMesh?o.instanceColor?2:1:0}${o.isSkinnedMesh?1:0}${o.morphTargetInfluences?1:0}${o.geometry.attributes.color?.itemSize||0}${o.geometry.attributes.tangent?1:0}`;
 export function makeReady(gl){
   const known=new WeakMap(), jobs=new Map(), hidden=new Map(), sent=new WeakSet(), wanted=new WeakSet(), deep=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}), shades=new Set();
-  let lost=false, waits=0;gl.domElement.addEventListener('webglcontextlost',()=>{lost=true;});
-  const programOf=m=>gl.properties.get(m).currentProgram, done=p=>!p||p.isReady();
+  let lost=false, waits=0, warmed=0, most=0, until=0, fresh=0;gl.domElement.addEventListener('webglcontextlost',()=>{lost=true;});
+  const programOf=m=>gl.properties.get(m).currentProgram, done=p=>!p||p.isReady(), spare=calm=>calm&&performance.now()<until;
+  // Asking a program for its inputs is what makes the page wait for it, on browsers that can't prepare them on the side. So that is done here, one after the other.
+  const warm=(j,calm)=>{while(j.programs.length){if(warmed&&!spare(calm))return false;warmed++;fresh++;j.programs.pop()?.getUniforms?.();}return true;};
   // Three.js draws something see-through with two sides in two goes and gives it a new version every time, which says nothing about its program.
   const versionOf=m=>m.transparent&&m.side===THREE.DoubleSide&&!m.forceSinglePass?-1:m.version;
   const kinds=(m,to)=>{const v=versionOf(m);let k=known.get(m);if(!k||k.v!==v)known.set(m,k={v,on:new Set()});return k.on.has(to)?k.on:(k.add=()=>k.on.add(to),null);};
@@ -24,13 +27,13 @@ export function makeReady(gl){
     for(const t of [...Object.values(m),...Object.values(gl.properties.get(m).uniforms||{}).map(u=>u?.value)])if(t?.isTexture&&!t.isRenderTargetTexture&&!t.isDepthTexture&&t.version>0&&t.image&&!sent.has(t)){sent.add(t);job.pictures.push(t);}
     return job;
   }
-  const finished=(j,calm)=>{if(j.pictures.length){if(waits&&!calm)return false;waits++;gl.initTexture(j.pictures.pop());if(j.pictures.length&&!calm)return false;for(const t of j.pictures.splice(0))gl.initTexture(t);}
-    return j.programs.every(done)||performance.now()-j.from>LATE;};
+  const finished=(j,calm)=>{if(j.pictures.length){while(j.pictures.length){if(waits&&!spare(calm))return false;waits++;gl.initTexture(j.pictures.pop());}}
+    return j.programs.every(done)?warm(j,calm):performance.now()-j.from>LATE;};
   return {
     /* Call it right before the scene is drawn, with the target already set. `calm` is while you stand still: then the picture simply waits until all
        that is in it is ready. Says whether to draw now. */
-    look(scene,cam,calm=false){
-      if(lost)return true;waits=0;let begun=0, wait=false;
+    look(scene,cam,calm=false,slice=SLICE){
+      if(lost)return true;waits=warmed=0;until=performance.now()+slice;let begun=0, wait=false;
       for(const [m,js] of jobs)for(const [k,j] of js)if(finished(j,calm)){js.delete(k);kinds(m,k)||known.get(m).add();if(!js.size)jobs.delete(m);}
       const to=gl.getRenderTarget()?'t':'c';
       const visit=(o,seen,next=false)=>{
@@ -40,7 +43,7 @@ export function makeReady(gl){
           for(const m of Array.isArray(o.material)?o.material:[o.material]){
             if(kinds(m,k))continue;
             let js=jobs.get(m);if(!js?.has(k)){
-              if(begun<(calm?1e9:NEW)&&(next||calm||!begun)){begun++;const j=begin(o,m,scene,cam);if(!js)jobs.set(m,js=new Map());js.set(k,j);if(finished(j,calm)){js.delete(k);if(!js.size)jobs.delete(m);kinds(m,k)||known.get(m).add();continue;}}
+              if((!begun||(calm?spare(true):begun<NEW))&&(next||calm||!begun)){begun++;const j=begin(o,m,scene,cam);if(!js)jobs.set(m,js=new Map());js.set(k,j);if(finished(j,calm)){js.delete(k);if(!js.size)jobs.delete(m);kinds(m,k)||known.get(m).add();continue;}}
             }
             ok=false;
           }
@@ -50,8 +53,10 @@ export function makeReady(gl){
         }
         for(const c of o.children)visit(c,seen,next);
       };
-      visit(scene,true);if(hidden.size)for(const o of hidden.keys())if(!o.parent){o.layers.mask=hidden.get(o);hidden.delete(o);}return !(calm&&wait);
+      visit(scene,true);if(hidden.size)for(const o of hidden.keys())if(!o.parent){o.layers.mask=hidden.get(o);hidden.delete(o);}most=Math.max(most,hidden.size);return !(calm&&wait);
     },
+    // Have this many more got ready since the last time this said yes?
+    more(n){return fresh>=n&&!(fresh=0);},
     // Draw everything at once from here on, ready or not: photos and films can't wait.
     flush(){for(const [o,m] of hidden)o.layers.mask=m;hidden.clear();jobs.clear();},
     /* Easing the picture down or up a step can change every program at once. This gets the other ones ready while you ride on with the ones you have.
@@ -70,6 +75,7 @@ export function makeReady(gl){
     sure(scene,to){scene.traverse(o=>{if(o.material&&o.geometry)for(const m of [].concat(o.material)){const k=to+kindOf(o);kinds(m,k)||known.get(m).add();}});},
     // Is any part of this one still left out of the picture? Asking also puts it in line with what you can see, though it is hidden itself.
     missing(root){wanted.add(root);if(!hidden.size)return false;let some=false;root.traverse(o=>{some||=hidden.has(o);});return some;},
-    get busy(){return jobs.size;}, get hidden(){return hidden.size;}
+    get busy(){return jobs.size;}, get near(){return most?1-hidden.size/most:0;}, // how much of the first picture is there, 0 to 1
+    get hidden(){return hidden.size;}
   };
 }

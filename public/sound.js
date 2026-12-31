@@ -112,13 +112,15 @@ export function events(was,p){
 /* ---------- the audio graph ---------- */
 const seeded=n=>()=>(n=(n*16807)%2147483647)/2147483647;
 // A loop of samples, faded into its own start so the join can't be heard, and set to one loudness.
-function loop(ctx,seconds,fill){
-  const n=Math.round(seconds*ctx.sampleRate), fade=Math.round(.12*ctx.sampleRate), raw=new Float32Array(n+fade);fill(raw,ctx.sampleRate);
+function loop(ctx,seconds,fill){return bufferOf(ctx,knit(ctx.sampleRate,seconds,fill));}
+const bufferOf=(ctx,a,rate=ctx.sampleRate)=>{const b=ctx.createBuffer(1,a.length,rate);b.getChannelData(0).set(a);return b;};
+function knit(rate,seconds,fill){
+  const n=Math.round(seconds*rate), fade=Math.round(.12*rate), raw=new Float32Array(n+fade);fill(raw,rate);
   for(let i=0;i<fade;i++){const u=i/fade;raw[i]=raw[i]*Math.sqrt(u)+raw[n+i]*Math.sqrt(1-u);}
   let sum=0;for(let i=0;i<n;i++)sum+=raw[i]*raw[i];
-  const k=.25/Math.sqrt(sum/n||1), buffer=ctx.createBuffer(1,n,ctx.sampleRate), to=buffer.getChannelData(0);
+  const k=.25/Math.sqrt(sum/n||1), to=new Float32Array(n);
   for(let i=0;i<n;i++)to[i]=clamp(raw[i]*k,-1,1);
-  return buffer;
+  return to;
 }
 const white=R=>a=>{for(let i=0;i<a.length;i++)a[i]=R()*2-1;};
 const pink=R=>a=>{let b0=0,b1=0,b2=0;for(let i=0;i<a.length;i++){const w=R()*2-1;b0=.99765*b0+w*.099046;b1=.963*b1+w*.2965164;b2=.57*b2+w*1.0526913;a[i]=b0+b1+b2+w*.1848;}};
@@ -180,6 +182,19 @@ export function song(rate,beat=60/118){
   for(let i=0;i<n;i++)out[i]=Math.tanh(out[i]*.8);return out;
 }
 
+/* The long sounds take up to a sixth of a second each to work out, which stopped the game a moment after your first touch. So a worker, which is this same
+   file, makes them on the side. A saved video, and a browser without such workers, makes them on the spot. */
+const LONG={song:()=>song(22050),crowd:()=>murmur(22050,6.1),whoops:()=>whoops(22050,5.3),rotor:rate=>knit(rate,3.046,rotor(seeded(41))),strands:rate=>knit(rate,5.2,strands(seeded(43))),drone:rate=>knit(rate,4.1,drone(seeded(47)))};
+let helper, asks=0;const waiting=new Map();
+function made(ctx,names,then){
+  const here=()=>then(names.map(n=>LONG[n](ctx.sampleRate))), off=/Offline/.test(ctx.constructor?.name)||typeof ctx.startRendering==='function';
+  if(off||typeof Worker==='undefined'||helper===null)return here();
+  try{helper??=Object.assign(new Worker(new URL('./sound.js',import.meta.url),{type:'module',name:'sounds'}),{onmessage:({data:[id,list]})=>{const w=waiting.get(id);waiting.delete(id);w?.[0](list);},
+    onerror(e){e.preventDefault?.();helper=null;const all=[...waiting.values()];waiting.clear();for(const w of all)w[1]();}});}catch{helper=null;return here();}
+  waiting.set(++asks,[then,here]);helper.postMessage([asks,names,ctx.sampleRate]);
+}
+if(typeof WorkerGlobalScope!=='undefined'&&globalThis instanceof WorkerGlobalScope&&globalThis.name==='sounds')globalThis.onmessage=({data:[id,names,rate]})=>{const list=names.map(n=>LONG[n](rate));globalThis.postMessage([id,list],list.map(a=>a.buffer));};
+
 export function makeDesk(ctx,out=ctx.destination){
   const R=seeded(4711), LOOPS={white:loop(ctx,3.1,white(R)),pink:loop(ctx,7.3,pink(R)),crackle:loop(ctx,4.7,crackle(R)),splats:loop(ctx,5.3,splats(R))};
   const node=(kind,o={})=>{const n=ctx['create'+kind]();for(const k in o)n[k] instanceof AudioParam?n[k].value=o[k]:n[k]=o[k];return n;};
@@ -210,14 +225,15 @@ export function makeDesk(ctx,out=ctx.destination){
   layer('gun','white',[filter('highpass',1800)]);
   layer('other','white',[filter('bandpass',1900,.6)]);
   // The song takes a moment to make, so it is made a few seconds in, not while the game starts.
-  const tune=()=>{if(L.party)return;const rate=22050, a=song(rate);LOOPS.song=ctx.createBuffer(1,a.length,rate);LOOPS.song.getChannelData(0).set(a);layer('party','song',[filter('lowpass',300)]);};setTimeout(tune,4000);
+  const tune=()=>{if(!L.party)made(ctx,['song'],([a])=>{LOOPS.song=bufferOf(ctx,a,22050);layer('party','song',[filter('lowpass',300)]);});};setTimeout(tune,4000);
   layer('fire','crackle',[filter('bandpass',1500,.5)],{rate:.55});layer('blaze','pink',[filter('lowpass',260)]);
+  const asked=new Set(), once=(id,names,then)=>{if(asked.has(id))return;asked.add(id);made(ctx,names,list=>then(...list));};
   // Made for the first contest you are in.
-  const fans=()=>{const rate=22050;for(const [k,f,s] of [['crowd',murmur,6.1],['whoops',whoops,5.3]]){const a=f(rate,s);LOOPS[k]=ctx.createBuffer(1,a.length,rate);LOOPS[k].getChannelData(0).set(a);}layer('crowd','crowd',[filter('lowpass',2400)]);layer('whoops','whoops',[filter('lowpass',3000)]);};
+  const fans=()=>once('fans',['crowd','whoops'],(a,b)=>{LOOPS.crowd=bufferOf(ctx,a,22050);LOOPS.whoops=bufferOf(ctx,b,22050);layer('crowd','crowd',[filter('lowpass',2400)]);layer('whoops','whoops',[filter('lowpass',3000)]);});
   // Made the first time a helicopter comes near.
-  const chopper=()=>{LOOPS.rotor=loop(ctx,3.046,rotor(R));layer('heli','rotor',[filter('lowpass',300)]);};
+  const chopper=()=>once('heli',['rotor'],a=>{LOOPS.rotor=bufferOf(ctx,a);layer('heli','rotor',[filter('lowpass',300)]);});
   // Made the first time a real lift comes near.
-  const cable=()=>{LOOPS.strands=loop(ctx,5.2,strands(R));LOOPS.drone=loop(ctx,4.1,drone(R));layer('cable','strands',[filter('lowpass',2600)]);layer('wheels','pink',[filter('bandpass',330,1.1)]);layer('motor','drone',[filter('lowpass',1100)]);};
+  const cable=()=>once('cable',['strands','drone'],(a,b)=>{LOOPS.strands=bufferOf(ctx,a);LOOPS.drone=bufferOf(ctx,b);layer('cable','strands',[filter('lowpass',2600)]);layer('wheels','pink',[filter('bandpass',330,1.1)]);layer('motor','drone',[filter('lowpass',1100)]);});
   // Old phones feel every change to the graph, so a layer that has hardly moved is left alone.
   const told=new Map(), to=(param,x,t,k=.05)=>{const old=told.get(param);if(old!==undefined&&Math.abs(old-x)<=Math.max(Math.abs(old)*.012,1e-4))return;told.set(param,x);param.setTargetAtTime(x,t,k);}, set=(n,g,t,o={})=>{const l=L[n];to(l.gain.gain,g,t,o.k);if(o.hz)to(l.f.frequency,Math.min(o.hz,ctx.sampleRate*.45),t,.06);if(o.rate)to(l.src.playbackRate,o.rate,t,.06);if(o.pan!==undefined&&l.side)to(l.side.pan,o.pan,t,.08);};
 

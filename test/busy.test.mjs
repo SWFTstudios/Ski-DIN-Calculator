@@ -51,6 +51,13 @@ test('Until its program is ready a thing is left out, and when you stand still t
   ready=true;assert.equal(g.look(scene,null,false),true);assert.equal(a.layers.mask,1);assert.equal(g.hidden,0);
   ready=false;const b=new THREE.Mesh(a.geometry,new THREE.MeshBasicMaterial());scene.add(b);g.look(scene,null,false);assert.equal(b.layers.mask,0);g.flush();assert.equal(b.layers.mask,1);
 });
+test('A new place is got ready a few pieces at a time, never all in one picture',()=>{
+  const made=new Map();let most=0, now=0, asked=0;const gl={domElement:{addEventListener(){}},properties:{get:m=>made.get(m)||{}},shadowMap:{enabled:false},getRenderTarget:()=>null,initTexture(){},
+    compile(o){now++;const till=performance.now()+4;while(performance.now()<till);made.set(o.material,{currentProgram:{isReady:()=>true,getUniforms(){asked++;}}});}};
+  const scene=new THREE.Scene(), box=new THREE.BoxGeometry(), g=makeReady(gl);for(let i=0;i<30;i++)scene.add(new THREE.Mesh(box,new THREE.MeshBasicMaterial()));
+  let pictures=0;while(!g.look(scene,null,true)&&pictures++<99){most=Math.max(most,now);now=0;}
+  assert.ok(most<=4,`${most} kinds in one picture`);assert.equal(asked,30);assert.equal(g.hidden,0);assert.equal(g.near,1);
+});
 test('Everybody in a big crowd is somebody else, those you know first',()=>{
   const who=whosHere('LAPS',[7,190]), F=makeFolk(base(),{count:265,rand:dice(5),cast:who}), ids=F.folk.map(p=>p.who.id);
   assert.ok(ids.length>=250);assert.equal(new Set(ids).size,ids.length);assert.equal(who(0).id,'LAPS#7');assert.equal(who(1).id,'LAPS#190');
