@@ -50,22 +50,27 @@ export const inTheWay=(cam,x,y,s,own)=>own?Math.hypot(x-cam.x,s-cam.z)<.3:Math.h
 export function makeCloseUp({cam,make,most=()=>3,keep=8,cloth=(r,dt)=>r.cloth(dt),ready=()=>true}){
   const built=new Map();let course=null, wait=0;
   const hide=b=>{b.r.root.visible=false;b.shown=false;};
+  function release(r){
+    r.shadow?.removeFromParent();
+    if(r.dispose)r.dispose();
+    else{r.root.removeFromParent();r.root.traverse(o=>{o.geometry?.dispose();o.skeleton?.dispose();});}
+  }
   function build(p){
     const b={p,r:make(bodyFor(p.look,p.who?.seed??Math.floor(p.one*1e9))),q:spawn(course,p.s,p.x),shown:false};Object.assign(b.q,LOUNGE,{sway:p.one*30,board:b.r.board});b.r.equip(false);b.r.buckles?.(true);
     b.on={__proto__:course,whole:course,height:(s,x)=>Math.max(course.height(s,x)+(p.up||0),deckAt(course,s,x)??-1e9)};built.set(p,b); // `on` a deck the boards are the ground
-    if(built.size>keep){const old=[...built.values()].filter(o=>!o.shown&&o!==b).sort((a,b)=>b.gap-a.gap)[0];if(old){old.r.root.removeFromParent();old.r.root.traverse(o=>{o.geometry?.dispose();o.skeleton?.dispose();});built.delete(old.p);}}
+    if(built.size>keep){const old=[...built.values()].filter(o=>!o.shown&&o!==b).sort((a,b)=>b.gap-a.gap)[0];if(old){release(old.r);built.delete(old.p);}}
     return b;
   }
   return {
     /* Returns who has a body on this frame. The others are still simple figures. */
-    draw(list,dt,{c,me=null,tall=1.75,beat=0,on=true}={}){
+    draw(list,dt,{c,me=null,tall=1.75,beat=0,on=true,inFrame=()=>true}={}){
       if(c!==course){this.clear();course=c;}
       const shown=new Set();if(!me||!on){for(const b of built.values())hide(b);return shown;}
       const X=p=>c.centre(p.s)+p.x, near=[];
-      for(const p of list){if(APART.includes(p.doing)&&!p.with&&!p.meeting||p.on||p.carry)continue;const b=built.get(p), gap=Math.hypot(p.s-me.s,p.x-me.x);if(b)b.gap=gap;if(gap<(b?.shown?FAR:NEAR))near.push([gap-(p.with||p.meeting?100:0)-(b?.shown?1.5:0),p]);}
+      for(const p of list){if(APART.includes(p.doing)&&!p.with&&!p.meeting||p.on||p.carry)continue;const b=built.get(p), gap=Math.hypot(p.s-me.s,p.x-me.x);if(b)b.gap=gap;if(gap<(b?.shown?FAR:NEAR))near.push([gap+(inFrame(p)?0:30)-(p.with||p.meeting?100:0)-(b?.shown?1.5:0),p]);}
       near.sort((a,b)=>a[0]-b[0]);near.length=Math.min(near.length,most());wait-=dt;
       // A body takes a moment to make, so it is one at a time, and while you stand still if that can wait.
-      const next=wait<0&&dt>0&&near.find(([d,p])=>!built.has(p)&&(d<5||me.v<.4));if(next){build(next[1]);wait=.45;}
+      const next=wait<0&&dt>0&&near.find(([d,p])=>!built.has(p)&&(d<5||me.v<.4));if(next){build(next[1]);wait=me.v<.4?.16:.4;}
       const you=standing(me,tall,c.centre(me.s));
       const own=ownEyes(cam.position,X(me),me.s);
       for(const [,p] of near){
@@ -80,6 +85,6 @@ export function makeCloseUp({cam,make,most=()=>3,keep=8,cloth=(r,dt)=>r.cloth(dt
     },
     /* Your half of it: whose eyes you look into, and where your hands go. */
     you(me,tall,c){let best=null;for(const b of built.values())if(b.shown&&(b.p.with||b.p.meeting||b.p.swing)&&(!best||b.gap<best.gap))best=b;if(!best||c!==course)return null;const a=standing(me,tall,c.centre(me.s)), him=standing(best.q,best.r.H,c.centre(best.q.s));return {meet:best.p.meeting||best.p.swing?join(a,him)[0]:null,eyes:eyeTo(a,him)};},
-    clear(){for(const b of built.values()){hide(b);b.r.root.removeFromParent();}built.clear();}, hide(){for(const b of built.values())hide(b);}, get out(){return [...built.values()].filter(b=>b.shown);}
+    clear(){for(const b of built.values()){hide(b);release(b.r);}built.clear();}, hide(){for(const b of built.values())hide(b);}, get out(){return [...built.values()].filter(b=>b.shown);}
   };
 }

@@ -19,7 +19,7 @@ export function makeBaseView({scene,cam,most=130,close=null,reach=null}){
       clock+=dt;turn++;folk.step(dt,{me,hidden});if(away>FINE&&turn%3)return; // far off, every third frame will do
       const b=clock/(base.beat||.5);people.start();people.from(round?eye:cam.position);cam.getWorldDirection(ahead);const night=clock/TOSS;
       const all=clear?folk.folk.filter(p=>!clear(course.centre(p.s)+p.x,p.s)):folk.folk; // `clear` keeps people out of the picture while you look at something
-      const real=close?.draw(all,dt,{c:course,me,tall,beat:b,on:!!me?.foot&&!alone}); // the ones near you have a real body (closeup.js)
+      const real=close?.draw(all,dt,{c:course,me,tall,beat:b,on:!!me&&(me.foot||me.v<1)&&!alone,inFrame:p=>!hidden?.(p.s,p.x)}); // the ones near you have a real body (closeup.js)
       const own=!!me&&ownEyes(cam.position,course.centre(me.s)+me.x,me.s);
       for(const p of all){
         if(p.doing==='in'||real?.has(p))continue;const X=course.centre(p.s)+p.x, y=Math.max(ground(p.s,p.x)+(p.up||0),deckAt(course,p.s,p.x)??-1e9);
