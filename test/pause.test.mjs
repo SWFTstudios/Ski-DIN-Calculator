@@ -39,7 +39,7 @@ test('A section can send the camera round without a jump, but never once you hav
 test('Every page of the menu has a line that says what it is, short enough for its tile, in every language',async()=>{
   const {SAY,FRONT,MORE}=(await import('../public/pausedeck.js')).default, hub=fs.readFileSync(new URL('../public/hub.js',import.meta.url),'utf8');
   const pages=[...hub.slice(hub.indexOf('const MENU={'),hub.indexOf('function dropIn(')).matchAll(/^  (\w+):(?:\{|ONLINE)/gm)].map(m=>m[1]), doors=[...hub.slice(hub.indexOf('const DOORS={'),hub.indexOf('const doorOf=')).matchAll(/^  \w+:\['[^']+','([^']+)'/gm)].map(m=>m[1]);
-  assert.ok(pages.length>35&&doors.length===10);for(const k of [...pages,...[...FRONT.solo,...FRONT.multi,...MORE.solo,...MORE.multi].filter(k=>/:/.test(k)).map(k=>k.split(':')[1])])assert.ok(SAY[k],k+' has no line in SAY');
+  assert.ok(pages.length>35&&doors.length===11);for(const k of [...pages,...[...FRONT.solo,...FRONT.multi,...MORE.solo,...MORE.multi].filter(k=>/:/.test(k)).map(k=>k.split(':')[1])])assert.ok(SAY[k],k+' has no line in SAY');
   for(const l of [...Object.values(SAY),...doors])assert.ok(l.length<=55,l);
   for(const id of ['fr','de','es','ja']){const words=(await import('data:text/javascript,'+encodeURIComponent(fs.readFileSync(new URL(`../public/lang-${id}.js`,import.meta.url),'utf8')))).default;for(const l of [...Object.values(SAY),...doors])assert.ok(words[l],id+': '+l);}
 });
