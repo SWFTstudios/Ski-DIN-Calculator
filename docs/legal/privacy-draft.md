@@ -29,6 +29,18 @@ We remove hidden location and device details from videos and photos before they 
 
 We use this to decide who may go in, to keep people apart, and to look into reports. We don’t use it for ads.
 
+## What we count
+
+**New.** Cloudflare counts visits to our pages for everyone: which page, how fast it loaded, the kind of browser and device, the country, and the site you came from. It does this without cookies and without a number that follows you.
+
+If you are 16 or older and say yes, we also count how the game is played: the pages and menus you open, the lessons you finish, the mountains you ride, skis or snowboard, your points, and whether the game loads. This goes to PostHog and Google Analytics under a random number kept on your device. We never send your name, email, account, age, height, weight, films or anything you typed. We don’t use it for ads, and we don’t let Google use it for ads.
+
+- We ask once, and ask your age first. We don’t keep the date, only on your device that the answer was no.
+- If you say no, or are under 16, none of this second kind is counted.
+- You can change your mind at any time in the menu under Settings, Privacy. Turning it off removes the number and Google’s cookies from your device.
+
+[Lawyer: is 16 the right age for the second kind everywhere, and is a yes from a player enough?  May Cloudflare’s counting run for players under 13 as internal operations, and what must the page say then? How long may the counts stay?]
+
 ## Your age
 
 We ask for the month and year you were born before you make an account. We use the answer once and don’t keep it. Accounts are for people 13 and older. If you think a child under 13 has an account, write to us and we will delete it.

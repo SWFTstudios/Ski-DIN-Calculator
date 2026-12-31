@@ -18,6 +18,7 @@ test('Every page the demo leads to is in the menu and open in the demo',()=>{
   for(const t of TASKS)if(t.page)assert.ok(DEMO.page(t.page),t.id);
   for(const k of DEMO.PAGES)assert.match(menu,new RegExp(`^  ${k}:`,'m'),k);
   for(const k of ['mountain','online','contests','worlds','gallery','party'])assert.equal(DEMO.page(k),false,k);
+  assert.ok(DEMO.page('privacy'),'saying no to counting works in the demo too');
 });
 test('The page about the full game offers to get it, or to play it for whoever may',()=>{
   assert.match(DEMO.fullHtml(false,esc),/data-game/);assert.doesNotMatch(DEMO.fullHtml(false,esc),/href="\/play/);

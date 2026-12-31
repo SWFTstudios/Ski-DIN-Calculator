@@ -5,7 +5,7 @@
 const HERE=/^\/demo\/?$/.test(root.location?.pathname||'');
 const HILL='laps', RUNS=[HILL,'academy'];
 // The pages of the pause menu that belong to the demo. Every other one leads to the page about the full game.
-const PAGES=['demo','full','story','skills','saves','texts','favors','patrol','people','kit','dares','map','weather','practice','hill','record','film','aid','rider','flag','colors','academy','news','help',
+const PAGES=['demo','full','story','skills','saves','texts','favors','patrol','people','kit','dares','map','weather','practice','hill','record','film','aid','rider','flag','colors','academy','news','help','privacy',
   'keyboard','controls','controller','phone','rumble','sound','camera','graphics','speed','language','screen','landing'];
 /* Things to try. `met(x)` looks at the ride: x is {act, feat, eye, night, watched, sport, look, talk, from}, where from is the sport and look you came with. `page` or `link` is where its button goes. */
 const TASKS=[
