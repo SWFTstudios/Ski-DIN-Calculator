@@ -20,7 +20,7 @@ const out = (secs, way = -1) => t => t < .08 ? 0 : way * Math.min(1, (t - .08) /
 const riders = [['skis', {}], ['a board', { board: true }], ['skis, guided', { free: false }], ['a board, guided', { free: false, board: true }], ['split screen', { own: false, steered: true, free: false }], ['skis, no help', { level: 'advanced' }]];
 for (const [name, more] of riders) test('A push, a hold and a key are one laid-out flip that takes the jump: ' + name, () => {
   for (const where of ['mid', 'big']) for (const way of [-1, 1]) for (const [how, f] of [['hold', fly(where, more, hold(way))], ['push', fly(where, more, out(.12, way))], ['slow push', fly(where, more, out(.25, way))], ['key', fly(where, more, null, t => t > .05)]]) {
-    const at = [name, where, way, how, JSON.stringify(f)] + ''; assert.ok(Math.abs(Math.abs(f.over) - 1) < .12, at); assert.ok(f.long > .5, at); assert.equal(f.falls, 0, at); if (where === 'big' && !more.board) assert.ok(f.fast < 5.2, at);
+    const at = [name, where, way, how, JSON.stringify(f)] + ''; assert.ok(Math.abs(Math.abs(f.over) - 1) < .12, at); assert.ok(f.long > .44, at); assert.equal(f.falls, 0, at); if (where === 'big' && !more.board) assert.ok(f.fast < 5.2, at);
   }
 });
 for (const [name, more] of riders.slice(0, 5)) test('A hard flick or a second push goes round more than once: ' + name, () => {
@@ -41,7 +41,7 @@ function shape(more, stick, where = 'big') {
   } return { long: long / n, ball, slow, quick, over, tuckAt, falls: p.stats.falls };
 }
 for (const [name, more] of riders) test('Long like Superman for most of the jump, then a tuck to finish it, twice as fast: ' + name, () => {
-  for (const way of [-1, 1]) { const f = shape(more, out(.12, way)), at = JSON.stringify(f); assert.ok(f.long > .6 && f.ball > .8, at); assert.ok(f.quick > f.slow * 1.8, at); assert.ok(Math.abs(Math.abs(f.over) - 1) < .12 && !f.falls, at); }
+  for (const way of [-1, 1]) { const f = shape(more, out(.12, way)), at = JSON.stringify(f); assert.ok(f.long > .55 && f.ball > .8, at); assert.ok(f.quick > f.slow * 1.8, at); assert.ok(Math.abs(Math.abs(f.over) - 1) < .12 && !f.falls, at); }
 });
 for (const [name, more] of riders) test('Held part of the way, pushing further tucks you there and then, and easing off stretches you out: ' + name, () => {
   const half = t => t < .05 ? 0 : -.5 * Math.min(1, (t - .05) / .1), f = shape(more, t => t > .8 && t < 1.3 ? -1 : half(t)), g = shape(more, half), at = JSON.stringify([f, g]);

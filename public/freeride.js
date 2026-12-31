@@ -1248,7 +1248,7 @@ function turnOver(p,dt){
   const back=p.longFlip&&pushed&&p.pitch*dir<0&&Math.abs(p.pitch)>.6, over=back?-dir:dir; // pulling against it only stretches you, it never turns you back
   const own=pushed&&inverted&&(back||p.pitch*dir>=0)||p.longFlip&&!p.whip&&mine&&p.flipTo!=null;
   if(own&&(!p.longW||p.airTime<.3))p.longW=clamp(GLIDE*fill(p),1.2,9.6);
-  const ball=own&&p.longW?tuckNow(p,y,(size>.3?over:Math.sign(p.flip))*p.longW,dt,helped):p.pullIn=0, gone=p.longW*turned(LONG+(1-LONG)*ball)/turned(LONG);
+  const ball=own&&p.longW?tuckNow(p,y,(size>.3?over:Math.sign(p.flip))*p.longW,dt,helped):p.pullIn=0, gone=(ball?p.longW*=p.zipped:p.longW)*turned(LONG+(1-LONG)*ball)/turned(LONG);
   const pace=pushed?own?gone:6:(p.whip&&mine?whipped(p,9.6,16):9.6)*Math.min(1,Math.abs(y)*1.15)*quick*(1-.05*p.laid); // how fast over
   // With nothing to push against, a body can only build on the turn it left the ground with: quickly at first, then less and less.
   const throwing=4+4*Math.exp(-p.airTime*2.5);

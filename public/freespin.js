@@ -70,7 +70,7 @@ export function freeSpin(p,dt,able=1){
   // Shape. The way you are turning pulls in, the other way opens, and letting go is an ordinary shape, or the right one if you have help.
   const half=pi, held=p.tucked||0, open=p.stretch||0;
   const shape=(push,h,auto)=>end?0:Math.abs(push)>.25&&Math.abs(h)>.8?push*h>0?.5+.5*Math.abs(push):0:auto;
-  const long=p.longFlip&&flipping&&!st?.n?tuckNow(p,y,p.flipH*rate(LONG),dt,helped):p.pullIn=0;
+  const long=p.longFlip&&flipping&&!st?.n?tuckNow(p,y,p.flipH*rate(LONG),dt,helped):p.pullIn=0;if(long)p.flipH*=p.zipped;
   let arms=shape(st?.n&&out?0:x,p.spinH,REST+aid*(shapeFor(p.yaw,p.spinH,p.left,half,p.turn)-REST)), knees=p.longFlip&&!st?.n?end||y*p.flipH<0?0:LONG+(1-LONG)*long:shape(st?.n?0:y,p.flipH,REST+(st?.n?1:aid)*(shapeFor(p.pitch,p.flipH,p.left,full)-REST));
   if(held)arms=Math.max(arms,REST+.1*held),knees=Math.max(knees,p.longFlip?LONG+.12*held*(1-Math.min(1,aid)):REST+.22*held);if(open)arms*=1-.5*open,knees*=1-.7*open;
   p.cinch=follow(p.cinch,arms,end?14:8,dt);p.curl=follow(p.curl,knees,end?14:8,dt);
