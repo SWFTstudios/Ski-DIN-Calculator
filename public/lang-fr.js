@@ -458,6 +458,7 @@ const FR = {
   'Leave the list': 'Quitter la liste', 'Made by SWFT Studios': 'Créé par SWFT Studios', 'We’re the studio behind STEEZ!. We also make websites, apps, photos and videos for other people. Got something you want built?': 'On est le studio derrière STEEZ!. On crée aussi des sites, des applis, des photos et des vidéos pour d’autres. Tu as un projet ?',
   'Work with us': 'Travailler avec nous', 'See what we do': 'Voir ce qu’on fait', 'Come ride STEEZ! It’s free and opens in your browser.': 'Viens rider sur STEEZ! C’est gratuit et ça s’ouvre dans ton navigateur.',
   'Beta tester: email me early versions and news about STEEZ! and SWFT Studios': 'Bêta-testeur : envoyez-moi par e-mail les versions en avant-première et des nouvelles de STEEZ! et de SWFT Studios', 'You’re on the list.': 'Tu es sur la liste.', 'You’re off the list.': 'Tu n’es plus sur la liste.',
+  'Merch': 'Merch', 'Your picks': 'Ta sélection', 'Add to my picks': 'Ajouter à ma sélection', 'In your picks': 'Dans ta sélection', 'Coming soon': 'Bientôt', 'The shop opens soon': 'La boutique ouvre bientôt', 'On sale now': 'En vente',
 };
 // French puts a space that never breaks before these signs, and inside « ».
 for (const k in FR) FR[k] = FR[k].replace(/ ([!?:;%»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');

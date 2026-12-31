@@ -458,6 +458,7 @@ const JA = {
   'Leave the list': 'リストから抜ける', 'Made by SWFT Studios': '制作：SWFT Studios', 'We’re the studio behind STEEZ!. We also make websites, apps, photos and videos for other people. Got something you want built?': 'STEEZ!を作っているスタジオです。ウェブサイト、アプリ、写真、動画の制作も受けています。作りたいものはありますか？',
   'Work with us': '仕事を依頼する', 'See what we do': '私たちの仕事を見る', 'Come ride STEEZ! It’s free and opens in your browser.': 'STEEZ!で一緒に滑ろう！無料で、ブラウザで開けます。',
   'Beta tester: email me early versions and news about STEEZ! and SWFT Studios': 'ベータテスター：先行バージョンと、STEEZ!やSWFT Studiosのお知らせをメールで受け取る', 'You’re on the list.': 'リストに登録しました。', 'You’re off the list.': 'リストから外しました。',
+  'Merch': 'グッズ', 'Your picks': 'お気に入り', 'Add to my picks': 'お気に入りに追加', 'In your picks': 'お気に入りに追加済み', 'Coming soon': '近日発売', 'The shop opens soon': 'ショップはまもなくオープン', 'On sale now': '発売中',
 };
 // Japanese letters are twice as wide as the narrow letters the titles are set in, and a line must not break in the middle of a word.
 export const css = `

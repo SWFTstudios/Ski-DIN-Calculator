@@ -459,5 +459,6 @@ const ES = {
   'Leave the list': 'Salir de la lista', 'Made by SWFT Studios': 'Hecho por SWFT Studios', 'We’re the studio behind STEEZ!. We also make websites, apps, photos and videos for other people. Got something you want built?': 'Somos el estudio detrás de STEEZ!. También hacemos webs, apps, fotos y vídeos para otros. ¿Tienes un proyecto?',
   'Work with us': 'Trabaja con nosotros', 'See what we do': 'Mira lo que hacemos', 'Come ride STEEZ! It’s free and opens in your browser.': '¡Ven a bajar en STEEZ! Es gratis y se abre en tu navegador.',
   'Beta tester: email me early versions and news about STEEZ! and SWFT Studios': 'Probador beta: enviadme por correo versiones anticipadas y novedades de STEEZ! y SWFT Studios', 'You’re on the list.': 'Estás en la lista.', 'You’re off the list.': 'Ya no estás en la lista.',
+  'Merch': 'Merch', 'Your picks': 'Tu selección', 'Add to my picks': 'Añadir a mi selección', 'In your picks': 'En tu selección', 'Coming soon': 'Muy pronto', 'The shop opens soon': 'La tienda abre pronto', 'On sale now': 'Ya a la venta',
 };
 export default ES;

@@ -16,7 +16,7 @@ const { items, cells } = await p.evaluate(async ([TYPES, CELL, COLS]) => {
   for (const o of KIOSK_CONTENT.products) {
     const m = o.mockup, slot = TYPES[m?.type]; if (!slot || (o.store || 'kiosk') !== 'kiosk' || o.category === 'hunt' || o.id === 'acc-bracelet') continue; // finds are pickup only, and a bracelet hides under a glove
     items[o.id] = { name: o.title, slot, type: m.type, back: slot === 'top' && !!(m.chest && (m.quote || m.backPrint)), soon: o.status !== 'available', ways: o.colorways.map(c => {
-      const w = { name: c.name, color: c.garment, ink: c.ink, ...(c.rib ? { rib: c.rib } : {}) }; if (slot !== 'top') return w;
+      const w = { name: c.name, color: c.garment, ink: c.ink, ...(c.rib ? { rib: c.rib } : {}), ...(o.status === 'available' && c.status && c.status !== 'available' ? { soon: true } : {}) }; if (slot !== 'top') return w;
       w.cell = cells++; const spec = { ...m, ...c.mockup };
       for (const side of ['front', 'back']) {
         if (side === 'back' && !spec.backPrint && !(spec.chest && spec.quote)) continue;

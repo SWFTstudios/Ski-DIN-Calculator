@@ -35,3 +35,7 @@ Sal is `SAL_IS` in `smalltalk.js`: the same face, beard, clothes and build every
 ## Try-on
 
 What you put on without paying stays on while you look round, and goes back when you walk out of the door. Walking off closes the card.
+
+## Merch: real clothes, outside the shop
+
+Merch on the Rider page (`/play#merch`, `kioskRack` in `hub.js`) is the KIOSK rail of the wardrobe. Players wear a piece for free and add it to their picks (`S.picks`, such as `ess-tee.1`: piece, color). Nothing is sold in the game: each piece links to its own page on onlyatthekiosk.com. `/api/kiosk` gives `sale` (which pieces are out) and `open` (false while the shop has no way to take payment, so the game says "The shop opens soon"). It turns to "On sale now" by itself.
