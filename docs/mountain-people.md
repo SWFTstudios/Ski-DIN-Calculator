@@ -7,6 +7,7 @@ Everyone on the hill and at the base is solid, notices what you do and remembers
 - `public/snowball.js`: a snowball in the air: how to aim, how far off a throw goes, and what it hits.
 - `public/chatter.js`: every line people say in a bubble. All written by hand. Elombe has to approve new lines, and lines are only translated after that.
 - Bubbles are drawn by `crowdlife.js` and styled in `online.css`. White vanishes on snow, so they have a dark rim. Somebody out of the picture gets a bubble at the edge, on their side. Bubbles never cover each other, and somebody who is annoyed has a warm pink one.
+- People are mostly quiet (`QUIET`, `LOUD` and `NEAR` at the top of `crowdlife.js`): small talk needs 20 seconds without any bubble and somebody within 7 m whom you can see, reactions from different people come at least 6 seconds apart, and only answers to what you do to somebody always show. At most two bubbles at once.
 - The green ring (`.aim`) is on whoever your snowball would go to: the person nearest to the middle of where you look, up to 24 m away.
 - Holding Throw keeps the ring on one person and steadies the throw, and the camera leans towards them only while you hold. Letting go throws. It works on foot and while riding, where new snowballs take longer to pack. Whoever is hit flinches on that side, and a rider slows a little.
 - `public/crowdlife.js`: ties it together every frame: snaking, cutting somebody off, bumps, spray, tricks people saw, helping somebody up, greetings, "on your left", snowballs thrown back, and contest results.

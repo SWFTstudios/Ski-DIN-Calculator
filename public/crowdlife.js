@@ -9,26 +9,30 @@ import {hillId} from './social.js';
 import {POCKETS,PACK,R,FAR,aimed,makeBalls,throwFrom,wild} from './snowball.js';
 import {SAY,line,memory,reason} from './chatter.js';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)), TOSS=.62, LET=.5, OUT=9, STEADY=.8, ROLLING=4, OUCH=.75; // seconds a throw takes, when the ball leaves the hand, seconds somebody waits for your answer, until a held throw is as good as it gets, to scrape one together while you ride, and flinching from a hit
+// How much people talk: seconds of quiet before small talk, seconds between two people reacting to you, and how near somebody has to be to say hello (m).
+const QUIET=20, LOUD=6, NEAR=7;
 export const ASKS=['Why’d you throw that?','Sorry about that','Throw one back'];
 
 export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,tall=()=>1.75,ground,hurtBase=null,splat=()=>{},quiet=()=>false,rand=Math.random}){
   /* ---------- drawing: balls and bubbles ---------- */
   const balls=makeBalls(), mesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(R,1),new THREE.MeshStandardMaterial({color:'#f7fbff',roughness:.9}),16), place=new THREE.Object3D();mesh.frustumCulled=false;mesh.count=0;mesh.castShadow=true;scene.add(mesh);
-  const pool=host?Array.from({length:4},()=>{const el=document.createElement('q'), n=document.createElement('b'), t=document.createElement('span');n.translate=false;el.className='bubble';el.hidden=true;el.append(n,t);host.append(el);return {el,n,t,who:null,left:0};}):[];
+  const pool=host?Array.from({length:2},()=>{const el=document.createElement('q'), n=document.createElement('b'), t=document.createElement('span');n.translate=false;el.className='bubble';el.hidden=true;el.append(n,t);host.append(el);return {el,n,t,who:null,left:0};}):[];
   // Who your snowball would go to: a small ring on them. (`u`, because an empty `i` in there is hidden.)
   const ring=host?document.createElement('u'):null;if(ring){ring.className='aim';ring.hidden=true;host.append(ring);}
   const on={solid:true,bubbles:true,balls:true};
-  let clock=0, calm=0, people=[], feat=null, pocket=POCKETS, packing=0, cool=0, feud=8, fun=20, ask=null, wasDown=false, fell=0, settled=null, mode='', known='', blame=-99;
+  let clock=0, calm=0, loud=0, people=[], feat=null, pocket=POCKETS, packing=0, cool=0, feud=8, fun=20, ask=null, wasDown=false, fell=0, settled=null, mode='', known='', blame=-99;
   const notes=new Map(), hits=new Map(), later=[], after=(t,run)=>later.push({t:clock+t,run});
   const note=o=>{let n=notes.get(o.id);if(!n)notes.set(o.id,n={hey:-99,saw:-99,cut:-99,side:0,sideAt:-99,wayAt:0,wait:0,helped:false,pass:-99});return n;};
   const where=()=>known, way=p=>(p.base||0)+p.turn, far=o=>Math.hypot(o.p.s-P.s,o.p.x-P.x);
   const up=p=>[course().centre(p.s)+p.x,p.y,p.s];
-  /* Somebody says something. Short, one at a time each, and never more than two at once unless it matters (`now`). */
-  function say(o,text,{now=false}={}){
+  /* Somebody says something. Mostly the mountain is quiet: small talk (nothing passed) waits for a long gap and an empty picture.
+     `now` is about something that just happened between you, and still leaves LOUD seconds between two people. `asked` answers what you did to them yourself, so it always comes. Never more than two at once. */
+  const seen=o=>!host||!!spot(up(o.p)[0],o.p.y+o.tall,up(o.p)[2]);
+  function say(o,text,{now=false,asked=false}={}){
     if(!text||!on.bubbles||mode==='off')return false;const busy=pool.filter(b=>b.left>0);
-    if(!now&&(busy.length>1||calm>0||quiet()))return false;
+    if(!asked&&(now?loud>0&&!busy.some(b=>b.who.id===o.id):busy.length||calm>0||quiet()))return false;
     const b=busy.find(b=>b.who.id===o.id)||pool.find(b=>!(b.left>0))||busy.sort((a,b)=>a.left-b.left)[0];if(!b)return true;
-    b.who=o;b.left=2.4+text.length*.06;b.el.classList.toggle('cross',social.gauge(o.id)<-.06);b.n.textContent=o.name;b.t.textContent=text;calm=3.5;return true;
+    b.who=o;b.left=2.4+text.length*.06;b.el.classList.toggle('cross',social.gauge(o.id)<-.06);b.n.textContent=o.name;b.t.textContent=text;calm=QUIET;loud=LOUD;return true;
   }
   function draw(){
     const put=[], aside=[0,0], H=host?.clientHeight||600, W=host?.clientWidth||900; // boxes already on the picture: [left, top, right, bottom]
@@ -82,27 +86,27 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
   }
   function notice(dt,lively){
     // Something good right in front of them.
-    const f=P.feat;if(f&&f!==feat){if(feat!==null&&f.score>=260&&!(P.tumble>0)){const o=people.filter(o=>far(o)<38&&!(o.p.tumble>0)).sort((a,b)=>far(a)-far(b))[0];if(o&&social.gauge(o.id)>-.3){const name=String(f.name||'').split(' · ')[0], short=name&&name.length<26?name:'';social.did(o.id,'nice',{name:o.name,where:where(),about:short});after(.5,()=>say(o,line(rand()<.5?SAY.niceOf:SAY.nice,{trick:short},rand)||line(SAY.nice,{},rand)));}}}feat=f||feat||0;
+    const f=P.feat;if(f&&f!==feat){if(feat!==null&&f.score>=260&&!(P.tumble>0)){const o=people.filter(o=>far(o)<20&&seen(o)&&!(o.p.tumble>0)).sort((a,b)=>far(a)-far(b))[0];if(o&&social.gauge(o.id)>-.3){const name=String(f.name||'').split(' · ')[0], short=name&&name.length<26?name:'';social.did(o.id,'nice',{name:o.name,where:where(),about:short});after(.5,()=>say(o,line(rand()<.5?SAY.niceOf:SAY.nice,{trick:short},rand)||line(SAY.nice,{},rand)));}}}feat=f||feat||0;
     // Snow thrown over somebody.
     if(P.surface==='snow'&&!P.foot&&P.v>5&&(P.brake||0)>.4&&Math.abs(P.slash||0)>.4){const w=way(P);for(const o of people){const d=far(o);if(d>3.4||d<.6||o.p.v>3||P.v-o.p.v<4||Math.abs(wrap(Math.atan2(o.p.x-P.x,o.p.s-P.s)-w))>1||!fresh(id('spray',o.id),15))continue;social.did(o.id,'spray',{name:o.name,where:where()});say(o,line(SAY.spray,{},rand),{now:true});}}
     // You went down: somebody asks. They went down: stopping for them is the kindest thing you can do.
     const down=P.tumble>0;if(down&&!wasDown)fell=clock+1.5;wasDown=down;
-    if(fell&&clock>fell){fell=0;if(lively&&clock-blame>4){const o=people.filter(o=>far(o)<24&&!(o.p.tumble>0)&&social.gauge(o.id)>-.2).sort((a,b)=>far(a)-far(b))[0];if(o)say(o,line(SAY.down,{},rand));}}
+    if(fell&&clock>fell){fell=0;if(lively&&clock-blame>4){const o=people.filter(o=>far(o)<12&&!(o.p.tumble>0)&&social.gauge(o.id)>-.2).sort((a,b)=>far(a)-far(b))[0];if(o)say(o,line(SAY.down,{},rand));}}
     for(const o of people){const n=note(o), d=far(o);
       if(n.wait>0){n.wait-=dt;if(!o.away&&o.b&&o.p.surface==='snow')o.p.v=Math.max(2,o.p.v-7*dt);}
-      if(o.b){snaked(o,n,dt);const lies=o.p.tumble>0||o.p.fell>0;if(lies&&!n.lay){n.lay=true;n.by=0;}if(n.lay&&d<6&&P.v<1.3&&!down){n.by+=dt;if(n.by>1.2&&!n.helped){n.helped=true;social.did(o.id,'help',{name:o.name,where:where()});say(o,line(SAY.help,{},rand),{now:true});}}if(n.lay&&!lies&&d>12){n.lay=false;n.helped=false;}}
-      if(!lively||!(d<(o.f?5.5:13))||o.p.tumble>0||down)continue;
+      if(o.b){snaked(o,n,dt);const lies=o.p.tumble>0||o.p.fell>0;if(lies&&!n.lay){n.lay=true;n.by=0;}if(n.lay&&d<6&&P.v<1.3&&!down){n.by+=dt;if(n.by>1.2&&!n.helped){n.helped=true;social.did(o.id,'help',{name:o.name,where:where()});say(o,line(SAY.help,{},rand),{asked:true});}}if(n.lay&&!lies&&d>12){n.lay=false;n.helped=false;}}
+      if(!lively||!(d<(o.f?4:13))||o.p.tumble>0||down)continue;
       const g=social.gauge(o.id), rel=Math.abs(o.p.v-P.v);
       // Coming by from behind: they tell you which side, as you should.
-      if(o.b&&o.p.v>P.v+2.2&&!P.foot&&d>3){const w=way(o.p), a=P.s-o.p.s, e=P.x-o.p.x, u=a*Math.cos(w)+e*Math.sin(w), v=e*Math.cos(w)-a*Math.sin(w);if(u>3&&u<12&&Math.abs(v)<3.4&&clock-n.pass>25&&fresh('pass',7)){n.pass=clock;say(o,line(Math.abs(v)<.6?SAY.watch:v>0?SAY.right:SAY.left,{},rand),{now:Math.abs(v)<.6});continue;}}
-      if(calm>0||clock-n.hey<(o.f?70:55)||rel>5)continue;
+      if(o.b&&o.p.v>P.v+2.2&&!P.foot&&d>3){const w=way(o.p), a=P.s-o.p.s, e=P.x-o.p.x, u=a*Math.cos(w)+e*Math.sin(w), v=e*Math.cos(w)-a*Math.sin(w);if(u>3&&u<12&&Math.abs(v)<3.4&&clock-n.pass>25&&fresh('pass',30)){n.pass=clock;say(o,line(Math.abs(v)<.6?SAY.watch:v>0?SAY.right:SAY.left,{},rand),{now:Math.abs(v)<.6});continue;}}
+      if(calm>0||d>NEAR||clock-n.hey<150||rel>5||!seen(o))continue;
       if(o.f&&!P.foot&&P.v>4)continue;
       hello(o,n,g);
     }
   }
   function hello(o,n,g){
     const met=social.met(o.id), sore=social.sore(o.id), fond=social.fond(o.id);n.hey=clock;
-    if(!met&&rand()<(o.f?.88:.6))return; // most strangers just ride by
+    if(!met&&rand()<(o.f?.88:.75))return; // most strangers just ride by
     const days=social.saw(o.id,o.name), h=social.heat(o.id);let t='', used=null;
     if(sore&&h>.9&&clock-(n.cut)>40){used=sore;t=memory(sore,rand);}
     else if(g<-.22)t=line(SAY.cold,{},rand);
@@ -110,7 +114,7 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
     else if(days>.8&&met)t=line(SAY.ages,{},rand);
     else if(fond&&rand()<.7){used=fond;t=memory(fond,rand);}
     t||=line(g>.95?SAY.best:met?SAY.yo:SAY.hey,{},rand);
-    if(say(o,t)){social.said(used);if(o.f&&g>-.06)o.f.hi=.9;}else n.hey=clock-45;
+    if(say(o,t)){social.said(used);if(o.f&&g>-.06)o.f.hi=.9;}else n.hey=clock-120;
   }
 
   /* ---------- snowballs ---------- */
@@ -132,7 +136,7 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
   /* You throw one: at whoever is nearest to the middle of where you look, or straight ahead. `look` is how far the camera is turned from the way you face. */
   // Somebody you tapped on. The ring stays on them for a while, and a snowball goes to them.
   let focus=null, till=0;
-  function pick(o,talks=false){focus=o;till=clock+(talks?18:12);if(talks)return;const g=social.gauge(o.id), n=note(o);n.hey=clock;social.saw(o.id,o.name);say(o,line(g<-.22?SAY.cold:g<-.06?SAY.wary:social.met(o.id)?SAY.yo:SAY.hey,{},rand),{now:true});}
+  function pick(o,talks=false){focus=o;till=clock+(talks?18:12);if(talks)return;const g=social.gauge(o.id), n=note(o);n.hey=clock;social.saw(o.id,o.name);say(o,line(g<-.22?SAY.cold:g<-.06?SAY.wary:social.met(o.id)?SAY.yo:SAY.hey,{},rand),{asked:true});}
   const kept=()=>{if(focus&&(clock>till||!people.includes(focus)||far(focus)>30))focus=null;return focus;};
   function target(){const w=way(P)+course().turned(P.s)+(P.view||0);const f=kept();if(f&&aimed(hand(P,tall()),w,[{at:up(f.p),o:f}],1.3))return f;return aimed(hand(P,tall()),w,people.map(o=>({at:up(o.p),o})))?.o||null;}
   const ready=()=>on.balls&&mode==='live'&&!(cool>0||P.toss>0||P.tumble>0||P.fix||P.rail||P.surface==='air'||P.item||P.haul&&P.foot&&P.pole);
@@ -157,19 +161,19 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
   }
   function struck(b,got){
     spray(b.at[0],b.at[1],b.at[2],got?4:2,b.vel[0]*.12,b.vel[2]*.12,.6,.25);splat(got?1:.35,b.at);const o=got?.who;
-    if(!o){if(b.by===YOU)run=0;if(b.by===YOU&&b.to&&people.includes(b.to)&&rand()<.5)say(b.to,line(SAY.missed,{},rand));return;}
+    if(!o){if(b.by===YOU)run=0;if(b.by===YOU&&b.to&&people.includes(b.to)&&rand()<.5)say(b.to,line(SAY.missed,{},rand),{asked:true});return;}
     if(o===YOU){
       splat(1,null);const from=b.by, why=b.to?.why||null;if(!(P.tumble>0)){shove(P,b);flinch(P,P,tall(),b);}
       // Out of nowhere: stand still and you can ask. Riding on, they shout it after you.
       if(b.to?.out){if(P.v<2.5){ask={o:from,why,left:OUT};after(OUT*.75,()=>{if(ask?.o===from)tell(from,why);});}else after(.9,()=>tell(from,why));}
-      else if(rand()<.5)say(from,line(SAY.back,{},rand));return;
+      else if(rand()<.5)say(from,line(SAY.back,{},rand),{asked:true});return;
     }
     const head=flinch(o.f||o.p,o.p,o.tall,b);if(b.by!==YOU)return;
     if(o.b&&!o.away){shove(o.p,b);if(o.p.surface==='snow'&&!o.p.foot)o.p.v*=.92;}else if(o.f)o.f.hi=.4;
     // You see that it landed: the ring bursts, and a few in a row are counted.
     run=clock-ranAt<14?run+1:1;ranAt=clock;got=clock+.4;if(!(ask||P.tumble>0))Object.assign(P,{msg:run>1?`${run} in a row!`:head?`Right on the helmet, ${o.name}!`:`You got ${o.name}!`,ttl:1.5});P.struck=(P.struck||0)+1;
     const g=social.gauge(o.id), play=g>-.2;if(social.sore(o.id)&&social.heat(o.id)>1.6||!play)social.did(o.id,'ball',{name:o.name,where:where()});else social.did(o.id,'play',{name:o.name});
-    say(o,line(play?SAY.hit:SAY.hitCold,{},rand),{now:true});
+    say(o,line(play?SAY.hit:SAY.hitCold,{},rand),{asked:true});
     // Most people throw one back. That is the whole point.
     if(able(o)&&far(o)<16&&rand()<(play?.8:.55))after(.9+rand()*.9,()=>{if(able(o)&&far(o)<18&&mode==='live')toss(o,{k:.6});});
   }
@@ -180,17 +184,17 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
     q.ouch=1e-3;q.ouchAt=at>.82?1:0;q.ouchSide=clamp(side/.2,-1,1);q.ouchFront=front>0?1:-1;return at>.82;
   }
   const shove=(p,b)=>{if(p.surface!=='snow'||p.rail||p.foot)return;p.pushS=(p.pushS||0)+.35*(rand()<.5?-1:1);p.pushA=(p.pushA||0)+.5;};
-  function tell(o,why){if(ask?.o===o)ask=null;say(o,reason(why,rand),{now:true});if(why){social.said(why);social.evened(o.id);after(3.4,()=>{if(rand()<.6)say(o,line(SAY.even,{},rand));});}}
+  function tell(o,why){if(ask?.o===o)ask=null;say(o,reason(why,rand),{asked:true});if(why){social.said(why);social.evened(o.id);after(3.4,()=>{if(rand()<.6)say(o,line(SAY.even,{},rand),{asked:true});});}}
   function answer(i){
     if(!ask)return false;const {o,why}=ask;ask=null;
-    if(i===0)tell(o,why);else if(i===1){const hot=social.heat(o.id)>5;social.did(o.id,'sorry',{name:o.name});social.said(why);say(o,line(hot?SAY.sorryHot:SAY.sorry,{},rand),{now:true});}
+    if(i===0)tell(o,why);else if(i===1){const hot=social.heat(o.id)>5;social.did(o.id,'sorry',{name:o.name});social.said(why);say(o,line(hot?SAY.sorryHot:SAY.sorry,{},rand),{asked:true});}
     else{if(why){social.said(why);social.evened(o.id);}pocket=Math.max(1,pocket);cool=0;pitch(o);}return true;
   }
 
   /* ---------- every frame ---------- */
   function step(dt,{hill=[],folk=[],trail='',live=true,match=null,online=false}={}){
     mode=live?'live':'off';if(!live){clear();return;}
-    social.strangers(online);if(!online)social.advance?.();known=trail;if(!(dt>0)){draw();return;}clock+=dt;calm-=dt;cool-=dt;
+    social.strangers(online);if(!online)social.advance?.();known=trail;if(!(dt>0)){draw();return;}clock+=dt;calm-=dt;loud-=dt;cool-=dt;
     people=hill.filter(b=>b.name&&!b.gone).map(b=>b.life||=({id:hillId(b.name),name:b.name,b,get p(){return b.p;},get away(){return !!b.by;},get tagged(){return !!b.el&&!b.el.hidden;},tall:(b.cm||175)/100}));
     for(const f of folk)if(f.who&&f.doing!=='in'){f.life||={id:f.who.id,name:f.who.name,f,p:f,tall:(f.look.cm||172)/100};f.y=f.high??ground(f.s,f.x);people.push(f.life);}
     for(let i=later.length;i--;)if(later[i].t<=clock)later.splice(i,1)[0].run();
