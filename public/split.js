@@ -30,7 +30,7 @@ export function makeSplit(w){
     p.own=true;if(dt)use.input?.(i,dt,p);
     q.gaze.step(dt,p,q.view==='eye');p.view=q.gaze.a;
     w.fit(p,r);const was=p.surface;
-    advance(p,w.course(),dt,r.board,r.o.poles);
+    p.steered=true;advance(p,w.course(),dt,r.board,r.o.poles);
     p.twoTap=p.surface==='air'&&p.held?doubleTap(p):'';
     animateRide(p,r,w.course());r.shadow.visible=false;
     if(dt){w.effects(was,p,r);w.breathe(dt,p,r);w.mark(p,r,q.mark,dt);}
