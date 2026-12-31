@@ -2,7 +2,7 @@
    patrol.js has the rules and the words, patrolview.js the ropes and the patroller, closed.js tells every map what is red.
    app: {esc, host, world(), course(), saved(), put(o), keep(), save(), no(), clock(), sheet(html), open(), shut(), page(name), run(id), pass(hours, words),
    news(small, title, line), needs() → runs that must stay open, wallet, worth(feat), say(text)} */
-import {ASK,CODE,DRINKS,FLED,GOODS,HELLO,HOURS,HURT,LANDED,LOITER,MISSED,MOODS,NEED,PAID,POCKET,RESTING,SAYS,SECS,SHIFT,SLOT,STRIKES,TAKEN,TOO_MANY,TRICK,TRICK_SECS,TWICE,bribe,cashLine,closable,closures,dayOf,debt,dock,drinkLine,fine,inside,landingAt,onDuty,patrol,quiz,ropesOf,slotOf,talk} from './patrol.js';
+import {ASK,CODE,DRINKS,FLED,GOODS,HELLO,HOURS,HURT,LANDED,LOITER,MISSED,MOODS,NEED,PAID,POCKET,RESTING,SAYS,SECS,SHIFT,SLOT,STRIKES,TAKEN,TOO_MANY,TRICK,TRICK_SECS,TWICE,bribe,cashLine,closable,closures,dayOf,debt,dock,drinkLine,fine,inside,landingAt,onDuty,patrol,patrolRoutes,pursuit,seesRider,quiz,ropesOf,slotOf,talk} from './patrol.js';
 import {closedNow,closedTurn,closedWhy,setClosed} from './closed.js';
 const any=l=>l[Math.floor(Math.random()*l.length)], bucks=n=>'$'+n;
 export function makePatrol(app){
@@ -26,7 +26,8 @@ export function makePatrol(app){
 
   /* ---------- on the snow ---------- */
   function tell(text){if(!text){chip.hidden=true;return;}if(chip.textContent!==text)chip.textContent=text;chip.hidden=false;}
-  function clear(){if(state||who){state='';who=null;tell('');}trial=null;if(stop?.gone)stop=null;W()?.patrol.off();}
+  let routes=[], chase=null;
+  function clear(){chase=null;since=0;if(state||who){state='';who=null;tell('');}trial=null;if(stop?.gone)stop=null;W()?.patrol.off();}
   function tick(p){
     const V=W()?.patrol;if(!V)return;const t=now(), dt=Math.min(.25,t-last);last=t;
     if(app.no()){if(drawn!=='off'){drawn='off';clear();ok='';stop=null;setClosed(null);slot=null;V.ropes(null);}return;}
@@ -34,24 +35,42 @@ export function makePatrol(app){
     if(app.open())return;if(c.held)return lodge();if(stop&&!trial&&!stop.gone)return talkTo();
     if(t-looked>.4||p.stats!==stats){looked=t;shutTrails(p);const {course:C,run}=W().atlas(), key=[run,C.finish,closedTurn()].join();
       if(p.stats!==stats){stats=p.stats;feat=p.feat;clear();ok='';}
-      if(key!==drawn||V.drawnOf!==C){drawn=key;V.drawnOf=C;const list=ropesOf(run,C,closedWhy);V.ropes(list);if(!C.open&&list[0]&&!state){who=onDuty(list[0].id,slot);V.stand(who,list[0].s-3,Math.min(list[0].l-2,5),0);}}}
+      if(key!==drawn||V.drawnOf!==C){drawn=key;V.drawnOf=C;const list=ropesOf(run,C,closedWhy);V.ropes(list);routes=patrolRoutes(C,list);if(!routes.length&&!chase)V.off();}}
     loiter(p,t,dt);const {course:C,run}=W().atlas(), at=inside(p,run,C,closedWhy);
     if(p.feat!==feat){feat=p.feat;if(trial&&feat){const v=app.worth(feat);if(v>=trial.need)return letGo(any(LANDED));}}
-    if(ok){if(!at){if((out+=dt)>4)ok='';}else out=0;if(V.on&&V.gap>70&&V.gap<1e4){V.off();who=null;}return;}
-    if(state==='after')return follow(p,t,dt,V);
+    if(state==='after')return follow(p,t,dt,V,C);
+    let closest=null, best=Infinity;
+    for(const advance of routes){
+      const q=advance(dt), d=Math.hypot(q.s-p.s,q.x-p.x);
+      if(d>=180)continue;
+      const score=d+(q.id===at?0:180);
+      if(score<best){best=score;closest=q;}
+    }
+    const guard=closest&&onDuty(closest.id,slot);
+    if(guard)V.move(guard,closest,dt);else if(V.on)V.off();
+    if(ok){
+      if(at===ok){out=0;tell('');state='';return;}
+      if(at||(out+=dt)>4)ok='';
+    }
     if(!at){since=0;if(state==='in'){state='';tell('');}return;}
-    // Riding across is fine. Staying in is not. Past the rope at the top of a run there is no doubt.
-    if(state!=='in'){state='in';id=at;since=0;}since+=dt;
-    if(C.open&&since<5){if(since>.5)tell(`Closed: ${closedWhy(at)}. Turn off to the side`);return;}
-    who=onDuty(at,slot);if(!V.chase(who,C.open?45:32))return;state='after';begun=t;near=far=0;hurt=false;app.news(who.name+', ski patrol','That trail is closed!','Stop at the side and talk, or try to lose them.');
+    if(state!=='in'||id!==at){state='in';id=at;since=0;}
+    tell(`Closed: ${closedWhy(at)}. Watch for patrol`);
+    if(!guard||!V.on||closest.id!==at||!seesRider(C,closest,p)){since=0;return;}
+    since+=dt;if(since<.35)return;
+    who=guard;chase=pursuit(closest,p);state='after';begun=t;near=far=0;hurt=false;app.news(who.name+', ski patrol','That trail is closed!','Stop at the side and talk, or try to lose them.');
   }
-  function follow(p,t,dt,V){
-    const gap=V.gap;if(p.tumble>0)hurt=true;
+  function follow(p,t,dt,V,C){
+    if(!chase)return clear();
+    if(t<begun)return;
+    const q=chase.step(C,p,dt,MOODS[who.mood].top);
+    V.move(who,q,dt);
+    const gap=Math.hypot(q.s-p.s,q.x-p.x);if(p.tumble>0)hurt=true;
     if(trial){const left=Math.ceil(trial.till-t);tell(`Land a trick: ${Math.max(0,left)} s. ${who.name} is watching`);if(left<=0&&p.surface==='snow'&&!p.rail){trial=null;stop.line=MISSED;stop.used.trick=true;talkTo();}return;}
-    tell(gap<9?`${who.name} is right behind you`:`Ski patrol ${Math.round(gap/5)*5} m behind you`);
-    near=gap<4.6&&p.surface==='snow'&&!p.rail&&!p.tumble?near+dt:0;far=gap>105?far+dt:0;
+    tell(!chase.visible?`Patrol searching · ${Math.max(1,Math.ceil(5-chase.unseen))} s`:
+      gap<9?`${who.name} is close!`:`Ski patrol · ${Math.round(gap/5)*5} m away`);
+    near=chase.visible&&gap<4.6&&p.surface==='snow'&&!p.rail&&!p.tumble?near+dt:0;far=gap>105?far+dt:0;
     if(near>(p.v<4?.4:1.6))return caught(p);
-    if(far>3||t-begun>120){state='';stop=null;tell('');V.off();c.away++;ok=id;out=0;store();app.news('Ski patrol','You lost them','They will know that jacket next time.');}
+    if(far>3||chase.unseen>=5||t-begun>120){chase=null;state='';stop=null;tell('');V.off();c.away++;ok=id;out=0;store();app.news('Ski patrol','You lost them','They will know that jacket next time.');}
   }
   function caught(p){
     c.stops++;c.caught++;stop={fled:!!stop?.fled,cut:1,used:stop?.used||{},line:stop?.fled?any(FLED):hurt?HURT:any(HELLO[who.mood]),last:c.stops-1,points:p.points};if(stop.fled){c.stops--;stop.last=c.stops;}
@@ -78,12 +97,12 @@ export function makePatrol(app){
     if(k==='drink'){u.drink=true;const what=drink||GOODS[kept][0];if(m==='strict')return again(drinkLine(m,what));if(!once('drink'+who.name))return again(TWICE);if(drink)W().hang.give?.();else c.pocket.splice(c.pocket.indexOf(kept),1);return letGo(drinkLine(m,what));}
     if(k==='cash'){u.cash=true;const r=cashLine(m);if(!r.off){stop.cut*=r.cut;return again(r.say);}if(!once('cash'+who.name))return again(TWICE);if(!w.spend(slip,'The patrol hut’s lunch jar'))return again(TWICE);return letGo(r.say);}
     if(k==='pay'){if(!w.spend(f,'Ski patrol fine'))return goDown(f,TAKEN);knock();return letGo(PAID,`${bucks(f)} paid`);}
-    if(k==='flee'){stop={fled:true,gone:true,used:{},cut:1};state='after';near=far=0;begun=now();app.shut();setTimeout(()=>{if(state==='after'&&who)W().patrol.chase(who,14);});}
+    if(k==='flee'){stop={fled:true,gone:true,used:{},cut:1};state='after';near=far=0;begun=now();app.shut();chase=pursuit({...chase.q,v:0},W().stats());begun+=1.5;}
   }
   // A few points off the run you are on.
   const knock=()=>{const p=W().stats(), n=dock(who.mood,p.points);p.points-=n;return n;};
   function letGo(line,small='You’re off the hook'){
-    const name=who.name;trial=null;stop=null;state='';ok=id;out=0;tell('');store();W().patrol.rest();if(app.open())app.shut();setTimeout(()=>app.news(name,small,line),350);
+    const name=who.name;trial=null;stop=null;state='';ok=id;out=0;tell('');store();chase=null;if(app.open())app.shut();setTimeout(()=>app.news(name,small,line),350);
   }
 
   /* ---------- down at the lodge ---------- */
@@ -92,7 +111,7 @@ export function makePatrol(app){
     const el=card('Ski patrol',`${face(by,line)}<button class="main" data-go>Go down with them</button>`);el.querySelector('button').onclick=()=>lodge();
   }
   function lodge(){
-    W()?.patrol.off();who=null;const lose=debt(c.held.fine);
+    chase=null;W()?.patrol.off();who=null;const lose=debt(c.held.fine);
     const el=card('Your pass is in the drawer',`${scene('desk')}<p>Your pass stays here until you show them you know how to ride with other people. Get ${NEED} of ${ASK} right and you get it back, and you keep your money.</p><p class="soft">If you fail or skip it, you lose the ${bucks(w.cash())} you have, you still owe the resort ${bucks(lose)}, and you mop the lodge.</p><div class="two"><button class="main" data-play>Play for it</button><button data-skip>Skip it</button></div>`);
     el.querySelector('[data-play]').onclick=()=>test(el);el.querySelector('[data-skip]').onclick=()=>janitor();
   }
@@ -162,7 +181,7 @@ export function makePatrol(app){
     html(){
       mine();const no=app.no(), list=no?[]:here(), o=w.owes();
       return `${o?`<section class="upNext"><p>The resort</p><h3>You owe ${bucks(o)}</h3><p>Everything you earn goes there first, and you can’t buy anything until it is paid.</p><button class="main" data-mop ${no?'disabled':''}>Mop the lodge</button></section>`:''}
-        <h3>Closed right now</h3>${list.length?`<ul class="asks shutList">${list.map(([r,why])=>`<li><b translate="no">${esc(title(r))}</b><small>${esc(why)}</small></li>`).join('')}</ul><p class="soft">Red on the trail map, a rope on the snow. ${until()} Ski patrol watches them, and a fine takes about a third of what you have.</p>`:`<p class="soft">Nothing is closed here. On the big real mountains it changes a few times a day.</p>`}
+        <h3>Closed right now</h3>${list.length?`<ul class="asks shutList">${list.map(([r,why])=>`<li><b translate="no">${esc(title(r))}</b><small>${esc(why)}</small></li>`).join('')}</ul><p class="soft">Red on the trail map, a rope on the snow. ${until()} Patrol roams closed trails. Stay out of sight for 5 seconds or get over 105 m away for 3 seconds to lose them. A fine costs about a third of your cash.</p>`:`<p class="soft">Nothing is closed here. On the big real mountains it changes a few times a day.</p>`}
         <h3>The mountain code</h3><dl class="code">${CODE.map(([h,t])=>`<dt>${h}</dt><dd>${t}</dd>`).join('')}</dl>${c.pocket.length?`<p class="soft">In your pocket: ${c.pocket.map(k=>GOODS[k][0]).join(', ')}.</p>`:''}`;
     },
     wire(el){el.onclick=e=>{if(e.target.closest('[data-mop]')){app.shut();setTimeout(mop);}};}

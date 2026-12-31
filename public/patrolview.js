@@ -1,10 +1,10 @@
-/* Ski patrol on the snow: a rope with flags and a sign over every closed trail, crossed poles down its sides, and the patroller who stands
+/* Ski patrol on the snow: a rope with flags and a sign over every closed trail, crossed poles down its sides, and the patroller who roams
    there or rides after you. patrol.js has the rules, patrolui.js says when. Nothing in here touches the player or the camera. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import {makeCrowdView} from './crowdview.js';
 import {spawn} from './freeride.js';
 import {poster} from './villageview.js';
-import {MOODS,makeChase} from './patrol.js';
+
 const LOOK={cut:'shell',legs:'plain',face:'bare',jacket:'#d11f2a',second:'#15181c',pants:'#15181c',helmet:'#f2f4f6',hat:'helmet',mitts:'#15181c'}, UP=new THREE.Vector3(0,1,0);
 export function makePatrolView({scene,cam,P,course,ground,build,undo,looks,phone=false}){
   /* ---------- ropes and signs ---------- */
@@ -29,27 +29,21 @@ export function makePatrolView({scene,cam,P,course,ground,build,undo,looks,phone
   }
 
   /* ---------- the patroller ---------- */
-  const view=makeCrowdView({scene,cam,most:1,build}), chase=makeChase();let man=null, of=null, side=1.7, hold=false, post=null;
+  const view=makeCrowdView({scene,cam,most:1,build});let man=null, of=null;
   // Somebody of the crowd in a patrol jacket, always the same one for the same name.
   function dress(who){
     if(man?.key===who.name)return true;off();let n=0;for(const k of who.name)n=n*31+k.charCodeAt(0)>>>0;const all=looks(who.sport), like=all[n%(all.length||1)];if(!like)return false;
     man={...like,...LOOK,name:who.name,sport:who.sport,r:null,key:who.name,mood:who.mood,guest:null,by:null,gap:1e9,bib:null,bibId:null,el:null};return true;
   }
   function put(q){const c=course(), was=man.p, p=man.p=was&&of===c?was:spawn(c,q.s,q.x);of=c;p.s=q.s;p.x=q.x;if('base' in p&&c.open){p.base=q.way;p.turn=0;}else p.turn=q.way;p.heading=p.yaw=q.yaw??p.turn;p.board=man.sport==='board';p.goofy=!!man.goofy;p.edge=q.edge||0;p.v=q.v||0;p.going=p.v>.5;p.surface='snow';p.y=c.height(q.s,q.x);p.grade=c.pitch(q.s,q.x);p.time=(p.time||0)+(q.dt||0);return p;}
-  function off(){if(man){view.hide([man]);undo(man);}man=null;post=null;hold=false;chase.stop();}
+  function off(){if(man){view.hide([man]);undo(man);}man=null;}
   return {
     ropes,off,
-    // They stand here, looking up the hill.
-    stand(who,s,x,way=0){if(!dress(who))return;chase.stop();post={s,x,way,yaw:(course().open?0:way)+Math.PI*.8,v:0};put(post);},
-    /* They come after you. `back` is how many metres behind they start. False when there is nowhere to start from yet. */
-    chase(who,back=45){if(!dress(who)||!chase.begin(back))return false;post=null;hold=false;side=Math.random()<.5?1.7:-1.7;put(chase.at());return true;},
-    rest(){hold=true;}, go(){hold=false;},
-    get gap(){return chase.gap;}, get on(){return !!man&&(chase.on||!!post);}, get name(){return man?.name||'';}, get place(){return man?.p||null;},
-    // Once a frame. With dt 0 they only stay in the picture.
+    move(who,q,dt){if(!dress(who))return false;put({...q,dt});return true;},
+    get on(){return !!man;}, get name(){return man?.name||'';}, get place(){return man?.p||null;},
     frame(dt,show=true){
-      if(of&&man&&of!==course())off();if(dt>0)chase.mark(P);
+      if(of&&man&&of!==course())off();
       group.visible=show;if(!man)return;if(!show){view.hide([man]);return;}
-      if(chase.on&&dt>0){const q=chase.step(dt,P.v,MOODS[man.mood].top,hold), beside=side*Math.max(0,Math.min(1,(9-q.gap)/6)), c=course(), s=q.s-Math.sin(q.way)*beside, x=q.x+Math.cos(q.way)*beside;put({...q,dt,...c.block?.(s,x)?{}:{s,x}});}
       if(!man.r&&man.gap<120)view.ready([man]);view.draw([man],course(),1);
     },
     hide(){group.visible=false;if(man)view.hide([man]);}, get drawn(){return drawn;}

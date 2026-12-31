@@ -11,7 +11,9 @@ Only while you ride alone (`alone()` in hub.js): not in a lesson, a contest, a r
 
 **Closed trails.** They change every six hours of game time (`SLOT`), about 1 in 20 trails, 1 to 7 per mountain, always the same ones for the same hours. A trail that you are on, or that a favor needs, stays open. Made-up mountains have none.
 
-**Getting caught.** Staying in a closed trail for five seconds, or riding past the rope at its top, starts a patroller behind you. They follow the line you rode. Get 105 m away and you lose them. Nothing ever steers you.
+**Patrol routes.** Each closed trail has a patroller moving along its centreline. The game draws one nearby patroller at a time, giving priority to the closed trail you are on. They need 0.35 seconds of clear sight within 65 m to start a chase. Within 10 m they can notice you from any direction. Trees, obstacles and ridges can break sight.
+
+**Getting away.** Patrol heads for the last place they saw you. If they see you again, the search timer resets. Stay hidden for 5 seconds or get more than 105 m away for 3 seconds to escape. A close stop requires clear sight and the rider on snow. Choosing to ride away after a stop gives you a 1.5 second head start.
 
 **The fine** is about a third of your cash, more each time that day and more if you fled. Ways out: talk (once), land a trick, a drink, cash, or pay. Who stops you decides what works: easygoing, fair or strict. A gift works once a day per person.
 

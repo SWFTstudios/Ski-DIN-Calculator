@@ -107,22 +107,78 @@ export const LOITER=['Hey! You’re sitting in the landing!','Move to the side! 
 export const GOODS={rootbeer:['root beer',3,8,'can'],cola:['cola',3,8,'can'],water:['water',1,5,'can'],cocoa:['hot cocoa',2,10,'cup'],chips:['chips',2,10,'snack'],bar:['chocolate bar',2,12,'snack'],mix:['trail mix',3,15,'snack']};
 export const DRINKS=['rootbeer','cola','cocoa','water'];
 
-/* ---------- following you ----------
-   A patroller rides where you rode, some way back, so they always have a way down that works: no trees, no walls, no surprises. They gain on you when
-   you are slow and fall back when you let it run. `mark` once a frame with where you are, then `step`. */
-export function makeChase(){
-  let pts=[], long=0, d=0, v=0, on=false;const last=()=>pts.at(-1);
+/* One circuit per closed trail. Follow the centreline in both directions.
+   Advance even distant routes without building extra rider models. */
+export function patrolRoutes(course,ropes){
+  const routes=[];
+  for(const r of ropes){
+    const path=course.open?course.trails.find(t=>t.id===r.id)?.p:
+      [[r.s+4,0],[(course.legs?.[1]?.s||course.finish)-2,0]];
+    if(!path?.length)continue;
+    const points=[];
+    let length=0;
+    for(const [s,x] of path){
+      const prev=points.at(-1);
+      if(prev){
+        const d=Math.hypot(s-prev.s,x-prev.x);
+        if(!d)continue;
+        length+=d;
+      }
+      points.push({s,x,at:length});
+    }
+    if(length<2)continue;
+    let phase=Math.min(42,length*.65), i=1;
+    const q={id:r.id,v:5};
+    routes.push(dt=>{
+      phase=(phase+dt*5)%(2*length);
+      const back=phase>=length, at=back?2*length-phase:phase;
+      while(i>1&&points[i-1].at>at)i--;
+      while(i<points.length-1&&points[i].at<at)i++;
+      const a=points[i-1], b=points[i], k=(at-a.at)/(b.at-a.at);
+      q.s=a.s+(b.s-a.s)*k;q.x=a.x+(b.x-a.x)*k;
+      q.way=Math.atan2(b.x-a.x,b.s-a.s)+(back?Math.PI:0);
+      return q;
+    });
+  }
+  return routes;
+}
+const distance=(a,b)=>Math.hypot(a.s-b.s,a.x-b.x);
+export function seesRider(c,q,p,chasing=false){
+  const d=distance(q,p);
+  if(d>(chasing?105:65))return false;
+  if(!chasing&&d>10&&(p.s-q.s)*Math.cos(q.way)+(p.x-q.x)*Math.sin(q.way)<.34*d)return false;
+  const eye=c.height(q.s,q.x)+1.65, target=(p.y??c.height(p.s,p.x))+1.2;
+  for(let i=1;i<d-1;i+=1.5){
+    const k=i/d,s=q.s+(p.s-q.s)*k,x=q.x+(p.x-q.x)*k;
+    if(c.height(s,x)>eye+(target-eye)*k||c.block?.(s,x))return false;
+  }
+  return true;
+}
+// Only update the destination while the rider is visible.
+export function pursuit(start,p){
+  const q={...start};
+  let goal={s:p.s,x:p.x}, unseen=0, check=0, visible=true;
   return {
-    mark(p){const l=last(), far=l?Math.hypot(p.s-l.s,p.x-l.x):0;if(l&&far>30){pts=[];on=false;}if(!l||far>1.2||!pts.length){long+=pts.length?far:0;pts.push({at:long,s:p.s,x:p.x,way:(p.base||0)+p.turn,edge:p.edge||0});}
-      const old=on?d-8:long-90;while(pts.length>2&&pts[1].at<old)pts.shift();},
-    begin(back){on=pts.length>0;
-      // Not far enough ridden yet: they come from straight up the hill behind you.
-      if(on&&long-pts[0].at<back){const a=pts[0], k=back-(long-a.at);pts.unshift({...a,at:a.at-k,s:a.s-Math.cos(a.way)*k,x:a.x-Math.sin(a.way)*k});}
-      d=on?Math.max(pts[0].at,long-back):0;v=on?6:0;return on;}, stop(){on=false;},
-    // `pace` is how fast you go, `top` how fast they can. They stop two metres and a half behind you.
-    step(dt,pace,top,hold=false){if(!on)return null;const gap=long-d, want=hold?0:gap<2.6?0:gap>22?top:Math.min(top,Math.max(3.5,pace+gap*.32));v+=Math.max(-9*dt,Math.min(3.6*dt,want-v));d=Math.min(Math.max(d,long-2.2),d+v*dt);return this.at();},
-    at(){let i=pts.findIndex(q=>q.at>=d);if(i<0)i=pts.length-1;const b=pts[i], a=pts[Math.max(0,i-1)], k=b.at>a.at?(d-a.at)/(b.at-a.at):1, turn=b.way-a.way-2*Math.PI*Math.round((b.way-a.way)/(2*Math.PI));return {s:a.s+(b.s-a.s)*k,x:a.x+(b.x-a.x)*k,way:a.way+turn*k,edge:a.edge+(b.edge-a.edge)*k,v,gap:long-d};},
-    get on(){return on;}, get gap(){return on?long-d:Infinity;}
+    q,get unseen(){return unseen;},get visible(){return visible;},
+    step(c,p,dt,top){
+      check-=dt;
+      if(check<=0){
+        visible=seesRider(c,q,p,true);check=.1;
+        if(visible)goal={s:p.s,x:p.x};
+      }
+      unseen=visible?0:unseen+dt;
+      const d=distance(q,goal), way=Math.atan2(goal.x-q.x,goal.s-q.s);
+      const speed=Math.min(top,q.v+4*dt), move=Math.min(speed*dt,Math.max(0,d-(visible?2.2:0)));
+      q.v=0;
+      if(move>.001){
+        for(const offset of [0,.65,-.65,1.2,-1.2]){
+          const s=q.s+move*Math.cos(way+offset),x=q.x+move*Math.sin(way+offset);
+          if(c.block?.(s,x))continue;
+          q.s=s;q.x=x;q.way=way+offset;q.v=move/dt;break;
+        }
+      }
+      return q;
+    }
   };
 }
 /* ---------- where the ropes go ---------- */

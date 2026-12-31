@@ -48,3 +48,54 @@ test('nothing here has alcohol or smoking in it', () => {
 test('the maps ask closed.js', () => {
   K.setClosed(new Map([['a', 'Wind']])); assert.equal(K.closedWhy('a'), 'Wind'); const n = K.closedTurn(); K.setClosed(null); assert.ok(!K.closedWhy('a')); assert.notEqual(K.closedTurn(), n);
 });
+
+test('patrol follows turns, reverses at the end and moves on standalone runs',()=>{
+  const [advance]=R.patrolRoutes({open:true,trails:[{id:'a',p:[[0,0],[50,0],[50,40]]}]},[{id:'a'}]);
+  assert.equal(advance(0).s,42);
+  assert.equal(advance(2).x,2);
+  assert.equal(advance(8).x,38);
+  assert.equal(advance(1).x,33);
+  const [run]=R.patrolRoutes({finish:500},[{id:'a',s:34}]);
+  assert.equal(run(1).s,85);
+});
+test('patrol needs a clear view, with a blind spot behind and a limited range',()=>{
+  const c={height:()=>0}, q={s:0,x:0,way:0}, sees=s=>R.seesRider(c,q,{s,x:0});
+  assert.ok(sees(50)&&sees(-7));assert.ok(!sees(-30)&&!sees(70));
+  c.block=s=>s>20&&s<23;assert.ok(!sees(50));
+  c.block=null;c.height=s=>s>20&&s<25?4:0;assert.ok(!sees(50));
+});
+test('a hidden turn does not move the last sighting, and being spotted resets the search',()=>{
+  const p={s:40,x:0}, c={height:()=>0}, chase=R.pursuit({s:0,x:0,v:5,way:0},p);
+  p.x=30;c.block=(s,x)=>x>5&&x<10;
+  for(let i=0;i<20;i++)chase.step(c,p,.1,14);
+  assert.equal(chase.q.x,0);assert.ok(chase.q.s>10&&chase.unseen>1.9);
+  c.block=null;chase.step(c,p,.1,14);
+  assert.equal(chase.unseen,0);assert.ok(chase.q.x>0);
+});
+
+test('the ride loop waits for sight, allows both escapes and still catches a stopped rider',async t=>{
+  const {makePatrol}=await import('../public/patrolui.js');
+  const old=globalThis.document;
+  t.after(()=>{globalThis.document=old;K.setClosed(null);});
+  let time=10000;
+  t.mock.method(performance,'now',()=>time);
+  globalThis.document={createElement:()=>({setAttribute(){}}),querySelector:()=>({})};
+  for(const ending of ['distance','cover','caught']){
+    let saved={},screen='',blocked=true;
+    const c={finish:500,half:()=>20,height:()=>0,block:(s,x)=>blocked&&s>102&&s<106};
+    const p={s:120,x:0,v:0,stats:{},surface:'snow'};
+    const view={ropes(){},move(){this.on=true;},off(){this.on=false;}};
+    const world={atlas:()=>({course:c,run:'a'}),patrol:view};
+    const ui=makePatrol({host:{append(){}},wallet:{owes:()=>0,cash:()=>500},saved:()=>saved,
+      put:o=>saved=o,save(){},world:()=>world,clock:()=>({day:1,now:10}),needs:()=>[],keep(){},
+      course:()=>({MOUNTAINS:[],landsOf:()=>[]}),open:()=>!!screen,no:()=>false,news(){},esc:x=>x,sheet:s=>screen=s});
+    const ride=n=>{for(let i=0;i<n;i++){time+=100;ui.tick(p);}};
+    ride(1);K.setClosed(new Map([['a','Wind']]));ride(10);
+    assert.equal(ui.chased,false);
+    blocked=false;ride(5);assert.equal(ui.chased,true);
+    if(ending==='distance'){p.s=300;ride(32);}
+    if(ending==='cover'){blocked=true;ride(52);}
+    if(ending==='caught'){ride(60);assert.match(screen,/Pay the/);assert.equal(saved.caught,1);}
+    else {assert.equal(ui.chased,false);assert.equal(saved.away,1);assert.equal(saved.stops,0);}
+  }
+});
