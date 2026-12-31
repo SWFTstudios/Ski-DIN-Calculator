@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { createHmac } from 'node:crypto'; import { createRequire } from 'node:module'; import { DatabaseSync } from 'node:sqlite'; import { readFileSync, readdirSync } from 'node:fs';
-import { hook, isPro, pay, selling, signed } from '../src/pay.js'; import { api } from '../src/api.js';
+import { download, gameSale, hasGame, hook, isPro, pay, selling, signed } from '../src/pay.js'; import { api } from '../src/api.js';
 const MARK = createRequire(import.meta.url)('../public/mark.js'), now = Date.UTC(2026, 11, 26), SECRET = 'whsec_x';
 
 // The real tables, and a pretend Stripe that remembers its payment pages.
@@ -9,7 +9,7 @@ function world(set = {}) {
   const st = (sql, a = []) => ({ bind: (...b) => st(sql, b), first: async () => lite.prepare(sql).get(...a) ?? null, all: async () => ({ results: lite.prepare(sql).all(...a) }), run: async () => ({ meta: { changes: Number(lite.prepare(sql).run(...a).changes) } }) });
   const pages = new Map(), asked = [];
   globalThis.fetch = async (url, o) => { const path = url.replace('https://api.stripe.com/v1/checkout/sessions', ''); asked.push([o.method, path, o]); const id = path.split('/')[1];
-    if (!path) { const f = Object.fromEntries(new URLSearchParams(o.body)), s = { id: 'cs_' + pages.size, status: 'open', payment_status: 'unpaid', livemode: false, url: 'https://pay/' + pages.size, amount_subtotal: +f['line_items[0][price_data][unit_amount]'], amount_total: 1999, currency: f['line_items[0][price_data][currency]'], payment_intent: null, metadata: { sells: f['metadata[sells]'], user: f['metadata[user]'] } }; pages.set(s.id, s); return Response.json(s); }
+    if (!path) { const f = Object.fromEntries(new URLSearchParams(o.body)), s = { id: 'cs_' + pages.size, status: 'open', payment_status: 'unpaid', livemode: false, url: 'https://pay/' + pages.size, amount_subtotal: +f['line_items[0][price_data][unit_amount]'], amount_total: 1999, currency: f['line_items[0][price_data][currency]'], payment_intent: null, metadata: { sells: f['metadata[sells]'], user: f['metadata[user]'], cents: f['metadata[cents]'] } }; pages.set(s.id, s); return Response.json(s); }
     const s = pages.get(id); if (path.endsWith('/expire')) s.status = 'expired'; return Response.json(s); };
   const env = { DB: { prepare: s => st(s) }, LIMIT: { limit: async () => ({ success: true }) }, PAY: 'test', STRIPE_KEY: 'rk_test_1', STRIPE_HOOK: SECRET, ...set };
   const go = async (path, body = {}, user) => { const r = await pay(new Request('https://x/api/' + path, { method: 'POST' }), env, path, user && lite.prepare('SELECT * FROM users WHERE id = ?').get(user), body, now, 'https://x'); return { status: r.status, ...await r.json() }; };
@@ -29,7 +29,7 @@ test('while it is off the game answers as before, without touching the new table
 });
 test('a player asks, an adult pays, and Stripe’s message turns Pro on once', async () => {
   const w = world(), { token } = await w.go('pay/ask', {}, 'me'); assert.equal((await w.go('pay/ask')).status, 401);
-  assert.deepEqual(await w.go('pay/look', { token }), { status: 200, who: 'k•••@b.co', cents: 1999, test: true, paid: false });
+  assert.deepEqual(await w.go('pay/look', { token }), { status: 200, who: 'k•••@b.co', item: 'pro', cents: 1999, test: true, paid: false });
   assert.equal((await w.go('pay/start', { token })).error, 'adult'); assert.equal((await w.go('pay/start', { token: 'no', adult: true })).error, 'expired');
   const a = await w.go('pay/start', { token, adult: true }), b = await w.go('pay/start', { token, adult: true }); assert.equal(a.url, b.url); assert.equal(w.pages.size, 1);
   const sent = w.asked.find(x => x[1] === '')[2].body; assert.ok(!sent.includes('kai')); assert.ok(sent.includes('STEEZ+PRO')); assert.ok(!sent.includes('payment_method_types'));
@@ -56,6 +56,36 @@ test('forged, old, live and wrongly priced messages do nothing', async () => {
   assert.equal(await w.tell('checkout.session.completed', s, { secret: 'other' }), 400); assert.equal(await w.tell('checkout.session.completed', s, { at: now - 6e5 }), 400);
   await w.tell('checkout.session.completed', s, { live: true }); await w.tell('checkout.session.completed', { ...s, amount_subtotal: 1 }); await w.tell('checkout.session.completed', { ...s, livemode: true }); await w.tell('checkout.session.completed', { ...s, metadata: {} });
   assert.equal(await isPro(w.env, 'me'), false); assert.equal(await signed(SECRET, '', 'x', now), false);
+});
+const GAME = { GAME_CENTS: '1999', GAME_PRO: '1' }, buy = async (w, item = 'game', user = 'me') => { const { token } = await w.go('pay/ask', { item }, user), r = await w.go('pay/start', { token, adult: true }), id = [...w.pages.keys()].at(-1); await w.tell('checkout.session.completed', w.paid(id)); return { token, r, id }; };
+test('the game is only for sale once it has a price', async () => {
+  assert.equal(gameSale(world().env), null); assert.equal(gameSale(world({ ...GAME, PAY: undefined }).env), null); assert.equal(gameSale(world({ GAME_CENTS: 'free' }).env), null);
+  assert.deepEqual(gameSale(world(GAME).env), { cents: 1999, pro: true }); assert.deepEqual(gameSale(world({ GAME_CENTS: '1499' }).env), { cents: 1499, pro: false });
+  assert.equal((await world().go('pay/ask', { item: 'game' }, 'me')).status, 404); assert.equal((await download(world().env, 'download', { id: 'me' })).status, 404);
+});
+test('the full game with Pro in it is one purchase, and a refund takes both back', async () => {
+  const w = world(GAME), { token } = await w.go('pay/ask', { item: 'pro' }, 'me'); assert.equal((await w.go('pay/look', { token })).item, 'all', 'Pro alone is not sold');
+  const { id } = await buy(w); assert.equal(await hasGame(w.env, 'me'), true); assert.equal(await isPro(w.env, 'me'), true); assert.equal(await hasGame(w.env, 'you'), false);
+  assert.equal((await w.go('pay/ask', { item: 'game' }, 'me')).error, 'have'); assert.ok(w.asked.find(x => x[1] === '')[2].body.includes('STEEZ+GAME'));
+  await w.tell('charge.refunded', { payment_intent: 'pi_' + id, refunded: true }); assert.equal(await hasGame(w.env, 'me'), false); assert.equal(await isPro(w.env, 'me'), false);
+});
+test('sold apart, the game and Pro do not unlock each other', async () => {
+  const w = world({ GAME_CENTS: '1499' }); await buy(w, 'game'); assert.deepEqual([await hasGame(w.env, 'me'), await isPro(w.env, 'me')], [true, false]);
+  await buy(w, 'pro', 'you'); assert.deepEqual([await hasGame(w.env, 'you'), await isPro(w.env, 'you')], [false, true]);
+});
+test('a new price makes a new payment page, and whoever was already paying keeps what they paid for', async () => {
+  const w = world(GAME), { token } = await w.go('pay/ask', { item: 'game' }, 'me'); await w.go('pay/start', { token, adult: true }); w.env.GAME_CENTS = '2499';
+  assert.equal((await w.go('pay/look', { token })).cents, 2499); await w.go('pay/start', { token, adult: true });
+  assert.deepEqual([...w.pages.values()].map(p => [p.status, p.amount_subtotal]), [['expired', 1999], ['open', 2499]]);
+  await w.tell('checkout.session.completed', w.paid('cs_0')); assert.equal(await hasGame(w.env, 'me'), true);
+});
+test('only an owner of the game can download it', async () => {
+  const w = world(GAME), files = { 'apps/STEEZ-mac.dmg': { size: 3, body: 'abc' } }; w.env.CLIPS = { head: async k => files[k] || null, get: async k => files[k] || null };
+  const get = (path, id) => download(w.env, path, id && w.lite.prepare('SELECT * FROM users WHERE id = ?').get(id));
+  assert.equal((await get('download/mac')).status, 401); assert.equal((await get('download/mac', 'me')).status, 403); await buy(w);
+  assert.deepEqual((await (await get('download', 'me')).json()).files, { mac: 3, windows: null }); const r = await get('download/mac', 'me'); assert.equal(await r.text(), 'abc'); assert.match(r.headers.get('content-disposition'), /STEEZ-mac\.dmg/);
+  for (const bad of ['download/windows', 'download/constructor', 'download/']) assert.equal((await get(bad, 'me')).status, 404);
+  w.lite.exec("UPDATE users SET role = 'owner' WHERE id = 'you'"); assert.equal((await get('download/mac', 'you')).status, 200);
 });
 test('the mark stays on the picture, moves at each cut, and keeps off the speed and the trick', () => {
   for (const [w, h] of [[1920, 1080], [1080, 1920], [1080, 1080], [1080, 1350], [1440, 1080]]) { const u = Math.min(w, h) / 100, at = [0, 1, 2].map(i => MARK.spot(w, h, i));

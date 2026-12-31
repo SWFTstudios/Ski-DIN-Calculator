@@ -2,7 +2,7 @@
 import { clips, isRaw, publicClips, removeAll, serve } from './clips.js';
 import { all, beta, isTester, join, review } from './feedback.js';
 import { gallery } from './gallery.js';
-import { hook, isPro, pay, selling } from './pay.js';
+import { download, gameSale, hasGame, hook, isPro, pay, selling } from './pay.js';
 import { strangers } from './room.js';
 import { SEEN, appeal, blocks, claimOwner, moderate, queue, report } from './safety.js';
 const MIN = 60e3, DAY = 864e5, LINK_LIFE = 15 * MIN, MAX_BODY = 60000, COOKIE = '__Host-laps';
@@ -19,7 +19,7 @@ const plain = o => !!o && typeof o === 'object' && !Array.isArray(o);
 const RESERVED = new Set(['admin', 'administrator', 'support', 'help', 'laps', 'steez', 'official', 'staff', 'moderator', 'security', 'root', 'me', 'api']);
 
 const parse = d => { try { return d ? JSON.parse(d) : null; } catch { return null; } };
-const mine = async (env, u) => ({ id: u.id, pro: await isPro(env, u.id), beta: await isTester(env, u.id), email: u.email, handle: u.handle, public: !!u.public, held: !!u.held, owner: u.role === 'owner', rev: u.rev, data: parse(u.data) });
+const mine = async (env, u) => ({ id: u.id, pro: await isPro(env, u.id), game: u.role === 'owner' || await hasGame(env, u.id), beta: await isTester(env, u.id), email: u.email, handle: u.handle, public: !!u.public, held: !!u.held, owner: u.role === 'owner', rev: u.rev, data: parse(u.data) });
 
 // The colours and clothes of a rider someone else sent, with everything else dropped.
 export function publicLook(p) {
@@ -129,7 +129,8 @@ export async function api(req, env) {
     const l = await db.prepare('SELECT email FROM logins WHERE token_hash = ? AND expires > ?').bind(await sha(String(body.token)), now).first(); return l ? json(l) : fail('expired', 401);
   }
   if (path.startsWith('pay/')) return (await env.LIMIT.limit({ key: `pay:${req.headers.get('cf-connecting-ip')}` })).success ? pay(req, env, path, user, body, now, url.origin) : fail('slow', 429);
-  if (get && path === 'me') return json({ user: user ? await mine(env, user) : null, pay: selling(env), ...strangers(env) ? { shared: true } : {} }); // shared: the shared mountain is open (lobby.js)
+  if (get && (path === 'download' || path.startsWith('download/'))) return download(env, path, user);
+  if (get && path === 'me') return json({ user: user ? await mine(env, user) : null, pay: selling(env), ...gameSale(env) ? { sale: gameSale(env) } : {}, ...strangers(env) ? { shared: true } : {} }); // shared: the shared mountain is open (lobby.js)
   if (get && path.startsWith('clip/')) return serve(req, env, path, user);
   if (path === 'gallery' || path.startsWith('gallery/')) return gallery(req, env, path, user, body, now, url);
   if (!user) return fail('signed_out', 401);
