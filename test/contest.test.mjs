@@ -190,3 +190,19 @@ test('A slalom: everyone through their own gates, three at a time, and a missed 
   }
   assert.ok(LANE>7);
 });
+
+test('Open races have uninterrupted safety nets on both sides through the finish',async()=>{
+  for(const event of EVENTS.filter(e=>e.kind==='race'&&e.trail)){
+    const course=await courseOf(event), way=route(event,course);
+    const {fences}=layout(event,way,course);
+    for(const side of [-1,1]){
+      let end=0;
+      for(const {line} of fences.filter(f=>f.side===side).sort((a,b)=>a.line[0].d-b.line[0].d)){
+        assert.ok(line[0].d<=end+.01,event.id+' gap at '+end);
+        for(const p of line)assert.ok(Number.isFinite(p.s+p.x));
+        end=Math.max(end,line.at(-1).d);
+      }
+      assert.ok(end>=way.long,event.id);
+    }
+  }
+});

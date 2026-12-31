@@ -40,8 +40,19 @@ export function layout(event,way,course){
       }
     }
   });
-  // Between them a net runs all the way down both sides, so nobody but the riders gets onto the course. On an open mountain the flags mark the trail.
-  if(!course.open)for(const side of [1,-1]){
+  // Between them a net runs all the way down both sides, so nobody but the riders gets onto the course. On open mountains follow only the racing trail.
+  if(!course.open||timed(event))for(const side of [1,-1]){
+    if(course.open){
+      const sections=fences.filter(f=>f.side===side);
+      let prev=spot(0,side,FENCE);
+      for(const section of sections){
+        const next=section.line[0], line=[prev];
+        for(let d=prev.d+3;d<next.d;d+=3)line.push(spot(d,side,FENCE));
+        if(next.d>prev.d)fences.push({side,line:[...line,next],banner:false});
+        prev=section.line.at(-1);
+      }
+      continue;
+    }
     const shut=list.filter(z=>!z.side||z.side===side).map(z=>[z.from-3,z.to+3]).sort((a,b)=>a[0]-b[0]);let d=-3;
     for(const [a,b] of [...shut,[way.long+3,1e9]]){if(a-d>3){const line=[];for(let e=d;e<a;e+=3)line.push(spot(e,side,FENCE));line.push(spot(a,side,FENCE));fences.push({line,side,banner:false});}d=Math.max(d,b-3);}
   }
