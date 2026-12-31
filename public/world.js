@@ -83,8 +83,9 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const device = { phone: /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, memory: navigator.deviceMemory, cores: navigator.hardwareConcurrency };
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: device.phone ? 'low-power' : 'high-performance' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .15, 900);
   const ACTIONCAM=globalThis.ACTIONCAM, actionLens=makeActionLens(gl), actionMem=memory(), selfMem={}, cellMem={};
-  let action=ACTIONCAM.clean(), rate=1, owed=0, drawn=false; // drawn: the ride has been in the picture once, see loading.js
-  const gate_=makeReady(gl), renderLens=makeLens(gl,(sc,c)=>{if(mode!=='ride'||reel||forced){gate_.flush();return true;}const ok=gate_.look(sc,c,!(running&&(P.v>1||P.foot))&&!P.tumble);if(!ok&&!running){clearTimeout(owed);owed=setTimeout(once,30);}drawn||=ok;return ok;}), reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let action=ACTIONCAM.clean(), rate=1, owed=0, drawn=false, held=0, quiet=true; // drawn: the ride has been in the picture once, see loading.js. quiet: no pictures at all, until begin() and while a film changes from one run to the next
+  const HOLD=1500; // ms the last picture may stay while a new place is got ready. After that you see what is there, never a game that stands still
+  const gate_=makeReady(gl), renderLens=makeLens(gl,(sc,c)=>{if(mode!=='ride'||reel||forced){gate_.flush();return true;}const ok=gate_.look(sc,c,!(running&&(P.v>1||P.foot))&&!P.tumble,drawn?undefined:25);if(!ok&&!running){clearTimeout(owed);owed=setTimeout(once,30);}if(ok)held=0;/* Under the loading pictures the hill is drawn a few pieces at a time. */if(!drawn){drawn=ok&&!far.busy;return ok||gate_.more(6);}return ok||performance.now()>held;}), reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let solo=false, airSlow=1; // airSlow: how much slower time runs in the air and on a rail, for the trick runs (trickrun.js). Only ever when you ride alone
   let calm, shaking, handT=0, roll=0, cut=false, wear=true, watery=true, selfWipe=true; const wet=makeWet(); let lensWet=null; const offHead=()=>softHat(me.o)?P.lost:P.lost&~128; // a helmet stays on in a crash
   // Who moves with you in the picture: you, then the nearest riders.
@@ -227,6 +228,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // The floodlit runs are the only dark place. The practice slope and the rider screens keep their daylight.
   let night = 0, aired = '', crept = 0; const laid = new THREE.Vector3(); const flakes = makeSnowfall(scene), hue = new THREE.Color();
   const wallClock = () => reel ? (reelAir?.at || 0) + reel.t : Date.now() / 1000;
+  far.easy = () => mode === 'ride' && !reel && !forced && !split.on;
   far.fresh = () => { aired = ''; }; // the real mountains have arrived: light them
   // The light that belongs to this place: its lamps, shade and long shadows (lighting.js).
   const ambience = makePlace(); let lampsOf = null, lit_ = null;
@@ -1115,8 +1117,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // A replay's picture is smaller than the ride's, so it can be sharper for the same work.
   const sharp = () => forced ? 1 : reel ? Math.min(devicePixelRatio || 1, 3, Math.max(1, Math.sqrt((eased ? 45e4 : 95e4) / (canvas.clientWidth * canvas.clientHeight || 1)))) : pixels(step, devicePixelRatio || 1, canvas.clientWidth, canvas.clientHeight);
   const size = () => { const w = forced?.[0] || canvas.clientWidth, h = forced?.[1] || canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(sharp()); gl.setSize(w, h, false); cam.aspect = w / h; cam.near=demo?.eye ? .025 : firstView() || actionView() || handView() ? .05 : .15; cam.fov = demo?.eye ? (cam.aspect<.8?110:95) : cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
-  let quiet = false; // no extra pictures while a film changes from one run to the next
-  const once = () => { if (quiet) return; last = performance.now(); const r = running; running = false; frame(last); running = r; };
+  const once = () => { if (quiet) return; last = performance.now(); const r = running; running = false; frame(last); running = r; if (r) clearTimeout(owed); };
   tune(); new ResizeObserver(size).observe(canvas);
   /* Drag turns the camera, with a mouse or a finger. Only the finger that started a drag moves it, so both thumbs can stay on the pads. */
   const eyeish = () => view === 'eye' || view === 'action' && fromInside(action); let px = null, py = 0, finger = null, rubbing = null, tap = null; canvas.addEventListener('pointerdown', e => { if (finger !== null || mode === 'build') return; finger = e.pointerId; tap = { x: e.clientX, y: e.clientY, t: e.timeStamp }; px = e.clientX; py = e.clientY; orbit.drag = true; /* a rub along the top edge wipes the goggles and leaves the camera alone */ rubbing = watery && wear && firstView() && !split.on && !reel && running && py - canvas.getBoundingClientRect().top < canvas.clientHeight * .18 ? LINK.rub(() => wet.rub()) : null; canvas.setPointerCapture(e.pointerId); });
@@ -1233,8 +1234,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     crowd(v) { if (v) { crowded = v; if (bots.length) warm(); } return { set: crowded, out: others.length, bodies: bots.filter(b => b.r?.root.visible).length, figures: crowd.figures(), base: town.out }; },
     // Everyone out now, and whose phone moves them (0 is this one).
     get crowdList() { return others.map(b => ({ name: b.name, s: Math.round(b.p.s), x: Math.round(b.p.x), by: b.by || 0 })); },
+    // Everything is set up: from here on there are pictures. Drawing the hill in between, half dressed, only held up the start.
+    begin(){quiet=false;}, get near(){return gate_.near;},
     ride() {
-      mode='ride';me?.show(lit='');clearDemo();speed=1;snap=true;
+      mode='ride';me?.show(lit='');clearDemo();speed=1;snap=true;held=performance.now()+HOLD;
       bots.forEach(b=>{if(b.r)scene.add(b.r.root);});if(me)scene.add(me.root);lens();
       if (!running) once();
     },

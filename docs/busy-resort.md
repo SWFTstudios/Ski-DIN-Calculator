@@ -9,6 +9,12 @@ the whole game stood still for that: when you set off, when the picture settings
 
 - `makeReady(gl).look(scene, cam, calm)` runs right before the scene is drawn (`makeLens` in `views.js` calls it). Whatever has no program yet is left
   out of the picture while the card prepares it on the side. While you stand still (`calm`) the picture waits instead, so nothing pops in.
+- Standing still is no reason to do it all at once. A picture spends about 9 ms on it (`SLICE`), 25 ms under the loading pictures. Doing all of it in
+  one go froze the game when you opened it.
+- The old picture stays for a new place only, and for 1.5 s at most (`HOLD` in `world.js`). After that you see what is there.
+- No pictures are drawn while the game is still being set up. `begin()` in `world.js` lets them start.
+- The ring of far mountains is painted in 16 strips, two a picture on a ride (`far.easy`, `creep` in `mountain.js`). Films and photos still paint it at once.
+- Fabric pictures are unpacked in strips (`tailor.js`), and long sounds are made by a worker (`made` in `sound.js`).
 - Anything that draws the scene by itself (photos, films, split screen, action cameras) calls `flush()` first, which draws everything at once.
 - A change of graphics step (`pace()` in `world.js`) gets the new programs ready first (`ahead`) and only then switches.
 - While you ride the picture always goes through the same render target (`lens.steady`). Before, the first movement switched it and every program was made twice.

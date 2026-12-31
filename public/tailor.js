@@ -28,12 +28,21 @@ export function unpack(name, buffer) {
 }
 const get = async (url, as) => { const r = await fetch(url); if (!r.ok) throw Error('No ' + url); return r[as](); }, prints = new Map();
 // Names of shapes and stitching: with none, everything. The rider's own come first, so the first visit never waits for the whole wardrobe.
-export const fetchCloth = (names = [...SHAPES, ...PICTURES], base = '/cloth/') => Promise.all([fetchFace(base).catch(e => console.warn(e)), fetchHands(base).catch(e => console.warn(e)), rack.has('body') || get(base + 'body.cloth', 'arrayBuffer').then(b => unpack('body', b)).catch(e => console.warn(e)), ...SHAPES.filter(n => names.includes(n) && !rack.has(n)).map(async n => unpack(n, await get(base + n + '.cloth', 'arrayBuffer'))), ...PICTURES.filter(n => names.includes(n) && !prints.has(n)).map(async n => prints.set(n, unfold(await createImageBitmap(await get(base + n + '.webp', 'blob')))))]).then(r => { fetchFabrics(); return r; }); // the fabric scans come after, so they never hold up the start
+export const fetchCloth = (names = [...SHAPES, ...PICTURES], base = '/cloth/') => Promise.all([fetchFace(base).catch(e => console.warn(e)), fetchHands(base).catch(e => console.warn(e)), rack.has('body') || get(base + 'body.cloth', 'arrayBuffer').then(b => unpack('body', b)).catch(e => console.warn(e)), ...SHAPES.filter(n => names.includes(n) && !rack.has(n)).map(async n => unpack(n, await get(base + n + '.cloth', 'arrayBuffer'))), ...PICTURES.filter(n => names.includes(n) && !prints.has(n)).map(async n => prints.set(n, await unfold(await createImageBitmap(await get(base + n + '.webp', 'blob')))))]).then(r => { fetchFabrics(); return r; }); // the fabric scans come after, so they never hold up the start
 export const SHAPES = ['baggy', 'wide', 'shell', 'jacket', 'hoodie', 'hoodup', 'puffer', 'shirt', 'tee', 'vest', 'workvest'], PICTURES = ['baggy', 'wide', 'shell', 'zipup', 'anorak', 'fleece', 'hoodie', 'hoodup', 'puffer', 'flannel', 'tee', 'vest', 'workvest'];
 // The picture file holds four grey ones side by side, which stay sharp when squeezed. Here they become the four channels of one texture.
-function unfold(img) {
-  const n = img.width / 2, c = document.createElement('canvas'); c.width = c.height = n * 2; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); const d = new Uint32Array(x.getImageData(0, 0, n * 2, n * 2).data.buffer), o = new Uint8Array(n * n * 4);
-  for (let j = 0, k = 0; j < n; j++) { const row = (n - 1 - j) * n * 2, below = row + n * n * 2; for (let i = 0; i < n; i++, k += 4) { o[k] = d[row + i]; o[k + 1] = d[row + n + i]; o[k + 2] = d[below + i]; o[k + 3] = d[below + n + i]; } }
+// That is a tenth of a second for each picture, and there are thirteen, so it goes a strip at a time, one picture after the other, with room for the game in between.
+let folding = Promise.resolve();
+const unfold = img => { const job = folding.then(() => strips(img)); folding = job.catch(() => {}); return job; };
+async function strips(img) {
+  const n = img.width / 2, H = 64, c = document.createElement('canvas'); c.width = n * 2; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }), o = new Uint8Array(n * n * 4);
+  // `half` 0 is the upper two of the four and fills the first two channels, 1 the lower two and the last two. The rows are upside down in the texture.
+  for (let half = 0; half < 2; half++) for (let top = 0; top < n; top += H) {
+    const rows = Math.min(H, n - top); x.globalCompositeOperation = 'copy'; x.drawImage(img, 0, half * n + top, n * 2, rows, 0, 0, n * 2, rows);
+    const d = x.getImageData(0, 0, n * 2, rows).data;
+    for (let r = 0; r < rows; r++) for (let i = 0, at = r * n * 8, k = (n - 1 - top - r) * n * 4 + half * 2; i < n; i++, at += 4, k += 4) { o[k] = d[at]; o[k + 1] = d[at + n * 4]; }
+    await new Promise(ok => setTimeout(ok, 0));
+  }
   img.close?.(); c.width = c.height = 1; return sheet(o, n);
 }
 const sheet = (data, n) => { const t = new THREE.DataTexture(data, n, n); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
