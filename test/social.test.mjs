@@ -97,3 +97,13 @@ test('Locked on means it lands, on somebody carving far away too, and a quick ta
     Object.assign(k.P,{s:60,x:0,v:12,turn:0});Object.assign(k.b.p,{s:78,x:7,v:12});move();k.life.hold();for(let i=0;i<held;i++)move();k.life.let();for(let i=0;i<150;i++){move();hit||=k.b.p.ouch>0;}return hit;};
   let sure=0, quick=0;for(let n=0;n<20;n++){sure+=go(60,n);quick+=go(4,n);}assert.equal(sure,20);assert.ok(quick<15);
 });
+test('A crowd around you stays mostly quiet, and never shows more than two bubbles',()=>{
+  const was=globalThis.document, el=()=>({hidden:false,className:'',textContent:'',style:{setProperty(){}},classList:{toggle(){},contains:()=>false},append(){},offsetWidth:80,offsetHeight:30});globalThis.document={createElement:el};
+  try{
+    const boxes=[], host={clientHeight:600,clientWidth:900,append(e){boxes.push(e);}}, k=scene(), c=k.c;let seed=7;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
+    const P=Object.assign(k.P,{s:60,x:0,v:0}), hill=Array.from({length:12},(_,i)=>({name:'Rider '+i,cm:175,p:{...k.b.p,s:62+i%4*2,x:(i%3-1)*2,v:0}}));
+    const life=makeCrowdLife({P,scene:{add(){}},host,social:k.social,spot:()=>[450,300],spray(){},course:()=>c,ground:(s,x)=>c.height(s,x),rand});life.on.balls=false;
+    let shown=0, most=0, last=0;for(let i=0;i<60*180;i++){life.step(1/60,{hill,trail:'Test run'});const n=boxes.filter(b=>b.className==='bubble'&&!b.hidden).length;if(n>last)shown+=n-last;last=n;most=Math.max(most,n);}
+    if(process.env.COUNT)console.log('bubbles in three minutes',shown,'at once',most);assert.ok(shown<=9,shown+' bubbles');assert.ok(most<=2);
+  }finally{globalThis.document=was;}
+});
