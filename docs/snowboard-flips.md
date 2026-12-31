@@ -9,3 +9,12 @@ That is how [Dope's trick guide](https://www.dopesnow.com/mag/snowboard-trick-na
 
 **Riding it:** flip with the stick, and hold the grab thumb in the middle on the way over. The chest looks down the hill unless the stick leans to a side.
 The quarter turn is only laid over the drawn flight (`squareYaw`), so spins, flips and landings count as before.
+
+# How fast a flip goes, on skis and a board
+
+Code: `public/whip.js`, used by `freespin.js` (Free tricks) and `turnOver` in `freeride.js` (Guided). Tests: `test/whip.test.mjs`.
+
+- **A push** (or a stick already held at the pop, or one key press) is one flip that takes the whole flight. The body is one long line (`laidOut` in `form.js`). Holding the stick keeps it long. With under .75 s of air it does nothing, so a pop on the flat stays upright.
+- **A flick** is a stick thrown from the middle to the edge in about 40 ms. By 100 ms it is a push. **A second push** the same way adds turn too, which is how keys do it. Holding after a flick stays tucked: seven flips on a jump with 3 s of air. Letting go lands the nearest whole number, with help on.
+- A thumb put straight down on the edge of the pad is a push, not a flick.
+- Computer riders keep the old speed. Knuckles and rails are untouched.
