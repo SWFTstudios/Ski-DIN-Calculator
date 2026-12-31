@@ -31,6 +31,19 @@ test('A tree stops a body dead, and a faster one makes a yard sale',()=>{
   const {p}=crash({v:16,hit:8,tree:3,each(p){if(p.sim&&!p.rise)past=Math.max(past,p.sim.x[4][2]);}});
   assert.ok(past<60+3+3.5,'head got to '+past);assert.ok(count(p.lost)>=4,'lost '+p.lost);assert.equal(p.msg,'Yard sale!');
 });
+test('Riding into a tree slowly only knocks you down, and at speed your gear flies',()=>{
+  const into=(v,board)=>{ // straight at a tree two metres ahead, the way a player meets one
+    const c=hill(), tree={s:62.5,x:.04,r:.34,k:1};c.block=(s,x)=>Math.hypot(s-tree.s,x-tree.x)<1.4?tree:null;c.around=()=>[tree];
+    const p=Object.assign(spawn(c,60,0),{level:'advanced',own:true,going:true,v,board,din:6,dinFit:6});let lost=0;
+    for(let i=0;i<360;i++){advance(p,c,DT,board,!board);lost|=p.lost;}
+    return {lost,falls:p.stats.falls,yards:p.stats.yards||0};
+  };
+  for(const board of [false,true]){
+    for(const v of [6,7,8]){const r=into(v,board);assert.equal(r.falls,1,v+' m/s knocks you down');assert.equal(r.lost,0,`${v} m/s, board ${board}: lost ${r.lost}`);}
+    for(const v of [9,10,11]){const r=into(v,board);assert.equal(r.falls,1);assert.equal(r.yards,0,v+' m/s is no yard sale');}
+    for(const v of [14,18])assert.equal(into(v,board).yards,1,v+' m/s is a yard sale');
+  }
+});
 test('In a lesson nothing comes off',()=>{assert.equal(crash({v:16,hit:14,tree:3,din:99}).p.lost,0);});
 test('Each ski lets go on its own, and a higher DIN holds more',()=>{
   const of=(din,k,board=false)=>letGo({din,dinFit:6,board,lost:0},k);

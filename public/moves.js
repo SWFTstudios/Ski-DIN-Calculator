@@ -7,7 +7,7 @@ import {makeDoll,stepDoll,standing,still,write,read,trunk,unclip,speedOf,HL,HR,K
 import {postsOf} from './course.js';
 import {LOUNGE,chair} from './lounge.js';
 import {SPADE} from './dig.js';
-import {strain,letGo,throwSki,yardSale,YARD} from './yard.js';
+import {strain,letGo,throwSki,yardSale,YARD,POST,HOLD} from './yard.js';
 import {FOOT,leap} from './onfoot.js';
 import {bodies} from './urban.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, ease=t=>{t=clamp(t);return t*t*(3-2*t);};
@@ -82,6 +82,8 @@ export function tumbling(p,course,dt){
     if(knock>.1&&knock>d.felt*1.4){p.thuds=(p.thuds||0)+1;p.thud=knock;}d.felt=Math.max(d.felt,knock);
     const h=[0,1,2].map(k=>(d.x[HL][k]+d.x[HR][k])/2), v=speedOf(d);
     p.s=h[2];p.x=h[0]-course.centre(h[2]);p.v=Math.hypot(v[0],v[2]);p.vy=v[1];p.down=.95;
+    const post=d.t-d.post<.3, came=Math.hypot(...(d.fast||v));if(post&&came<POST)d.hit=Math.min(d.hit,YARD); // a slow walk into a tree is no yard sale
+    if(post&&came<HOLD)d.wrench.fill(0);
     const free=letGo(p,d.wrench.map(k=>strain.wrench(k)));
     for(const i of [0,1])if(free>>(p.mono?0:i)&1){throwSki(p,i,d.x[FL+i],d.v[TL+i]);unclip(d,i);}
     if(d.hit>YARD&&!p.sale&&!p.keeps){p.sale=true;const fast=d.fast||v;
