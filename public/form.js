@@ -34,6 +34,18 @@ export function airForm(p,pose,board,lie,body,free,kept={},dt=1){
   for(const k of ['hang','drape','sweep','throw','swing','balance','spread'])if(pose[k])pose[k]*=1-w;
   return w;
 }
+/* Laid out: over in one long flip. One line from the hands to the feet, hips forward and the chest open, arms out like wings to keep it slow.
+   Going back the head is back, looking for the snow. Going forward the chin stays down a little. On a board the arms are the ride's own. */
+export function laidOut(p,pose,board,free){
+  const w=p.surface==='air'?ease(p.layout||0)*free:0;if(w<.004)return 0;
+  const back=(p.flip<0)!==(Math.cos(p.yaw-p.turn)<0), to=(k,v,n=w)=>{pose[k]=mix(pose[k]||0,v,n);};
+  to('crouch',board?.12:.03);to('float',0);pose.long=Math.max(pose.long||0,w*(board?.8:1));to('lean',board?-.2:back?-.34:-.14);
+  if(board)return w;
+  to('nod',back?-.3:.12);to('wide',.04);to('flare',0);pose.footZ=pose.footZ.map((v,i)=>mix(v,(i?-1:1)*.012,w));pose.lift=pose.lift.map(v=>v*(1-w));
+  pose.hands=[1,-1].map(()=>({x:.3,y:back?.02:-.03,z:back?-.03:.02,w}));
+  for(const k of ['hang','drape','sweep','throw','swing','balance','spread'])if(pose[k])pose[k]*=1-w;
+  return w;
+}
 /* Coming off a rail for good. From film of a 270 off a tube: the legs hang long and close together, and the hands drop in beside the hips
    while the body goes round. They open again before the snow. A hop to the next rail keeps its own shape. */
 export function offSteel(p,pose,board,free,kept,dt){

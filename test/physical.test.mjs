@@ -46,7 +46,8 @@ both('With help your body finds the shape that brings you round straight', board
 });
 both('A flip goes round with help, and without it you have to open up in time', board => {
   for (const y of [-1, 1]) { const f = flight(board, 'beginner', t => ({ gas: t < .4 ? y : 0 })); assert.ok(Math.abs(Math.abs(f.over) - 360) < 25, y + ': ' + f.over); assert.equal(f.p.stats.falls, 0, y); }
-  const f = y => flight(board, 'advanced', y); assert.ok(Math.abs(f(() => ({ gas: -1 })).over) > Math.abs(f(t => ({ gas: t < .4 ? -1 : 0 })).over) + 60);
+  // Flicked, it goes on as long as you stay tucked. A push is one long flip however long you hold it (whip.test.mjs).
+  const flick = end => flight(board, 'advanced', t => ({ gas: t < end ? -Math.min(1, t / .04) : 0 })).over; assert.ok(Math.abs(flick(9)) > Math.abs(flick(.4)) + 60);
 });
 both('A shifty: the legs go round under the chest and come back', board => { const f = flight(board, 'advanced', t => ({ move: t > .5 && t < .95 ? .5 : 0 })), most = Math.max(...f.air.map(q => q.yaw)) * 57.3; assert.ok(most > 40 && most < 75, most); assert.ok(Math.abs(f.turned) < 20, f.turned); assert.equal(f.p.stats.falls, 0); });
 both('Landing a little short, the feet come round on the snow over a moment', board => {

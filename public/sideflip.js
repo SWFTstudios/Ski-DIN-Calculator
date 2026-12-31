@@ -27,10 +27,10 @@ export function sideFlip(p,dt){
 // While it is across the stick has already said where you go, so it doesn't spin you as well.
 export const turnedAcross=p=>!!p.board&&(!!p.squareTo||Math.abs(p.square)>.05);
 export const squareYaw=p=>p.square*pi/2;
-const MANY=['','','Double ','Triple ','Quad '];
+export const many=n=>['','','Double ','Triple ','Quad '][n]??n+'x ';
 /* `flips` counts forward, the way you are travelling, as +. */
 export function flipName(p,flips){
   const n=Math.abs(flips);if(!n)return '';
-  const toes=flips*p.squared*chest(p)>0, name=p.squared?toes?'front flip':'backflip':flips>0?'tamedog':'wildcat', many=MANY[Math.min(n,4)];
-  return (switched(p)<0?'Switch ':'')+many+(many?name:name[0].toUpperCase()+name.slice(1));
+  const toes=flips*p.squared*chest(p)>0, name=p.squared?toes?'front flip':'backflip':flips>0?'tamedog':'wildcat', lots=many(n);
+  return (switched(p)<0?'Switch ':'')+lots+(lots?name:name[0].toUpperCase()+name.slice(1));
 }
