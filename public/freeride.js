@@ -1224,7 +1224,7 @@ function turnOver(p,dt){
   const tilt=size>.3?Math.atan2(Math.abs(y),Math.abs(x)):0; // 0 flat, 90° straight over
   const full=2*pi, half=pi, dir=Math.sign(y), turn=Math.sign(x);
   // Yours to ride: a push is one long flip that takes the flight, a flick goes as fast as it was thrown (whip.js).
-  const mine=(p.own||p.steered)&&!p.approach, pushed=mine&&!p.whip&&!p.pipe;
+  const mine=(p.own||p.steered)&&!p.approach, pushed=mine&&!p.whip&&!p.pipe&&tilt>1.2; // off to a side you need the rest of the flight to spin, so those stay as quick as they were
   // Upright is either back the way you came or on round to the next one. Assisted
   // riders commit to one while there is still time to reach it.
   const under=full*Math.floor(p.pitch/full), away=(goal)=>{const d=goal-p.pitch;return Math.abs(d)/10.5+(d*p.flip<0?.1+Math.abs(p.flip)*.017:.09);};
@@ -1244,10 +1244,10 @@ function turnOver(p,dt){
   const quick=1+.16*(p.tucked||0)-.24*(p.stretch||0);
   const free=!p.settling;
   const spinning=free && Math.abs(x)>.06 && tilt<1.36, inverted=free && size>.3 && tilt>.87 && (!pushed||p.longFlip||p.left>LEAST), corked=free && spinning && tilt>.42 && !inverted;
-  const pace=pushed?clamp(p.pitch*dir<0?6:fill(p),1.2,9.6):(p.whip&&mine?whipped(p,9.6,16):9.6)*Math.min(1,Math.abs(y)*1.15)*quick*(1-.05*p.laid); // how fast over. A slow rodeo turns slowly too
+  const pace=pushed?clamp(p.pitch*dir<0?6:fill(p),1.2,9.6):(p.whip&&mine?whipped(p,9.6,16):9.6)*Math.min(1,Math.abs(y)*1.15)*quick*(1-.05*p.laid); // how fast over
   // With nothing to push against, a body can only build on the turn it left the ground with: quickly at first, then less and less.
   const throwing=4+4*Math.exp(-p.airTime*2.5);
-  if(spinning){p.spin=follow(p.spin,x*(inverted?6.2*(pushed?Math.max(.35,pace/9.6):1):9)*quick*(p.approach?Math.max(1,knack(p,'spin')):knack(p,'spin')),throwing,dt);p.turnTo=null;p.turning=true;}
+  if(spinning){p.spin=follow(p.spin,x*(inverted?6.2:9)*quick*(p.approach?Math.max(1,knack(p,'spin')):knack(p,'spin')),throwing,dt);p.turnTo=null;p.turning=true;}
   else if(helped && !p.approach && !p.fromRail){
     // Coming off a sideways slide with no input, turn back the way you were facing.
     const home=p.fromRail&&Math.abs(p.spin)<1?p.before||0:0, away=p.yaw-p.turn-home+p.spin*.13;

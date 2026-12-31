@@ -19,7 +19,9 @@ export function feelWhip(p,dt){
   // Straight from nothing to all the way in one step is a thumb put down on the edge of the pad, not a flick.
   const placed=Math.abs(was)<.02, fast=placed?0:clamp((EASY-p.whipRise)/(EASY-QUICK)), round=p.surface==='air'&&p.pitch*y*p.face>.1;
   const again=p.whipLast===way&&(p.whipOut<.45||round)?AGAIN:0, more=Math.abs(p.move)<size*1.1?Math.max(fast,again):0;
-  p.whipRise=-1;p.whipOut=0;p.whipLast=way;if(!more||p.plain)return;
+  // Upright with the snow nearly there, the stick only tips your ends for a press, however quick it is.
+  const late=p.surface==='air'&&p.left<.45&&Math.abs(p.pitch)<.3&&Math.abs(p.flip)<3&&p.airTime>.15;
+  p.whipRise=-1;p.whipOut=0;p.whipLast=way;if(!more||p.plain||late)return;
   p.whip=clamp((p.whipDir===way?p.whip:0)+more);p.whipDir=way;p.whipAge=0;
 }
 // Leaving the snow: a flick right at the lip still counts, an older one was for something else.

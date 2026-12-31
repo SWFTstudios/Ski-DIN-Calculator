@@ -17,4 +17,5 @@ Code: `public/whip.js`, used by `freespin.js` (Free tricks) and `turnOver` in `f
 - **A push** (or a stick already held at the pop, or one key press) is one flip that takes the whole flight. The body is one long line (`laidOut` in `form.js`). Holding the stick keeps it long. With under .75 s of air it does nothing, so a pop on the flat stays upright.
 - **A flick** is a stick thrown from the middle to the edge in about 40 ms. By 100 ms it is a push. **A second push** the same way adds turn too, which is how keys do it. Holding after a flick stays tucked: seven flips on a jump with 3 s of air. Letting go lands the nearest whole number, with help on.
 - A thumb put straight down on the edge of the pad is a push, not a flick.
+- Off-axis flips (rodeo, misty) in Guided tricks keep their old speed: they need the time left over to spin.
 - Computer riders keep the old speed. Knuckles and rails are untouched.
