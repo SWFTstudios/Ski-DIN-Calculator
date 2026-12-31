@@ -11,7 +11,7 @@ addEventListener('load', async () => {
     const s = new WebSocket(STEEZ_SITE.replace('https', 'wss') + '/api/room/' + code); s.binaryType = 'arraybuffer';
     return await Promise.race([wait(15000).then(() => 'no answer'), new Promise(done => { s.onopen = () => s.send('ping'); s.onmessage = e => { if (e.data === 'pong') { done(true); s.close(); } }; s.onclose = e => done('closed ' + e.code); })]);
   } catch (e) { return String(e); } })();
-  found.fonts = await document.fonts.load('800 20px "Barlow Condensed"').then(f => f.length > 0, e => String(e));
+  found.fonts = await document.fonts.load('italic 800 20px "Barlow Condensed"').then(f => f.length > 0 || 'none of ' + document.fonts.size, e => String(e));
   found.errors = errors; found.ok = found.ready && found.ground === 200 && found.missing === 404 && found.sound === 200 && found.account === 200 && found.secure && found.saves && found.online === true && found.fonts === true;
   const line = 'STEEZ_TEST ' + JSON.stringify(found); console.log(line); if (STEEZ_APP === 'ios') webkit.messageHandlers.log.postMessage(line);
 });
