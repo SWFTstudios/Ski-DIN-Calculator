@@ -33,7 +33,7 @@ const SAY={pals:'Your homies’ newest clips. Drop them a cheer', share:'Bring a
   controls:'Set up the thumb pads your way', controller:'Plug in, then set the buttons your way', phone:'Turn your phone into the controller',
   rumble:'Feel the snow in your hands', sound:'Crunchy snow, wind, and the DJ at the lodge', camera:'Follow close, or look through the goggles',
   graphics:'Extra pretty or extra smooth', speed:'Pick km/h or mph, and how signs look', language:'Play in the language you shred in',
-  screen:'Just you and the mountain', landing:'How your body soaks up a landing', gear:'Skis, boards and fits with steez',
+  privacy:'What we count, and your say in it', screen:'Just you and the mountain', landing:'How your body soaks up a landing', gear:'Skis, boards and fits with steez',
   tricks:'How to do every trick, step by step', me:'Your tricks, your clips, your style', more:'All the other good stuff',
   contests:'Slopestyle, pipe and races. Go get that podium'};
 /* How they fill the grid: one big tile with two beside it, a row of up to four, and a bar for the last one, which is More. */
