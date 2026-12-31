@@ -17,7 +17,7 @@ final class Files: NSObject, WKURLSchemeHandler {
     reader.async {
       let d = try? Data(contentsOf: file, options: .mappedIfSafe)
       DispatchQueue.main.async {
-        if let d { self.answer(t, 200, ["Content-Type": self.types[file.pathExtension] ?? "application/octet-stream"], d) }
+        if let d { self.answer(t, 200, ["Content-Type": self.types[file.pathExtension] ?? "application/octet-stream", "Access-Control-Allow-Origin": "*"], d) } // the lettering isn't used without it, and only the game can ask here
         else if path.hasPrefix("/media/") { self.ask(t) } else { self.answer(t, 404, [:], Data()) }
       }
     }
