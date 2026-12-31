@@ -122,8 +122,7 @@ storyLink(); addEventListener('hashchange', () => { storyLink(); setTimeout(open
 function openStory() { if (!toStory || !STORY || !W || !S.intro) return; toStory = false; if (view !== 'ride') { location.hash = 'ride'; setTimeout(() => rideOptions('story'), 60); } else rideOptions('story'); }
 // What the story needs to know about the rest of the game: your phone, contests you rode, and people you met.
 function storyFacts() {
-  const c = CALLS?.state, read = k => { try { const v = JSON.parse(localStorage.getItem(k)); return v && typeof v === 'object' ? v : {}; } catch { return {}; } }, contests = {};
-  for (const [id, b] of Object.entries(read('steez-contests'))) { const won = Object.values(b?.won || {}).filter(n => n > 0); if (won.length) contests[id] = Math.min(...won); }
+  const c = CALLS?.state, read = k => { try { const v = JSON.parse(localStorage.getItem(k)); return v && typeof v === 'object' ? v : {}; } catch { return {}; } }, contests = CONTEST?.places() || {};
   return { sponsor: c?.sponsor || '', job: c?.job || null, lands: c?.n.lands || 0, runs: c?.n.runs || 0, marks: c ? Object.values(c.dares).reduce((n, d) => n + d.tier, 0) : 0, met: Math.max(Object.keys(read('steez-friends')).length, +localStorage.getItem('steez-met') || 0) /* starting over with everyone (peopleui.js) never sets the story back */, contests };
 }
 async function loadStory() {
@@ -282,7 +281,7 @@ async function openContests() {
     esc, world: () => W, runs: () => COURSE.RUNS, run: r => goRun(r), hide: () => SCHOOL.busy || PARTY.on, no: () => SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Leave split screen first.' : BUILD?.on ? 'Close the park builder first.' : '',
     ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); },
     plain: () => { STORY?.leave(); SQUAD?.me(); }, menu: () => rideOptions('contests'), take: () => lastTake, watch: id => watch(id), group: ONLINE.events,
-    pay: (n, what) => WALLET?.earn(n, what), base: () => { clearPads(); $('finish').hidden = true; W.bindings(); }
+    ranked: () => STORY?.refresh(), pay: (n, what) => WALLET?.earn(n, what), base: () => { clearPads(); $('finish').hidden = true; W.bindings(); }
   });
   CONTEST.events = id => C.eventsOn(id, COURSE.RUNS, COURSE.mountainOf); openContest();
 }
