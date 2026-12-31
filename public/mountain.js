@@ -118,7 +118,7 @@ export function makeFar(gl) {
   const strips = n => { const clears = gl.autoClear, to = gl.getRenderTarget(); gl.autoClear = false;
     while (n-- > 0 && next < 16) { pano.scissor.set(next++ * 256, 0, 256, 640); gl.setRenderTarget(pano); gl.render(flat, eye); gl.getContext().flush(); }
     gl.setRenderTarget(to); gl.autoClear = clears; };
-  const repaint = () => { const same = painted === 'on ' + shown, off = lit.distanceTo(SUN); if (same && off < (next < 16 ? .2 : .05)) return; painted = 'on ' + shown; lit.copy(SUN); next = 0; if (!same || off > .2) strips(16); };
+  const repaint = () => { const same = painted === 'on ' + shown, off = lit.distanceTo(SUN); if (same && off < (next < 16 ? .2 : .05)) return; painted = 'on ' + shown; lit.copy(SUN); next = 0; if ((!same || off > .2) && !far.easy?.()) strips(16); }; // all of it at once stops a phone for seconds, so on a ride it takes a few pictures (creep)
   const tone = Object.fromEntries(['low', 'mid', 'high', 'glow', 'lit', 'shade', 'grey', 'haze', 'soil'].map(k => [k, { value: new THREE.Vector3() }])); for (const k of ['cover', 'gone', 'veil', 'odd']) tone[k] = { value: 0 };
   const far = new THREE.Group(), dome = new THREE.Mesh(new THREE.SphereGeometry(860, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, pano: { value: pano.texture }, dawnMap: { value: null }, dawn: { value: 0 }, night: { value: 0 }, time: { value: 0 }, fells: { value: 1 }, room: { value: 1 }, sea: { value: 0 }, ...tone },
     vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
@@ -210,7 +210,7 @@ export function makeFar(gl) {
     }
     u.dawn.value = u.dawnMap.value ? dawnStrength : 0;
   }
-  far.look = look; far.air = (a, night, north, sharp, flat, indoors = false) => { lightAt(a, night || north || flat || indoors); u.night.value = +night; u.fells.value = flat ? 40 : north && !shown ? 4.5 : 1; /* a big city hides every hill behind it */ RICH.pano.value = pano.texture; RICH.fells.value = u.fells.value; RICH.lamps.value = a.lamps; for (const k in RICH.sky) if (k in a) Array.isArray(a[k]) ? RICH.sky[k].value.set(...a[k]) : RICH.sky[k].value = a[k]; for (const k in tone) k in a && (Array.isArray(a[k]) ? u[k].value.set(...a[k]) : u[k].value = a[k]); if (sharp || !painted || shown) repaint(); }; far.creep = () => { if (next < 16) strips(1); }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
+  Object.defineProperty(far, 'busy', { get: () => next < 16 }); far.look = look; far.air = (a, night, north, sharp, flat, indoors = false) => { lightAt(a, night || north || flat || indoors); u.night.value = +night; u.fells.value = flat ? 40 : north && !shown ? 4.5 : 1; /* a big city hides every hill behind it */ RICH.pano.value = pano.texture; RICH.fells.value = u.fells.value; RICH.lamps.value = a.lamps; for (const k in RICH.sky) if (k in a) Array.isArray(a[k]) ? RICH.sky[k].value.set(...a[k]) : RICH.sky[k].value = a[k]; for (const k in tone) k in a && (Array.isArray(a[k]) ? u[k].value.set(...a[k]) : u[k].value = a[k]); if (sharp || !painted || shown) repaint(); }; far.creep = () => { if (next < 16) strips(far.easy?.() ? 2 : 1); }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
 }
 
 /* ---------- firs: painted once, then stood up as three crossed cards ---------- */
