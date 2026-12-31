@@ -34,17 +34,21 @@ export function airForm(p,pose,board,lie,body,free,kept={},dt=1){
   for(const k of ['hang','drape','sweep','throw','swing','balance','spread'])if(pose[k])pose[k]*=1-w;
   return w;
 }
-/* Laid out: over in one long flip. One line from the hands to the feet, hips forward and the chest open, arms out like wings to keep it slow.
-   Going back the head is back, looking for the snow. Going forward the chin stays down a little. On a board the arms are the ride's own. */
-export function laidOut(p,pose,board,free){
-  const w=p.surface==='air'?ease(p.layout||0)*free:0;if(w<.004)return 0;
+/* Laid out: over in one long flip, like Superman. One line from the hands to the feet: both arms long past the head, chest open, hips forward and the
+   legs long and a little apart. Then the tuck that finishes it: knees to the chest, hands down to the shins.
+   Going back the head is back, looking for the snow. Going forward it looks along the arms. */
+export function laidOut(p,pose,board,free,kept={},dt=1){
+  for(const k in p.holds)free=Math.min(free,1-p.holds[k]); // a hand on the gear has its own shape
+  let w=p.surface==='air'?ease(p.layout||0)*free:0, in_=p.surface==='air'&&p.longFlip?ease(p.pullIn)*free*(1-w):0;
+  const most=(kept.w||0)+5*dt, less=Math.min(1,most/Math.max(1e-6,w,in_));w*=less;in_*=less;const all=kept.w=Math.max(w,in_);if(all<.004)return 0; // fresh off a grab the arms take a moment to get there
   const back=(p.flip<0)!==(Math.cos(p.yaw-p.turn)<0), to=(k,v,n=w)=>{pose[k]=mix(pose[k]||0,v,n);};
-  to('crouch',board?.12:.03);to('float',0);pose.long=Math.max(pose.long||0,w*(board?.8:1));to('lean',board?-.2:back?-.34:-.14);
-  if(board)return w;
-  to('nod',back?-.3:.12);to('wide',.04);to('flare',0);pose.footZ=pose.footZ.map((v,i)=>mix(v,(i?-1:1)*.012,w));pose.lift=pose.lift.map(v=>v*(1-w));
-  pose.hands=[1,-1].map(()=>({x:.3,y:back?.02:-.03,z:back?-.03:.02,w}));
-  for(const k of ['hang','drape','sweep','throw','swing','balance','spread'])if(pose[k])pose[k]*=1-w;
-  return w;
+  to('crouch',board?.12:.03);to('float',0);pose.long=Math.max(pose.long||0,w*(board?.8:1));to('lean',board?-.24:back?-.36:-.2);
+  to('nod',back?-.34:-.18);if(!board){to('wide',.75);to('flare',.35);pose.footZ=pose.footZ.map((v,i)=>mix(v,(i?-1:1)*.03,w));pose.lift=pose.lift.map(v=>v*(1-w));}
+  to('crouch',board?.85:.95,in_);to('lean',.3,in_);to('nod',.2,in_);
+  const k=in_/(w+in_);pose.hands=[1,-1].map(()=>({x:mix(.13,.1,k),y:mix(.36,-.26,k),z:mix(back?-.02:.05,.2,k),w:all}));
+  if(pose.fling)pose.fling=pose.fling.map(v=>v&&{...v,w:(v.w||0)*(1-all)});
+  for(const k of ['hang','drape','sweep','throw','swing','balance','spread'])if(pose[k])pose[k]*=1-all;
+  return all;
 }
 /* Coming off a rail for good. From film of a 270 off a tube: the legs hang long and close together, and the hands drop in beside the hips
    while the body goes round. They open again before the snow. A hop to the next rail keeps its own shape. */

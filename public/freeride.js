@@ -29,7 +29,7 @@ import { FRESH, WIDE, legs, prepare, winding, twistOf, edgeOf, taller, windUp } 
 import { RECOIL, unbend, recoilPose } from './recoil.js';
 import { TREMOR, tremble, tremorPose } from './tremor.js';
 import { UNDER, feelUnder, surfacePose, handsUp, pillow, grainOf } from './surfaces.js';
-import { WHIP, LEAST, feelWhip, startWhip, fill, whipped } from './whip.js';
+import { WHIP, LEAST, LONG, GLIDE, rate as turned, tuckNow, feelWhip, startWhip, fill, whipped } from './whip.js';
 import { SIDEFLIP, startFlip, sideFlip, turnedAcross, squareYaw, flipName, many as lots } from './sideflip.js';
 import { hard, grade, timing, levelNumber, AIM } from './help.js';
 import { HUCK, SOFT, LOW, crestAt, lipOf, leave as leaveCrest, reaching, kindly, FORGIVE, floatOver, dragging, tipTo, tally, heave, goOver, balled, overName } from './huck.js';
@@ -1244,7 +1244,12 @@ function turnOver(p,dt){
   const quick=1+.16*(p.tucked||0)-.24*(p.stretch||0);
   const free=!p.settling;
   const spinning=free && Math.abs(x)>.06 && tilt<1.36, inverted=free && size>.3 && tilt>.87 && (!pushed||p.longFlip||p.left>LEAST), corked=free && spinning && tilt>.42 && !inverted;
-  const pace=pushed?clamp(p.pitch*dir<0?6:fill(p),1.2,9.6):(p.whip&&mine?whipped(p,9.6,16):9.6)*Math.min(1,Math.abs(y)*1.15)*quick*(1-.05*p.laid); // how fast over
+  // Stretched first, then a tuck to finish it. Once you are going the way you push, the turn you threw is what you have.
+  const back=p.longFlip&&pushed&&p.pitch*dir<0&&Math.abs(p.pitch)>.6, over=back?-dir:dir; // pulling against it only stretches you, it never turns you back
+  const own=pushed&&inverted&&(back||p.pitch*dir>=0)||p.longFlip&&!p.whip&&mine&&p.flipTo!=null;
+  if(own&&(!p.longW||p.airTime<.3))p.longW=clamp(GLIDE*fill(p),1.2,9.6);
+  const ball=own&&p.longW?tuckNow(p,y,(size>.3?over:Math.sign(p.flip))*p.longW,dt,helped):p.pullIn=0, gone=(ball?p.longW*=p.zipped:p.longW)*turned(LONG+(1-LONG)*ball)/turned(LONG);
+  const pace=pushed?own?gone:6:(p.whip&&mine?whipped(p,9.6,16):9.6)*Math.min(1,Math.abs(y)*1.15)*quick*(1-.05*p.laid); // how fast over
   // With nothing to push against, a body can only build on the turn it left the ground with: quickly at first, then less and less.
   const throwing=4+4*Math.exp(-p.airTime*2.5);
   if(spinning){p.spin=follow(p.spin,x*(inverted?6.2:9)*quick*(p.approach?Math.max(1,knack(p,'spin')):knack(p,'spin')),throwing,dt);p.turnTo=null;p.turning=true;}
@@ -1268,7 +1273,7 @@ function turnOver(p,dt){
       p.shoulder=dir<0 && Math.abs(p.yaw-p.startYaw)>half/2;
       p.axisGoal=(tilt>1.36?0:p.shoulder?1.05:.5)*(turn||0)*-dir;
     }
-    p.longFlip=pushed;p.flip=follow(p.flip,dir*pace,7,dt);
+    p.longFlip=pushed;p.flip=follow(p.flip,over*pace,7,dt);
   } else if(corked){
     const goal=upright+dir*1.28*clamp((p.left-.12)*4,0,1);
     if(Math.abs(p.pitch)<.3)p.axisGoal=.62*turn*-dir;
@@ -1276,7 +1281,7 @@ function turnOver(p,dt){
   } else if(helped||Math.abs(wrap(p.pitch,full))<1.3 && Math.abs(p.flip)<4.5)
 {
     // Stretched out long a body turns slowly, so what is left of the flip takes what is left of the flight.
-    const need=upright-p.pitch, long=p.flipTo!=null&&!p.settling&&need*p.flip>0, rate=long?Math.min(Math.abs(need)*9,Math.max(Math.abs(need)/Math.max(.05,p.left-.3),1.2),12):Math.min(Math.abs(need)*9,12);
+    const need=upright-p.pitch, long=p.flipTo!=null&&!p.settling&&need*p.flip>0, rate=long&&own&&p.longW?Math.min(Math.abs(need)*9,gone):long?Math.min(Math.abs(need)*9,Math.max(Math.abs(need)/Math.max(.05,p.left-.3),1.2),12):Math.min(Math.abs(need)*9,12);
     p.flip=follow(p.flip,Math.sign(need)*rate,long&&Math.abs(p.flip)>rate?6:14,dt);
   }
   else p.flip*=Math.exp(-.24*dt);
@@ -1935,14 +1940,14 @@ export function advance(p,course,seconds,board=false,poles=false){
     collect(p,course,dt);saving(p,dt);catching(p,dt);calmDown(p,dt);
     const air=p.surface==='air', tuck=p.way?0:Math.max(0,p.gas)*clamp((p.v-4)/5,0,1)*(1-p.surge);
     // Legs: long just after the pop, folded in the middle of the air, reaching for the snow, then soaking up the hit.
-    const bend=air?(p.popped&&p.airTime<.14?.04:.16+.34*clamp((p.airTime-.1)*4,0,1)*clamp(p.left*4,0,1)+(freeing(p)&&p.airTime>.1?.62*Math.max(0,p.curl-.35)+(Math.abs(p.flip)>3?.12:0):Math.abs(p.flip)>3?.3:0))*(1-(p.tucked?0:Math.max(.75*p.laid,.95*p.layout))):
+    const bend=air?(p.popped&&p.airTime<.14?.04:.16+.34*clamp((p.airTime-.1)*4,0,1)*clamp(p.left*4,0,1)+(freeing(p)&&p.airTime>.1?.62*Math.max(0,p.curl-.35)+(Math.abs(p.flip)>3?.12:0):Math.abs(p.flip)>3?.3:0)+(freeing(p)?0:.4*p.pullIn))*(1-(p.tucked?0:Math.max(.75*p.laid,.95*p.layout))):
       .3+.36*tuck+.34*p.crouch*(1-.35*tuck)+.22*clamp(p.load-1,-.6,1.6)+.08*p.shock+.21*Math.abs(p.press)+.14*p.impact+p.absorb+.14*Math.abs(p.edge)+(p.rail?.16:0)+.12*p.brake+.2*Math.abs(p.slash)+.35*p.down+.42*POLE.low(p.pumpT)-.24*POLE.high(p.pumpT);
     p.flex=follow(p.flex,clamp(p.fix?(p.fix.what==='bindings'&&(!p.board||p.clicks)&&p.foot?.36:.98):p.foot?.1:p.windup?.06:bend-.095*p.prepare,.05,.98),p.fix||p.foot?7:p.kick>0?legs(p.kick):air||p.windup?17:13,dt);
     p.arm=follow(p.arm,air||p.rail?.77:.35-.22*tuck,8,dt);
     if(!air)for(const id in p.holds)if((p.holds[id]=follow(p.holds[id],0,22,dt))<.004)delete p.holds[id];
     // Legs fold up under the hips in the air and reach down again to land.
     // Let go of a flip with time to spare and you stretch right out while it comes round (the turning is in rotate).
-    p.layout=follow(p.layout||0,air&&p.left>.3&&!p.grip&&(p.flipTo!=null&&Math.abs(wrap(p.pitch,2*pi))>.5||p.longFlip&&Math.abs(p.flip)>.8&&Math.abs(p.pitch)>.2)?freeing(p)?clamp((.6-p.curl)/.3,0,1):1:0,air?4.5:9,dt);
+    p.layout=follow(p.layout||0,air&&p.left>.3&&!p.grip&&(p.flipTo!=null&&Math.abs(wrap(p.pitch,2*pi))>.5||p.longFlip&&Math.abs(p.flip)>.8&&Math.abs(p.pitch)>.2)?freeing(p)?clamp((.6-p.curl)/.3,0,1):1-p.pullIn:0,air?4.5:9,dt);
     p.reach=follow(p.reach,air?clamp(p.airTime*5,0,1)*clamp((p.left-.06)*4.5,0,1)*(1-.7*Math.max(p.laid,p.layout)):0,20,dt);
     turnHead(p,dt);notice(p,course,dt,going(p));tighten(p,course,going(p),dt);
     if(p.pole)shoulderPole(p,dt);
@@ -2182,7 +2187,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     if(!air){pose.hipX+=side*l.side*.085*k;pose.crouch-=.06*k;pose.tilt+=side*l.side*.2*k;}
     // Over the back with a hand on the nose: the other arm goes long past the head and stays there.
     {const g=board&&air&&Math.abs(p.flip)>.8&&Math.abs(wrap(p.pitch,2*pi))>.5&&p.left>.3&&p.holds.nose||0;m.past=follow_(m.past_||={on:1,x:0,m:0,v:0},g>.5?1:0,g>.5?7:9,dt_);
-      pose.past=m.past;}
+      pose.past=m.past*Math.min(1,(p.holds.nose||0)*2.5);} // and home again before the grab is gone
     if(p.layout>.002){const e=ease_(p.layout);pose.lean-=.22*e;pose.fling=[1,-1].map(s=>s*side<0?{x:.06,y:.4,z:-.02,w:e}:{x:.2,y:-.2,z:-.02,w:.6*e});} // laid out: one arm long past the head
     if(over>.002)pose.fling=[1,-1].map(s=>s*side*l.side<0?{x:.05+1.8*over*(1-over),y:.38,z:.02,w:over}:{x:.2,y:-.14,z:.03,w:.75*over});
   }
@@ -2406,7 +2411,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   if(nosed){pose.lean-=p.pitch*.55*nosed;pose.arms+=.25*nosed;pose.float*=1-.45*nosed;}
   if(p.legA||p.legB||p.teeter)footed(p,pose,board,rail);freePose(p,pose);
   if(!put)easyArms(p,pose,{free:free*(1-.85*handsUp(p))*(1-clamp(p.stum||0,0,1))*(1-clamp(Math.abs(p.teeter||0)*3,0,1))*(1-sit)*(1-over)*(1-tuck)*(1-push)*(1-clamp(pose.push||0,0,1))*(1-clamp(p.prepare||0,0,1))*(1-.7*across*clamp(p.v/6,0,1))*(1-.15*wedge)*(1-clamp(Math.abs(weight)*3,0,1))*(1-clamp(p.chop*2||0,0,1))*(1-clamp(p.stall||0,0,1))*(1-clamp(p.wallHold||0,0,1))*(1-(pose.wind?.w||0))*(1-Math.max(pose.fling?.[0]?.w||0,pose.fling?.[1]?.w||0))*(1-clamp((p.absorb||0)*1.6,0,1)),deep:Math.abs(edge),back,poles:sticks,board,full:!!(p.pole||r.boom?.on||r.o.extras?.includes('boombox')),seed:(r.o.cm||175)%7*.31},gone>.6||!m.easy?m.easy={}:m.easy,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
-  if(!put&&!drag&&!nosed)laidOut(p,pose,board,1-over);
+  m.long_||={};if(!put&&!drag&&!nosed)laidOut(p,pose,board,1-over,m.long_,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));else m.long_.w=0;
   fluid(pose,gone>.6||!m.fluid?m.fluid={}:m.fluid,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15)))); // no part of the body starts or stops at full speed
   shaken(p,pose);if(p.stum&&!air&&!rail)caught(p,pose,board);if(p.saveHand&&!put&&!air&&!rail)put=handDown(p);
   if(drag&&!(p.hands>.001))drag.w*=ease_(p.left*5); // unrolled again by the time the snow comes
