@@ -15,7 +15,7 @@ h3{font:italic 800 clamp(30px,2.6vw,40px)/1 var(--race);text-transform:uppercase
 .skip{position:absolute;left:-999px;top:8px;z-index:9;background:var(--acid);color:var(--onacc);padding:12px 18px}.skip:focus{left:12px}
 /* top */
 header{position:absolute;z-index:4;left:0;right:0;top:0;display:flex;align-items:center;gap:32px;padding:calc(18px + env(safe-area-inset-top,0px)) var(--pad) 18px}
-.logo{display:block;color:#fff}.logo svg{display:block;width:132px;aspect-ratio:461/119}
+.logo{display:block;color:#fff}.logo svg{display:block;width:132px;aspect-ratio:540/72}
 /* The shared bar (bar.css) has the logo on a computer */
 @media(min-width:900px){header{min-height:94px}header .logo{visibility:hidden}}header .btn{margin-left:auto}
 /* the flight: a tall section whose picture stays put while the camera moves */
@@ -27,7 +27,7 @@ header{position:absolute;z-index:4;left:0;right:0;top:0;display:flex;align-items
 .say3d span:not(.btn span){font-weight:600;font-size:clamp(16px,1.5vw,23px);line-height:1.3;padding:8px 16px;background:var(--ink);transform:rotate(-2deg);max-width:24em}
 .low{bottom:calc(9svh + var(--dock))}.high{top:15svh}
 .split{inset:0;grid-template-columns:1fr 1fr;align-content:center;justify-content:space-between}.split b{font-size:clamp(84px,12.5vw,250px)}.split b:first-child{justify-self:start}.split b+b{justify-self:end}.split span{grid-column:1/-1;position:absolute;bottom:9svh}.long b{font-size:clamp(70px,11.5vw,220px);white-space:nowrap}
-.first{inset:0;place-content:center;padding-top:5svh}.first h1{width:min(1120px,84vw);margin:0;transform:rotate(-3deg) rotateY(calc(var(--tx)*14deg)) rotateX(calc(var(--ty)*-14deg));transition:transform .25s ease-out}.first h1 svg{display:block;width:100%;aspect-ratio:461/119;overflow:visible;filter:drop-shadow(0 2px 0 #c4ccc8) drop-shadow(0 3px 0 #8d9896) drop-shadow(0 4px 0 #55615f) drop-shadow(0 22px 30px #000a)}
+.first{inset:0;place-content:center;padding-top:5svh}.first h1{width:min(1120px,84vw);margin:0;transform:rotate(-3deg) rotateY(calc(var(--tx)*14deg)) rotateX(calc(var(--ty)*-14deg));transition:transform .25s ease-out}.first h1 svg{display:block;width:100%;aspect-ratio:540/72;overflow:visible;filter:drop-shadow(0 2px 0 #c4ccc8) drop-shadow(0 3px 0 #8d9896) drop-shadow(0 4px 0 #55615f) drop-shadow(0 22px 30px #000a)}
 .first .big{font-weight:600;font-size:clamp(19px,1.9vw,28px);line-height:1.3;max-width:26em;margin:clamp(14px,3svh,34px) 0 10px;text-shadow:0 2px 14px #000b;text-wrap:balance}.first .actions{justify-content:center}.first .small{color:#fff}
 .cue{position:absolute;left:0;right:0;bottom:calc(22px + var(--dock));text-align:center;transform:rotate(-3deg);animation:bob 1.6s ease-in-out infinite alternate;pointer-events:none}@keyframes bob{to{translate:0 8px}}
 /* the film editor the flight lands in */
@@ -120,3 +120,15 @@ dialog{width:min(560px,calc(100vw - 32px));background:var(--ink);color:#fff;bord
 }
 @media(max-height:640px) and (min-width:761px){.deskhead h2{font-size:40px}.desk{gap:8px;grid-template-columns:min(100% - var(--pad)*2,560px)}.shot i,.shot small{display:none}}
 @media(prefers-reduced-motion:reduce){.cue{animation:none}html{scroll-behavior:auto}*{transition:none!important}}
+
+/* SWFT SNOW race lettering */
+.first .discipline{display:flex;align-items:center;gap:1em;text-transform:uppercase;font:700 clamp(10px,1.1vw,16px)/1.2 Archivo,sans-serif;letter-spacing:.21em;text-shadow:0 2px 8px #000;margin-bottom:1.6svh}
+.discipline:before,.discipline:after{content:"";width:clamp(16px,4vw,60px);height:3px;background:var(--acid);transform:skewX(-28deg)}
+.first h1{width:min(84vw,1120px,135svh);transform:rotateY(calc(var(--tx)*10deg)) rotateX(calc(var(--ty)*-8deg))}
+.first h1 svg{filter:drop-shadow(0 4px 0 #05091166) drop-shadow(0 12px 24px #0009)}
+.first p.big{font:italic 800 clamp(34px,4.1vw,72px)/1 var(--race);text-transform:uppercase;letter-spacing:-.015em;margin:1svh 0 2svh}
+.first .actions .btn{margin:0;min-height:56px;font:italic 800 25px/1 var(--race);text-shadow:none}
+.first .small{font-size:14px;text-shadow:0 1px 5px #000}
+header .logo svg,footer .logo svg{width:clamp(139px,15vw,210px)}
+@media(max-width:600px){.first h1{width:90vw}.first .actions{gap:16px}.first .actions .btn{padding:0 22px}.first .plain{font-size:18px}.first .discipline{letter-spacing:.14em}.first .small{font-size:12px}}
+@media(max-height:540px){.first{gap:6px;padding-top:12svh}.first .discipline,.first .small,.cue{display:none}.first h1{width:min(64vw,105svh)}.first p.big{font-size:28px;margin:0}.first .actions .btn{min-height:40px;font-size:20px}}

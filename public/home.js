@@ -71,7 +71,7 @@ function show(s){sport=s;tabs.forEach(b=>b.setAttribute('aria-pressed',b.dataset
 tabs.forEach(b=>b.onclick=()=>show(b.dataset.sport));
 moment.oninput=()=>go(moment.value/1000,true);
 let from=null;rider.onpointerdown=e=>{from=[e.clientX,at];rider.setPointerCapture(e.pointerId);};rider.onpointermove=e=>{if(from)go(from[1]+(e.clientX-from[0])/rider.clientWidth*1.1,true);};rider.onpointerup=rider.onpointercancel=()=>{from=null;};
-$('dare').onclick=async()=>{const text=`STEEZ! challenge: ${trick.name}. Three tries. Send your best clip!`, url=`${location.origin}/play#t-${trick.id}`;
+$('dare').onclick=async()=>{const text=`SWFT SNOW challenge: ${trick.name}. Three tries. Send your best clip!`, url=`${location.origin}/play#t-${trick.id}`;
   try{if(navigator.share)await navigator.share({text,url});else{await navigator.clipboard.writeText(text+' '+url);$('dared').textContent='Challenge copied. Paste it in your group chat.';}}catch(e){if(e.name!=='AbortError')$('dared').textContent=text+' '+url;}};
 new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){o.disconnect();show('ski');}},{rootMargin:'600px'}).observe($('learn'));
 })();
