@@ -4,9 +4,12 @@
      whip      0 a push, to 1 everything you have
      whipDir   the way it was thrown, + forward
      whipAge   seconds since
-     longFlip  going over slowly and stretched out                                                                                                    */
+     longFlip  going over slowly and stretched out
+     pullIn   how far you have pulled in on a long flip, 0 long like Superman to 1 a ball
+     eased     seconds the stick has been held part of the way. From then on how far it is pushed is how tight you are
+     longW     radians a second a guided long flip turns while stretched                                                                              */
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), full=2*Math.PI;
-export const WHIP={whip:0,whipDir:0,whipAge:9,longFlip:false,whipWas:0,whipRise:-1,whipOut:9,whipLast:0};
+export const WHIP={whip:0,whipDir:0,whipAge:9,longFlip:false,whipWas:0,whipRise:-1,whipOut:9,whipLast:0,pullIn:0,tuckIn:false,eased:0,longW:0};
 export const LEAST=.75;                          // seconds of air a pushed flip needs. With less, only a flick will do
 const QUICK=.024, EASY=.06, AGAIN=.55;           // seconds over the main part of the push, .2 to .8: a full flick, and no flick at all. What a second push is worth
 export function feelWhip(p,dt){
@@ -25,7 +28,22 @@ export function feelWhip(p,dt){
   p.whip=clamp((p.whipDir===way?p.whip:0)+more);p.whipDir=way;p.whipAge=0;
 }
 // Leaving the snow: a flick right at the lip still counts, an older one was for something else.
-export const startWhip=p=>{p.longFlip=false;p.whipLast=0;if(p.whipAge>.16)p.whip=0;};
+export const startWhip=p=>{p.longFlip=p.tuckIn=false;p.pullIn=p.eased=p.longW=0;p.whipLast=0;if(p.whipAge>.16)p.whip=0;};
 // The turn that brings the rest of `n` flips round just before the snow does.
 export const fill=(p,n=1)=>Math.max(0,n*full-Math.abs(p.pitch))/Math.max(.3,p.left-.12);
+/* A long flip is stretched like Superman until there is only just time to pull in and finish it, and opens again for the snow. The same turn goes about
+   twice as fast in a ball. Pulled in all the way
+   round, one becomes two. Held part of the way, the stick is yours to mix: further is tighter and faster, easing off is longer and slower.
+   `slow` is the turn when stretched, `y` the stick the way you are going over, `rate` how fast a shape turns and LONG the stretched one. */
+export const LONG=.02, GLIDE=.86; // the stretched shape, and how much of the turn a flight needs is thrown: the tuck makes up the rest
+export const rate=k=>.55+.85*k;  // how fast a shape turns: about two and a half times as fast shut tight as wide open
+export function tuckNow(p,y,slow,dt,helped){
+  const size=Math.abs(y), way=Math.sign(slow)||1, left=p.left-.2;
+  if(size>.2&&size<.72)p.eased+=dt;
+  const round=((p.pitch*way)%full+full)%full, rest=round>full-.12?0:full-round, k=(rest/Math.max(.02,Math.abs(slow)/rate(LONG)*left)-.55)/.85;
+  if(!p.tuckIn)p.tuckIn=left>.05&&k>.8&&k<1.4&&Math.abs(p.pitch)>.5;else if(k<.2||k>1.8||left<=.02)p.tuckIn=false;
+  const late=helped&&Math.abs(p.pitch)>6&&round<2&&rest>Math.abs(slow)/rate(LONG)*rate(1)*1.05*(p.left-.05); // with help you never start another one there is no time for
+  const hand=p.eased>.15&&y*way>0&&!late?clamp((size-.72)/.22):0, want=y*way<-.25||left<.04?0:Math.max(hand,p.tuckIn?1:0);
+  return p.pullIn+=(want-p.pullIn)*(1-Math.exp(-9*dt));
+}
 export const whipped=(p,least,most)=>least+(most-least)*p.whip**1.5;
