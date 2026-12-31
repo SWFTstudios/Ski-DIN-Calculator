@@ -31,7 +31,7 @@ import {secsOf} from './gestures.js';
 import {atBase,newDay,placeOf,wanted} from './population.js';
 import {vistaOf,ALSO} from './vista.js';
 import {makeWild,shareOf,sprouts} from './wild.js';
-import {makeCrowdView} from './crowdview.js';
+import {makeCrowdView,nextBody} from './crowdview.js';
 import {isHerd,makeHerd} from './herd.js';
 import {makeBaseView} from './baseview.js';
 import {REACH} from './people.js';
@@ -580,7 +580,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   /* The other riders on the hill (crowd.js), each with their own skill and line. Once you leave one behind they drop in again somewhere else. */
   let others=[], crowded='real', clothed=false, day=newDay(), dayAt=null, want=0, counted=0;
-  const crowd=makeCrowdView({scene,cam,build:b=>{b.r=addRider({...b,lite:true});b.r.shadow.visible=false;if(b.bibId)b.r.bib(b.bibId);if(mode!=='ride')scene.add(b.r.root);}});
+  const crowd=makeCrowdView({scene,cam,ready:r=>!gate_.missing(r.root),build:b=>{b.r=addRider({...b,lite:'face'});b.r.shadow.visible=false;if(b.bibId)b.r.bib(b.bibId);if(mode!=='ride')scene.add(b.r.root);}});
   // With friends, everyone sees the same computer riders, and each phone moves its share of them (herd.js).
   const herd=makeHerd(()=>bots);
   const sight=new THREE.Vector3(), unseen=(s,x)=>{sight.set(course.centre(s)+x,course.height(s,x)+1,s).project(cam);return sight.z>1||Math.abs(sight.x)>1.15||Math.abs(sight.y)>1.3;};
@@ -588,7 +588,17 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // Everyone finds a new place on the hill, because you have just arrived somewhere else.
   const scatter=()=>{for(const b of [...team_.keys()])done_(b);herd.clear();bots.forEach(b=>{b.out=true;b.shown=false;b.wait=0;b.first=true;b.waits=false;});};
   // Making a rider takes a moment, so it is done one at a time while you stand still or are in the menu, before anyone needs them.
-  let warming=0;const warm=()=>{clearTimeout(warming);if(!clothed)return;const all=bots.filter(b=>!b.vacant);const cap=device.phone?6:step<2?6:99, spare=all.filter(b=>b.r).length>=cap;if(!spare&&(!running||P.v<.5&&!reel))crowd.ready(all);if(!spare&&all.some(b=>!b.r))warming=setTimeout(warm,running?300:150);};
+  let warming=0;
+  const warm=()=>{
+    clearTimeout(warming);warming=0;
+    if(!clothed||reel||match||split.on)return;
+    const all=bots.filter(b=>!b.vacant&&!b.gone), cap=device.phone||step<2?9:16;
+    const {next,drop}=nextBody(all,others,cap);
+    if(!next||running&&P.v>=.5)return;
+    if(drop)undo(drop);
+    crowd.ready([next]);
+    warming=setTimeout(warm,running?240:150);
+  };
   /* Friends' riders (style.js) have three places of their own at the end of the list, so a saved replay still finds everyone else by their place in it.
      `roster` is every friend whose style you have. Each time you come to a mountain, some of those who have ridden it turn up. */
   const SEATS=3, MAYBE=.65;let study=null, roster=[], met=null;
@@ -652,7 +662,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function drawAsker(){if(!asker||split.on||reel)return;if(!asker.r&&clothed&&asker.gap<140&&P.v<30)askers.ready([asker]);askers.draw([asker],course,1);}
   // Ski patrol and the ropes over closed trails (patrolview.js). patrolui.js says who stands where and who comes after you.
   const patrolling=makePatrolView({scene,cam,P,course:()=>course,ground:(s,x)=>course.height(s,x),undo:b=>undo(b),build:b=>{b.r=addRider({...b,lite:true});b.r.shadow.visible=false;if(mode!=='ride')scene.add(b.r.root);},looks:sport=>bots.filter(b=>!b.guest&&!b.lead&&!b.crew&&!b.vacant&&(b.sport==='board')===(sport==='board')&&!['blackout','night','crew'].includes(b.kit))});
-  const NOBODY=[], bodies=()=>makeCloseUp({cam,most:()=>device.phone?step<2?1:2:step<2?2:4,keep:device.phone?5:9,cloth:(r,dt)=>r.cloth(dt,outside),ready:r=>!gate_.missing(r.root),make:o=>{const r=addRider(o);r.shadow.visible=false;if(mode!=='ride')scene.add(r.root);return r;}}), town=makeBaseView({scene,cam,most:device.phone?150:270,reach:device.phone?REACH.phone:REACH.computer,close:bodies()});let townOf=null;
+  const NOBODY=[], baseBodies=()=>makeCloseUp({cam,most:()=>device.phone?step<2?4:6:step<2?5:8,keep:device.phone?8:12,cloth:(r,dt)=>r.cloth(dt,outside),ready:r=>!gate_.missing(r.root),make:o=>{const r=addRider(o);r.shadow.visible=false;if(mode!=='ride')scene.add(r.root);return r;}}), town=makeBaseView({scene,cam,most:device.phone?150:270,reach:device.phone?REACH.phone:REACH.computer,close:baseBodies()});let townOf=null;
   function atTown(dt,eye){
     const v=nearest(villageOf(course),P.s,P.x)?.base||null, room=device.phone?step<2?80:140:step<2?130:265;
     if(townOf?.v!==v||townOf.c!==course||townOf.crowded!==crowded||townOf.room!==room){townOf={v,c:course,crowded,room};town.fill(course,v,v?atBase(placeOf(where,mountainOf(where)),day,room,crowded,v.big):0,mountain.ground,v&&castOf(v.name));}
@@ -667,7 +677,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   /* The room inside the lodge you are at (inside.js, insideview.js): its door, and a crowd of its own. People walk in and out between that one and the
      one outside. `den` is the room you stand in, or null. */
-  const lodge=makeInsideView({scene}), indoors=makeBaseView({scene,cam,most:44,close:bodies()}), door=makeDoor({P,haul:p=>haul(p,course),course:()=>course});let den=null, seen=null, kept=null;indoors.shade(false);
+  const lodge=makeInsideView({scene}), indoors=makeBaseView({scene,cam,most:44,close:baseBodies()}), door=makeDoor({P,haul:p=>haul(p,course),course:()=>course});let den=null, seen=null, kept=null;indoors.shade(false);
   const goods=makeShopView({cam,make:o=>{const r=addRider(o);r.shadow.visible=false;if(mode!=='ride')scene.add(r.root);return r;}});
   const live=()=>!(split.on||solo||reel)&&P.foot&&!P.tumble&&!P.seated&&!(P.seat>0)&&!P.crawling&&!hang.busy;
   function atLodge(dt){
@@ -801,7 +811,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     for(const b of bots){if(b.out)continue;if(!b.by){if(b.waits){b.resting=.5;if(P.v>1.2||P.done)b.waits=false;}if(!lend(b,dt,people))rideOn(b,course,dt,people);b.shown=true;}else if(!b.shown)continue;if(b.gap<45&&b.r?.root.visible){plume(b.p,b.r,dt);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);}}
     others=bots.filter(b=>!b.out&&b.shown);
     // A friend costs as much to draw as a computer rider with a full body, so they come out of the same allowance.
-    crowd.draw(others,course,Math.max(1,bodies({phone:device.phone,step})-pals.length));
+    crowd.draw(others,course,Math.max(1,Math.max(P.v<.5?4:0,bodies({phone:device.phone,step}))-pals.length));
+    if(!warming&&clothed&&P.v<.5&&others.some(b=>!b.r&&b.gap<75))warming=setTimeout(warm,240);
   }
   /* Friends riding with you from their own phones. Their moves arrive over the network (net.js) and go through the same rider as yours.
      The five nearest are drawn. The computer riders are the same for all of you (herd.js). Friends online pass through each other, the computer riders don't. */
