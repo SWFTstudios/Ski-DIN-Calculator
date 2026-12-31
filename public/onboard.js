@@ -47,7 +47,7 @@ function makeOnboard(app){
     const h=$('v-start').querySelector('h1,h2');h.tabIndex=-1;h.focus({preventScroll:true});
   }
   function finish(taught){
-    const s=app.state();s.intro=true;if(!taught)s.simple=false;app.save();
+    const s=app.state();s.intro=true;if(!taught)s.simple=false;app.save();STATS.hit('welcome',{level:taught?s.level:'skipped',sport:s.sport==='board'?'board':'ski'});
     const k=kind();app.play(k==='pad'&&!app.pads()?found():k);
   }
   function worked(id){if(tried.has(id))return;tried.add(id);const li=document.querySelector(`#v-start [data-job="${id}"]`);if(li){li.classList.add('ok');const e=li.querySelector('em');e.textContent='✓';e.setAttribute('aria-label','Works');}if(tried.size===3&&$('allGood'))$('allGood').textContent='Everything works.';}
@@ -88,7 +88,7 @@ function makeOnboard(app){
     if(what==='off'){$('school').hidden=true;return;}
     if(what==='good'&&d.big&&!app.state().firstJump){const s=app.state();s.firstJump=Date.now();app.save();}
     if(what==='end'){
-      const s=app.state(), list=done();if(!d.skipped&&!list.includes(d.id)){s.school={...s.school,[s.sport]:[...list,d.id]};app.save();}
+      const s=app.state(), list=done();if(!d.skipped&&!list.includes(d.id)){s.school={...s.school,[s.sport]:[...list,d.id]};app.save();STATS.hit('lesson',{name:d.id,sport:s.sport==='board'?'board':'ski'});}
       app.hold(true);
     }
     if(what==='show')shownAt=performance.now();
