@@ -66,7 +66,7 @@ const PROCUT=(()=>{
     if(best){
       // The hook: the best trick, cut off before it lands.
       const [a]=ends(best.off), to=best.land-(best.land-best.off)*.14, want=n(s.hook), rate=Math.min(1,Math.max(.35,Math.min(s.air+.1,(to-a)/(want*b))));
-      for(let k=want;k>=1;k--)if(to-k*b*rate>=a){const c=plain(to-k*b*rate,to,rate,of(best));c.quiet=true;if(s.say)c.texts=[{t:c.from+.001,text:s.say,secs:+(k*b-.08).toFixed(3),place:'mid'}];put(c);break;}
+      for(let k=want;k>=1;k--)if(to-k*b*rate>=a){const c=plain(to-k*b*rate,to,rate,of(best));c.quiet=true;if(s.say)c.texts=[{t:c.from+.001,text:s.say,secs:+(k*b-.08).toFixed(3),place:'top'}];put(c);break;}
       const lead=n(s.lead), rest=rank.slice(1).filter(t=>!o.fell?.(t)), up=Math.round(N*.32)-lead, before=rest.slice(Math.ceil(rest.length*.6)).sort((p,q)=>worth(p)-worth(q)), after=rest.filter(t=>!before.includes(t)).sort((p,q)=>p.off-q.off);
       if(seed%2)after.reverse();
       // The climb. Each shot of riding is a little shorter than the one before.
@@ -92,7 +92,7 @@ const PROCUT=(()=>{
       const top=pool[0];for(let i=0,up=Math.round(N*.3);beats()<up&&i<12;i++)if(!put(view(n(s.shot*(1.2-.5*beats()/Math.max(1,up))))))break;
       if(top&&put(ride(top.mid,n(s.shot*1.3),b,s.slow+.1,s.view[0],top.ends)))marks();while(beats()<N)if(!put(view(n(s.shot))))break;
       if(!clips.length){const k=Math.max(1,Math.floor((spans[0][1]-spans[0][0])/b));put(ride((spans[0][0]+spans[0][1])/2,Math.min(N,k),b,1,s.view[0],spans[0])||plain(...spans[0],1,s.view[0]));marks();}
-      if(s.say)clips[0].texts=[{t:clips[0].from+.001,text:s.say,secs:Math.max(.9,+(span(clips[0])-.08).toFixed(3)),place:'mid'}];
+      if(s.say)clips[0].texts=[{t:clips[0].from+.001,text:s.say,secs:Math.max(.9,+(span(clips[0])-.08).toFixed(3)),place:'top'}];
     }
     // Cuts you can feel, but not every time, and none on a shot too short to show one.
     clips.forEach((c,i)=>{if(!i)return;const k=c===big?s.onto:s.cuts[(i+seed)%s.cuts.length];if(k&&span(c)>.45&&span(clips[i-1])>.45)c.into=k;});
