@@ -10,10 +10,52 @@ const guide=$('guide');$('how').onclick=()=>guide.showModal();$('shut').onclick=
 
 /* The films play only while you can see them. A tall screen gets the upright one. */
 const upright=matchMedia('(max-width:760px),(max-aspect-ratio:1/1)').matches;
-if(!still)for(const [id,file] of [['nightsFilm',upright?'trailer-tall':'trailer-wide'],['crewFilm','crew-3']]){const v=$(id);new IntersectionObserver(([e])=>{if(!e.isIntersecting)return v.pause();if(!v.src)v.src=`/media/${file}.mp4`;v.play().catch(()=>{});},{threshold:.15}).observe(v);}
+if(!still)for(const [id,file] of [['nightsFilm',upright?'trailer-tall':'trailer-wide'],['crewFilm','crew-3'],['soloFilm','solo']]){const v=$(id);new IntersectionObserver(([e])=>{if(!e.isIntersecting)return v.pause();if(!v.src)v.src=`/media/${file}.mp4`;v.play().catch(()=>{});},{threshold:.15}).observe(v);}
 /* Browsers only start films by themselves without sound, so sound waits for a press. One press turns it on for every film on the page, and starts this one again. */
 const hears=[...document.querySelectorAll('.hear')];
 if(!still)for(const b of hears){b.hidden=false;b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';document.querySelectorAll('.crew video,.loud video').forEach(v=>v.muted=!on);hears.forEach(o=>{o.setAttribute('aria-pressed',on);o.textContent=on?'Sound on':'Sound off';});const v=b.closest('.crew,.loud').querySelector('video');if(on)v.currentTime=0;v.play().catch(()=>{});};}
+
+/* One jump, two ways to see it. The film and what the game measured in every picture of it come from tools/landing/twoways.sh.
+   Left of the line is the trick, right of it the rider's joints and numbers. */
+{const view=$('sameView'), v=$('sameFilm'), marks=$('sameMarks'), m=marks.getContext('2d'), divide=$('divide'), slide=$('sameAt'), outs=[...$('reads').querySelectorAll('dd')], tabs=[...document.querySelectorAll('[data-same]')];
+  const LINES=[['Speed’s good. Don’t touch it.','Watch the knees sink. That bend is the pop.'],['Send it.','Stand up tall off the lip first. The turn comes second.'],['Grab it. Hold it. Hold it.','A small shape is a steady shape. Let the legs come up to the hand.'],['There’s the landing.','Eyes on the snow. Legs reach down to meet it.'],['Stomped.','Touch down long, then bend and soak it up.']];
+  const say=t=>window.LANG?.t(t)??t;
+  const BONES=[[2,3],[0,1],[2,0],[3,1],[0,9],[9,11],[1,10],[10,12],[2,5],[5,7],[3,6],[6,8]];
+  let d=null, split=.5, held=false, phase=-1, seen=false, shown=false, W=0, H=0;
+  const size=()=>{const k=Math.min(2,devicePixelRatio||1);W=view.clientWidth;H=view.clientHeight;marks.width=W*k;marks.height=H*k;m.setTransform(k,0,0,k,0,0);};
+  function tell(){
+    if(!d)return;const t=v.readyState?v.currentTime:+slide.value/1000*d.secs, f=Math.min(d.rows.length-1.001,Math.max(0,t*d.fps)), i=Math.floor(f), u=f-i, a=d.rows[i], b=d.rows[i+1], q=a.map((x,k)=>x+(b[k]-x)*u), [kmh,up,turn,knee,hip]=q.slice(30);
+    if(v.readyState){slide.value=t/d.secs*1000;fill(slide);}
+    [[kmh.toFixed(1),'km/h'],[(up/100).toFixed(2),'m'],[Math.round(turn)+'°',''],[Math.round(knee)+'°',''],[Math.round(hip)+'°','']].forEach(([n,w],k)=>{outs[k].textContent=w?n+' '+w:n;});
+    const now=d.at.findLastIndex(x=>f>=x);if(now!==phase){phase=now;$('ratSays').textContent=LINES[now][0];$('coachSays').textContent=LINES[now][1];slide.setAttribute('aria-valuetext',LINES[now][1]);$('sameTrick').dataset.now=now;}
+    // The film covers its box like object-fit: cover, so the marks do too.
+    const k=Math.max(W/16,H/9), P=j=>[W/2+(q[j*2]/1000-.5)*16*k, H/2+(q[j*2+1]/1000-.5)*9*k], cut=split*W, acid=getComputedStyle(view).getPropertyValue('--acc').trim()||'#ceff29', big=W<600?.72:1;
+    m.clearRect(0,0,W,H);m.save();m.beginPath();m.rect(cut,0,W,H);m.clip();m.lineCap='round';m.lineJoin='round';
+    const feet=[11,12].map(P).sort((x,y)=>y[1]-x[1])[0];
+    if(up>25){m.setLineDash([3,9]);m.strokeStyle='#fff';m.lineWidth=2.5;m.beginPath();m.moveTo(feet[0],feet[1]+14);m.lineTo(feet[0],H);m.stroke();m.setLineDash([]);}
+    for(const [c,w] of [['#0b0e0f',9*big],[acid,4*big]]){m.strokeStyle=c;m.lineWidth=w;m.beginPath();for(const [x,y] of BONES){m.moveTo(...P(x));m.lineTo(...P(y));}m.stroke();}
+    m.lineWidth=3*big;for(const j of [0,1,2,3,9,10,11,12,7,8]){m.beginPath();m.arc(...P(j),5.5*big,0,7);m.fillStyle='#0b0e0f';m.fill();m.stroke();}
+    const tag=(x,y,text)=>{m.font=`italic 800 ${W<600?22:30}px "Barlow Condensed","Arial Narrow",sans-serif`;const w=m.measureText(text).width+16,h=W<600?28:38;x=Math.min(x,W-w-8);m.fillStyle='#0b0e0f';m.fillRect(x,y-h/2,w,h);m.fillStyle=acid;m.textBaseline='middle';m.fillText(text,x+8,y+1);};
+    const side=j=>Math.max(...[9,10,0,1,7,8].map(n=>P(n)[0]))+(W<600?16:34);tag(side(),P(0)[1],say('Hips')+' '+Math.round(hip)+'°');tag(side(),P(0)[1]+(W<600?34:48),say('Knees')+' '+Math.round(knee)+'°');if(up>25)tag(Math.max(cut+40,feet[0]+14),Math.min(H-30,feet[1]+H*.16),(up/100).toFixed(2)+' m');
+    m.restore();
+  }
+  const loop=()=>{tell();if(!v.paused)(v.requestVideoFrameCallback?f=>v.requestVideoFrameCallback(f):requestAnimationFrame)(loop);};
+  const to=s=>{split=Math.max(0,Math.min(1,s));view.style.setProperty('--split',split*100+'%');divide.setAttribute('aria-valuenow',Math.round(split*100));tell();};
+  const said=()=>{$('samePlay').textContent=v.paused?'Play':'Pause';};
+  const play=()=>{if(!v.getAttribute('src'))v.src=`/media/same-${kind}.mp4`;v.play().catch(()=>{});};
+  let kind='ski';
+  function choose(id){kind=id;d=HOMESAME[id];phase=-1;tabs.forEach(b=>b.setAttribute('aria-pressed',b.dataset.same===id));$('sameTrick').innerHTML='';make($('sameTrick'),'b',d.name);make($('sameTrick'),'span','+'+d.points);v.poster=`/media/same-${id}.webp`;v.removeAttribute('src');v.load();slide.value=d.still*1000;fill(slide);if(seen&&!still)play();size();tell();}
+  tabs.forEach(b=>b.onclick=()=>choose(b.dataset.same));
+  v.onplay=()=>{said();loop();};v.onpause=said;v.onseeked=v.onloadeddata=tell;let hold=false;
+  $('samePlay').onclick=()=>{if(v.paused){hold=false;play();}else{hold=true;v.pause();}};
+  slide.oninput=()=>{hold=true;v.pause();fill(slide);if(!v.getAttribute('src')){v.preload='auto';v.src=`/media/same-${kind}.mp4`;}const at=slide.value/1000*d.secs;if(v.readyState)v.currentTime=Math.min(at,d.secs-.05);else{v.onloadedmetadata=()=>{v.currentTime=at;v.onloadedmetadata=null;};tell();}};
+  view.onpointerdown=e=>{held=true;view.setPointerCapture(e.pointerId);view.classList.add('moved');to((e.clientX-view.getBoundingClientRect().left)/W);};view.onpointermove=e=>{if(held)to((e.clientX-view.getBoundingClientRect().left)/W);};view.onpointerup=view.onpointercancel=()=>{held=false;};
+  divide.onkeydown=e=>{const go={ArrowLeft:-.05,ArrowDown:-.05,ArrowRight:.05,ArrowUp:.05}[e.key];if(go||e.key==='Home'||e.key==='End'){e.preventDefault();view.classList.add('moved');to(go?split+go:e.key==='Home'?0:1);}};
+  new ResizeObserver(()=>{size();tell();}).observe(view);choose('ski');to(.5);said();document.fonts?.ready.then(tell);
+  new IntersectionObserver(([e])=>{seen=e.isIntersecting;if(!seen)return v.pause();if(still)return;if(!hold)play();
+    // The line slides in once, to show that it moves.
+    if(!shown){shown=true;const t0=performance.now(), f=t=>{const u=Math.min(1,(t-t0)/1100);if(held||view.classList.contains('moved'))return;to(1-.5*(1-(1-u)**3));if(u<1)requestAnimationFrame(f);};requestAnimationFrame(f);}},{threshold:.3}).observe(view);
+}
 
 /* How it feels: one short film for each chapter. When it ends the next one starts, and the line under each name shows how far along it is. */
 const feel=$('feelFilm'), chapters=[...$('chapters').children], SAY={
