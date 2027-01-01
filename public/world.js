@@ -17,6 +17,8 @@ import {makeParkView} from './parkview.js';
 import {named} from './parks.js';
 import {realms} from './realm.js';
 import {makeGates} from './raceview.js';
+import {makeArrow} from './wayarrow.js';
+import {nearestSpot,nextMark,waymarks} from './arena.js';
 import {judge,makeMatch} from './contest.js';
 import {makeContestView} from './contestview.js';
 import {roar} from './arena.js';
@@ -820,7 +822,13 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const friends=new Map(), clock0=performance.now(), wall=()=>(performance.now()-clock0)/1000;
   let gate=false;
   /* A contest (contest.js): the rivals are computer riders who take the place of everyone else on the hill. Going anywhere else ends it. */
-  let match=null, late=0;const venue=makeContestView({scene});
+  let match=null, late=0;const venue=makeContestView({scene}), arrow=makeArrow({scene,cam});
+  // The arrow over the next gate, jump or finish (wayarrow.js). Not in a replay, and not once you are over the line.
+  function pointOn(dt){
+    const m=reel||P.done?null:match?match.over?null:nextMark(match.marks||=waymarks(match.event,match.way,course,match.me.lane),match.me.went,P.v,match.event.kind==='slalom'):race?nextMark(race.marks,P.s,P.v):null;
+    if(!m){arrow.hide();return;}
+    const o=nearestSpot(m,P.x);arrow.draw(dt,{x:course.centre(o.s)+o.x,y:mountain.ground(o.s,o.x)+m.up,z:o.s},calm??reduced.matches,match&&!match.race&&!m.finish?2.5:0);
+  }
   // Bibs for you, the rivals, and friends you are lined up with (bib.js). A body made later puts its own on.
   let bibs=null;
   function bibUp(o){
@@ -980,7 +988,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if (due) { const d = due; due = null; d(); }
     let stuck = false, dressedAt = -1; const span = real; let dt = real * speed * (rest ? LINGER : 1); const f = reel?.on.step(real); if (f && reel.parts) cutTo(f); if (f) dt = real = f.dt; clock += dt;
     if (!me) return; if (guest && mode === 'demo') { finds.hide(); guest(gl, real); return; } if (mode === 'build') { drawPark(real); return; } haunts.show(mode === 'ride' && !reel && !split.on && !solo && !match); plant(); if (mode !== 'ride' || reel || split.on) life.clear();
-    if (mode !== 'ride' || split.on) finds.hide(); if (split.on && mode === 'ride' && !reel) { empty(); friends.forEach(f => { if (f.el) f.el.hidden = true; }); atTown(running && !still ? dt : 0, me.root.position); gate_.flush(); split.draw(real, running && !still ? dt : 0); pace(); return; }
+    if (mode !== 'ride' || split.on) finds.hide(); if (split.on && mode === 'ride' && !reel) { arrow.hide(); empty(); friends.forEach(f => { if (f.el) f.el.hidden = true; }); atTown(running && !still ? dt : 0, me.root.position); gate_.flush(); split.draw(real, running && !still ? dt : 0); pace(); return; }
     const tall = cam.aspect < .8, steady=calm??reduced.matches;
     // The shake slider: a clip in the editor has its own, riding has one in the menu. Left alone, it is whatever suits the camera.
     const asked=f?f.shake:shaking, set=asked===undefined?asked:strength(asked), much=set??(steady?0:1);
@@ -1062,6 +1070,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       }else aim(x + Math.sin(a)*r*Math.cos(e), y + Math.sin(e)*r, cz + Math.cos(a)*r*Math.cos(e), x, y, cz, 1);
       layout(s);
     }
+    if(mode==='ride')pointOn(real);else arrow.hide();
     drift(dt);
     hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = holes.visible = clouds.points.visible = !hill.visible; trenches.forEach(t => t.show(!hill.visible)); prints.show(!hill.visible); far.position.copy(cam.position); far.rotation.y = 0; overcast(dt);
     if (!still || f) { if (dressedAt !== clock || !handView()) me.cloth(dt, outside); if (!stuck) me.stick(dt, mode === 'ride' ? snowAt : null); stuck = false; if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r?.root.visible && b.r.cloth(dt, outside)); }
@@ -1372,7 +1381,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if(course.open){put(spot&&course.spots.find(o=>o.id===spot)||course.start);P.s-=x*Math.sin(P.base);P.x+=x*Math.cos(P.base);course.at(P);P.y=course.height(P.s,P.x);this.ride();gate=true;return;} // side by side at the same place
       this.resetRun();P.x=x;P.y=course.height(P.s,x);split.line(P.s,[x,...mates||[]]);gate=true;snap=true;}, gate(shut){gate=shut;}, get gated(){return gate;},
     // The gates of a race (race.js), or none. They come down by themselves when you go to another mountain.
-    gates(list){race?.dispose();race=null;if(list){race=makeGates(list,course);scene.add(race.root);}},
+    gates(list){race?.dispose();race=null;if(list){race=makeGates(list,course);race.marks=list.map(g=>({d:g.s,up:g.kind==='gate'?5.4:10,at:[g],finish:g.kind==='finish'}));scene.add(race.root);}},
     // Drop in just above a friend, on clear snow.
     dropBy(id){
       const f=friends.get(id), at=this.whereIs(id);if(!at||at.away)return false;
@@ -1470,7 +1479,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function openUp(on) { const from = ajarNow, to = +!!on, t0 = performance.now(); ajarTo = to; if (from === to) return; const go = () => { if (ajarTo !== to || mode === 'ride') return; const u = Math.min(1, (performance.now() - t0) / 650); undone(from + (to - from) * u); once(); if (u < 1) requestAnimationFrame(go); }; go(); }
   // Everywhere but the mountain you are shown with your gear on.
   function dressed() { if (me) { me.caked.clear(); me.equip(true); undone(ajarNow); me.bare = undefined; } lens(); if (left) left.visible = false; }
-  function hideBots() { crowd.hide(bots); town.hide(); venue.hide(); indoors.hide(); lodge.drop(); if(asker)askers.hide([asker]);patrolling.hide(); friends.forEach(f => { f.r.root.visible = false; }); }
+  function hideBots() { crowd.hide(bots); town.hide(); venue.hide(); arrow.hide(); indoors.hide(); lodge.drop(); if(asker)askers.hide([asker]);patrolling.hide(); friends.forEach(f => { f.r.root.visible = false; }); }
   function clearDemo() { const eye=demo?.eye; me?.inside(false);me?.diagram(false); if (demo?.g) { demo.g.traverse(o => o.geometry?.dispose()); demo.g.removeFromParent(); } demo = null; if(eye){cam.up.set(0,1,0);cam.near=.15;cam.fov=cam.aspect<.7?58:48;cam.updateProjectionMatrix();} }
 }
 

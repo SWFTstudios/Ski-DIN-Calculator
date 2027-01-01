@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {JAM,chooseHuck,chooseTrick,EVENTS,FORMATS,JAMMERS,KINDS,LANE,LEVELS,LATE,RIVALS,jammed,lanesFor,poles,ridersIn,timed,POINTS,SERIES,STYLES,addResult,goodSeries,jumpOf,newSeries,runsOf,seriesTable,trickKey,clock,drive,enter,eventsIn,field,grade,judge,keepBest,makeMatch,nth,prize,route,talent} from '../public/contest.js';
 import {RUNS,loadRun,makeCourse} from '../public/course.js';
 import {CAST} from '../public/crowd.js';
-import {layout,makeHeat,roar} from '../public/arena.js';
+import {gatesAt,layout,makeHeat,nearestSpot,nextMark,roar,waymarks} from '../public/arena.js';
 import {bibId,readBib,tidyName} from '../public/bib.js';
 const people=()=>[['Pip','ski'],['Moss','board'],['Juno','ski'],['Tuck','board']].map(([name,sport])=>({name,sport,cm:172,kg:70,poles:sport==='ski'})).concat(CAST.map(b=>({...b,poles:b.sport!=='board'})));
 const courseOf=async e=>{await loadRun(e.run);return makeCourse(RUNS[e.run]);};
@@ -205,4 +205,19 @@ test('Open races have uninterrupted safety nets on both sides through the finish
       assert.ok(end>=way.long,event.id);
     }
   }
+});
+
+test('The arrow: every contest shows the way from the gate to the finish, one spot after the other',async()=>{
+  for(const event of EVENTS){
+    const course=await courseOf(event);if(!course)continue;
+    const way=route(event,course), lane=event.kind==='slalom'?7.5:0, list=waymarks(event,way,course,lane), strict=event.kind==='slalom';
+    assert.ok(list.length>1,event.id+' has nothing but a finish');assert.ok(list.at(-1).finish&&list.at(-1).d===way.long,event.id);
+    list.forEach((m,i)=>{assert.ok(!i||m.d>list[i-1].d,event.id+' goes back up at '+m.d);assert.ok(m.up>2&&m.at.length);for(const o of m.at)assert.ok(Number.isFinite(course.height(o.s,o.x)),event.id);});
+    let was=-1;for(let d=0;d<way.long;d+=3){const i=list.indexOf(nextMark(list,d,16,strict));assert.ok(i>=was&&i>=0,event.id+' at '+d);was=i;}
+    assert.equal(nextMark(list,way.long+.1,16),null);
+    if(strict){const gates=poles(event,lane);assert.deepEqual(list.slice(0,-1).map(m=>m.at[0].x),gates.map(g=>g.x));assert.equal(nextMark(list,list[0].d-.5,16,true),list[0]);}
+    if(event.jump)assert.equal(list.length,2);
+    if(event.kind==='race')assert.equal(list.length,gatesAt(way).length+1);
+  }
+  assert.deepEqual(nearestSpot({at:[{x:-9},{x:0},{x:8}]},5),{x:8});
 });

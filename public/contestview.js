@@ -1,9 +1,9 @@
 /* What an event adds to the mountain: a start gate, a finish line you can see from far off, flags along the trail where a course has no edges of
    its own, fences with banners on them, and the people behind them, who cheer. arena.js says where it all stands. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import {layout,makeHeat} from './arena.js';
+import {gatesAt,layout,makeHeat} from './arena.js';
 import {LOOK,POSES,TWIST,dress,makePeople,newPose} from './people.js';
-import {OPEN} from './contest.js';
+import {OPEN,timed} from './contest.js';
 import {spray,BIB_COLOURS} from './bib.js';
 const SEEN=170;
 const seeded=a=>()=>{a=a*16807%2147483647;return (a-1)/2147483646;};
@@ -29,7 +29,8 @@ export function makeContestView({scene}){
   // One textured mesh for both dyed boundaries and all the arrows. Sample the
   // rendered snow, including its cross slope, on both sides of each stroke.
   let dye;
-  function racePaint(way,put,slalom){
+  function racePaint(way,put,event,course){
+    const slalom=event.kind==='slalom', judged=!timed(event);
     if(!dye){
       const canvas=document.createElement('canvas'), rng=seeded(73);
       canvas.width=128;canvas.height=256;
@@ -55,12 +56,15 @@ export function makeContestView({scene}){
       if(join)indices.push(n-2,n,n-1,n-1,n,n+1);
     }
     const count=Math.ceil(way.long/1.25);
-    for(const side of [-1,1])for(let i=0;i<=count;i++){
+    for(const side of [-1,1])for(let i=0,wet=false;i<=count;i++){
       const d=i*way.long/count, at=way.line(d);
-      stroke(at,side*paintWidth(at,slalom),d,.62,i>0);
+      // A park course is dyed right along its nets, and the walls of a halfpipe are their own edge.
+      const dry=judged&&(course.pipes||[]).some(f=>at.s>f.s-4&&at.s<f.s+f.end+4);
+      if(!dry)stroke(at,side*(judged?at.half-.8:paintWidth(at,slalom)),d,.62,wet);
+      wet=!dry;
     }
     // Keep slalom lanes clear for their own moving poles.
-    if(!slalom)for(let d=14;d<way.long-9;d+=38){
+    if(!slalom&&!judged)for(let d=14;d<way.long-9;d+=38){
       for(const side of [-1,1])for(let j=0;j<=6;j++){
         const s=d+j*.5;
         stroke(way.line(s),side*(1.8-j*.3),s,.66,j>0);
@@ -78,7 +82,7 @@ export function makeContestView({scene}){
   }
   function raceGates(way,put){
     const spots=[];
-    for(let d=26;d<way.long-18;d+=38){
+    for(const d of gatesAt(way)){
       const at=way.line(d);
       for(const side of [-1,1])spots.push({p:put(at,side*paintWidth(at,false)),side,angle:at.way});
     }
@@ -181,7 +185,7 @@ export function makeContestView({scene}){
     /* The poles of a slalom, two to a gate with a cloth between them. Your own line is red and blue in turn, the ones beside it are pale. They give way when somebody brushes past. */
     poles(list,lane){
       if(!placed||!list?.length)return;slalom?.meshes.forEach(m=>{m.removeFromParent();m.dispose();});const all=list.flatMap(g=>[-1,1].map(k=>({g,k,x:g.x+k*OPEN,lean:0,way:0})));
-      const stick=new THREE.InstancedMesh(pole,white,all.length), flag=new THREE.InstancedMesh(panel,white,all.length), tint=new THREE.Color();
+      const stick=new THREE.InstancedMesh(pole,white,all.length), flag=new THREE.InstancedMesh(panel,gateFabric,all.length), tint=new THREE.Color();
       all.forEach((o,i)=>{const c=o.g.lane===lane?o.g.i%2?0x2f6fe0:0xe0392f:0xb9c0c4;stick.setColorAt(i,tint.set(c));flag.setColorAt(i,tint);const f=placed.ground(o.g.s,o.x);o.at=new THREE.Vector3(placed.course.centre(o.g.s)+o.x,f,o.g.s);});
       stick.castShadow=flag.castShadow=true;stick.frustumCulled=flag.frustumCulled=false;group.add(stick,flag);slalom={all,meshes:[stick,flag]};all.forEach((_,i)=>lean(i));
     },
@@ -200,11 +204,9 @@ export function makeContestView({scene}){
       // The start stands a little uphill of the gate, so nobody waits inside its posts.
       arch(0,'START');if(!own)arch(way.long,'FINISH'); // most runs already have a finish of their own
       placed={way,put,course,ground};
-      if(event?.kind==='race'||event?.kind==='slalom'){
-        racePaint(way,put,event.kind==='slalom');
-        if(event.kind==='race')raceGates(way,put);
-      }
-      if(event){const l=layout(event,way,course);fence(l.fences,course,ground,event.title,event.kind==='race'||event.kind==='slalom');gather(l.people,course,ground);heat.rest(.12);}
+      if(event)racePaint(way,put,event,course);
+      if(event?.kind==='race')raceGates(way,put);
+      if(event){const l=layout(event,way,course);fence(l.fences,course,ground,event.title,timed(event));gather(l.people,course,ground);heat.rest(.12);}
       scene.add(group);
     }
   };

@@ -1,6 +1,6 @@
 /* Where things stand at a contest: the fences along the edges, the banners on them and the people behind them. No graphics in here; contestview.js
    draws it. Everything keeps off the snow you ride: it starts just past the edge of the run, or up on the decks of a halfpipe. */
-import {timed} from './contest.js';
+import {timed,poles} from './contest.js';
 const roll=(a,b=0)=>{const v=Math.sin(a*127.1+b*311.7+9.7)*43758.5453;return v-Math.floor(v);}, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const FENCE=1.35, ROWS=[2.15,2.95]; // metres past the edge
 /* The stretches with people beside them, in metres along the event: {from, to, side: 1, -1 or 0 for both, deep: how many rows, full: 0 to 1}. */
@@ -65,3 +65,27 @@ export function makeHeat(){
 }
 /* What sets them off: each trick, by what it is worth, every rider coming past, and the finish. `near` is how close you are to them, 0 to 1. */
 export const roar=worth=>clamp(.45+worth/1100,.45,1);
+/* ---------- where to go next ----------
+   The gates of a race stand in pairs down the trail. `gatesAt` is how far down each pair is. */
+export const gatesAt=way=>{const out=[];for(let d=26;d<way.long-18;d+=38)out.push(d);return out;};
+/* What the arrow points at, top to bottom: {d, up, at: [{s, x}]}. `d` is metres along the event, `up` how high above the snow the arrow's tip is, and `at` the
+   places it could be: one for a gate, one for each line where a park has several side by side. The last one is always the finish. `lane` is yours in a slalom. */
+export function waymarks(event,way,course,lane=0){
+  const out=[], mid=d=>{const {s,x}=way.line(d);return [{s,x}];}, add=(d,up,at)=>{if(d>4&&d<way.long-6)out.push({d,up,at});};
+  if(event.kind==='slalom')for(const g of poles(event,lane))add(g.s-event.from,2.7,[{s:g.s,x:g.x}]);
+  else if(timed(event))for(const d of gatesAt(way))add(d,4.6,mid(d));
+  else{
+    const rows=[], lip=f=>f.s+(f.lip||0);
+    if(event.kind==='pipe')for(const f of course.pipes||[])add(f.s-event.from,5,[{s:f.s,x:f.x}]);
+    else for(const f of course.features.filter(f=>event.jump?Math.abs(f.s-event.jump)<1&&f.kind===(event.kind==='knuckle'?'knuckle':'jump'):!f.gap&&!f.jib&&['jump','rail','wall'].includes(f.kind)).sort((a,b)=>a.s-b.s)){
+      const row=rows.at(-1);if(row&&f.s-row[0].s<14)row.push(f);else rows.push([f]);
+    }
+    for(const row of rows)add(Math.max(...row.map(lip))-event.from,4.2,row.map(f=>({s:lip(f),x:f.x})));
+  }
+  out.push({d:way.long,up:8,at:mid(way.long),finish:true});return out;
+}
+/* The one to point at from `went` metres down at `v` metres a second. It moves on to the next a moment before you are there, so that you look ahead. In a slalom
+   it waits until you are past, because there every gate counts. Null once you are over the line. */
+export function nextMark(list,went,v,strict=false){const lead=strict?.3:clamp(v*.5,3,16);return list.find(m=>m.d>went+(m.finish?0:lead))||null;}
+// The line nearest to where you are heading.
+export const nearestSpot=(mark,x)=>mark.at.reduce((a,b)=>Math.abs(b.x-x)<Math.abs(a.x-x)?b:a);
