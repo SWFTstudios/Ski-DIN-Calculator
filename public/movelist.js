@@ -9,6 +9,7 @@
    A move has an `id` for its link (library.html#id), a `name`, a `group` from GROUPS, a `sport` ('ski' or 'board') and a `note` that says what
    to look for. `says` is what the game must call it: test/library.test.mjs rides every move and fails if the game says something else. */
 import {IDLES} from './handling.js';
+import {HABITS} from './habits.js';
 import {MOODS} from './feelings.js';
 import {ACTS,FIRST,STEPS,gestOf,secsOf} from './gestures.js';
 import {CHEER,DANCE,DANCES,FIVE,WAVE} from './lounge.js';
@@ -20,7 +21,7 @@ import {plainSlope,makeCourse,KNUCKLES} from './course.js';
 import {RISE,TREAD} from './city.js';
 import {grabIds,grabInfo,dial} from './rider.js';
 
-export const GROUPS=[['snow','Powder, ice and crud'],['rails','Rails and boxes'],['street','Street and rail jams'],['takeoffs','Takeoffs'],['knuckle','Knuckle hucks'],['air','Spins and flips'],['grabs','Grabs'],['landings','Landings and falls'],['turns','Turns, stops and presses'],['foot','On foot'],['about','Getting about and standing around'],['carry','Carrying gear'],
+export const GROUPS=[['snow','Powder, ice and crud'],['rails','Rails and boxes'],['street','Street and rail jams'],['takeoffs','Takeoffs'],['knuckle','Knuckle hucks'],['air','Spins and flips'],['grabs','Grabs'],['landings','Landings and falls'],['turns','Turns, stops and presses'],['foot','On foot'],['riding','Small things while riding'],['waiting','Waiting on skis or a board'],['standing','Standing around'],['walks','Ways to walk'],['about','Getting about and standing around'],['carry','Carrying gear'],
   ['faces','Faces and moods'],['hello','Waving and greeting'],['talk','Talking'],['shy','A crush'],['moods','Moods in the whole body'],['dance','Dancing'],['together','Two people']];
 const STEP=1/120, pi=Math.PI, rad=pi/180, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
@@ -520,6 +521,12 @@ export const MOVES=[
   boots('about',SKI,'Waiting','Weight on one leg, then the other.',{key:'wait',secs:5,lead:.5,act:p=>{p.idleAt=9;}}),
   ...[['Fixing the goggles','One hand up to the lens.','goggles'],['Warming the hands','Blow, and rub them together.','warm'],['Stretching','Arms up, back arched.','stretch'],['Stamping snow off the boots','One, then the other.','stomp'],['Looking about','The shoulders go with the eyes.','about'],['Checking the time','Sleeve up, head down.','wrist'],['Zipping up','From the hem to the chin.','zip'],['Rolling the shoulders','Side to side, neck loose.','roll']].map(([name,note,what])=>{
     const i=IDLES.findIndex(o=>o?.name===what);return boots('about',SKI,name,note,{key:'idle-'+what,secs:IDLES[i].time+.5,lead:.5,act:(p,t,c,mem)=>{p.idleAt=9;if(t>.1)once(mem,'go',()=>{p.idle=i;p.idleT=1e-4;});}});}),
+
+  // The small things the body does by itself (habits.js). A new one there shows up here by itself, where it is most at home.
+  ...HABITS.map(h=>{
+    const sport=h.sport||(HABITS.indexOf(h)%3===2&&h.poles===undefined?BOARD:SKI), i=IDLES.findIndex(o=>o?.habit===h), ride=/[rdlm]/.test(h.when), way=h.when.includes('w')?'walks':h.when.includes('s')&&!h.when.startsWith('q')?'standing':ride?'riding':'waiting', rest={key:'habit-'+h.id,poles:h.poles===false?false:undefined,habit:h.id,view:.6};
+    const act=(p,t,c,mem)=>{p.idleAt=9;p.habitAt=99;if(t>.1)once(mem,'go',()=>{p.idle=i;p.idleT=1e-4;});if(way==='walks')p.gas=.8;};
+    return way==='walks'||way==='standing'?boots(way,sport,h.name,h.note,{...rest,secs:h.time+.5,lead:.6,act,...(way==='walks'?{}:{start:{kit:{s:30,x:9,turn:0,heading:0}}})}):{...snow(sport,h.name,h.note,{...rest,deg:way==='riding'?8:0,v:way==='riding'?8:0,secs:h.time+.5,lead:.6,act}),group:way};}),
 
   /* carrying */
   boots('carry',SKI,'Skis on the shoulder','One hand on the front of the skis, poles in the other.',{key:'carry-walk',start:{haul:true},secs:3.2,act:p=>{p.gas=1;}}),
