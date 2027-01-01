@@ -1,4 +1,5 @@
 import { SEEN } from './safety.js';
+import { PALS } from './pals.js';
 // Backed-up clips. Files sit in a private R2 bucket and are only ever read through serve(), which checks who's asking.
 export const PART = 5 * 1024 * 1024, MAX_CLIP = 250e6, MAX_PERSON = 1e9;
 const MAX_APP = 100e9, STALE = 2 * 864e5; // MAX_APP caps the storage bill: 100 GB is under $2 a month (R2, 2027 price)
@@ -36,12 +37,12 @@ async function begin(env, user, b, now) {
   return json({ part: PART, done: [] });
 }
 
-async function finish(env, c, b) {
+async function finish(env, c, b, now) {
   if (c.ready) return json({ ok: true });
   const parts = (await env.DB.prepare('SELECT n AS partNumber, etag FROM clip_parts WHERE clip_id = ? ORDER BY n').bind(c.id).all()).results;
   if (parts.length !== Math.ceil(c.size / PART)) return fail('parts', 409);
   try { await env.CLIPS.resumeMultipartUpload(key(c), c.upload).complete(parts); } catch (e) { if (!await env.CLIPS.head(key(c))) throw e; } // another tab may have finished it
-  const r = await env.DB.prepare('UPDATE clips SET ready = 1, upload = NULL, shown = ? WHERE id = ?').bind(b.shown === true && c.type !== PROJECT ? 1 : 0, c.id).run();
+  const r = await env.DB.prepare('UPDATE clips SET ready = 1, upload = NULL, shown = ?, pals = ? WHERE id = ?').bind(b.shown === true && c.type !== PROJECT ? 1 : 0, b.pals === true && c.type !== PROJECT ? now : 0, c.id).run();
   if (!r.meta.changes) { await env.CLIPS.delete([key(c), thumbKey(c)]); return fail('missing', 404); } // deleted while uploading
   await env.DB.prepare('DELETE FROM clip_parts WHERE clip_id = ?').bind(c.id).run();
   // the new save is safe, so older saves of the same run can go
@@ -54,13 +55,16 @@ export async function clips(req, env, path, user, body, now) {
   if (path === 'projects') return m === 'GET' ? json({ projects: (await db.prepare('SELECT id, name, ref, size, at, thumb FROM clips WHERE user_id = ? AND ready = 1 AND type = ? ORDER BY at DESC').bind(user.id, PROJECT).all()).results }) : fail('missing', 404);
   if (!id) {
     if (m === 'POST') return begin(env, user, body, now); if (m !== 'GET') return fail('missing', 404);
-    const { results } = await db.prepare('SELECT id, trick, kind, type, size, at, shown, thumb, removed FROM clips WHERE user_id = ? AND ready = 1 AND type != ? ORDER BY at DESC').bind(user.id, PROJECT).all();
+    const { results } = await db.prepare('SELECT id, trick, kind, type, size, at, shown, pals, thumb, removed FROM clips WHERE user_id = ? AND ready = 1 AND type != ? ORDER BY at DESC').bind(user.id, PROJECT).all();
     const { used } = await db.prepare('SELECT COALESCE(SUM(size), 0) AS used FROM clips WHERE user_id = ?').bind(user.id).first(); return json({ clips: results, used, max: MAX_PERSON });
   }
   const c = await db.prepare('SELECT * FROM clips WHERE id = ? AND user_id = ?').bind(id, user.id).first(); if (!c) return fail('missing', 404);
   if (m === 'DELETE' && !sub) { await remove(env, c); return json({ ok: true }); }
+  if (m === 'PUT' && !sub && 'pals' in body) { // showing it again later puts it back on top; hiding it takes its cheers along
+    const on = body.pals === true && c.type !== PROJECT; await db.prepare('UPDATE clips SET pals = CASE WHEN ?1 = 0 THEN 0 WHEN pals > 0 THEN pals ELSE ?1 END WHERE id = ?2').bind(on ? now : 0, id).run();
+    if (!on) await db.prepare('DELETE FROM cheers WHERE clip_id = ?').bind(id).run(); return json({ ok: true }); }
   if (m === 'PUT' && !sub) { await db.prepare('UPDATE clips SET shown = ? WHERE id = ?').bind(body.shown === true && c.type !== PROJECT ? 1 : 0, id).run(); return json({ ok: true }); }
-  if (m === 'POST' && sub === 'done') return finish(env, c, body);
+  if (m === 'POST' && sub === 'done') return finish(env, c, body, now);
   if (m === 'PUT' && sub) {
     const n = +sub, want = sub === 'thumb' ? 0 : n >= 1 && n <= Math.ceil(c.size / PART) ? Math.min(PART, c.size - (n - 1) * PART) : -1, len = +req.headers.get('content-length');
     if (want < 0 || !len || (want ? len !== want : len > 150000)) return fail('size'); if (want && c.ready) return json({ ok: true });
@@ -73,11 +77,11 @@ export async function clips(req, env, path, user, body, now) {
   return fail('missing', 404);
 }
 
-// People always see their own clips. Anyone else needs the clip shown, the profile public, nothing taken down and no block between them.
+// People always see their own clips. Anyone else needs the clip shown, the profile public, nothing taken down and no block between them, or to be a friend it was shown to.
 // The app owner can also open clips that are shown, reported or taken down, and no others.
 export async function serve(req, env, path, user) {
-  const m = path.match(/^clip\/([0-9a-f-]{36})(\/thumb)?$/), c = m && await env.DB.prepare(`SELECT c.*, u.public, u.held, ${SEEN('?2', 'c.user_id')} AS clear, EXISTS (SELECT 1 FROM reports r WHERE r.clip_id = c.id AND r.open = 1) AS reported FROM clips c JOIN users u ON u.id = c.user_id WHERE c.id = ?1 AND c.ready = 1`).bind(m[1], user?.id || '').first();
-  if (!c || !(user?.id === c.user_id || (c.shown && c.public && !c.held && !c.removed && c.clear) || (user?.role === 'owner' && ((c.shown && c.public) || c.reported || c.removed)))) return fail('missing', 404);
+  const m = path.match(/^clip\/([0-9a-f-]{36})(\/thumb)?$/), c = m && await env.DB.prepare(`SELECT c.*, u.public, u.held, ${SEEN('?2', 'c.user_id')} AS clear, ${PALS('?2', 'c.user_id')} AS pal, EXISTS (SELECT 1 FROM reports r WHERE r.clip_id = c.id AND r.open = 1) AS reported FROM clips c JOIN users u ON u.id = c.user_id WHERE c.id = ?1 AND c.ready = 1`).bind(m[1], user?.id || '').first();
+  if (!c || !(user?.id === c.user_id || (c.shown && c.public && !c.held && !c.removed && c.clear) || (c.pals && c.pal && !c.held && !c.removed) || (user?.role === 'owner' && ((c.shown && c.public) || c.reported || c.removed)))) return fail('missing', 404);
   const h = { ...HEAD, 'cache-control': 'private, max-age=300', 'content-security-policy': "default-src 'none'; sandbox", 'cross-origin-resource-policy': 'same-origin' };
   if (m[2]) { const o = await env.CLIPS.get(thumbKey(c)); return o ? new Response(o.body, { headers: { ...h, 'content-type': 'image/jpeg' } }) : fail('missing', 404); }
   Object.assign(h, { 'content-type': c.type, 'accept-ranges': 'bytes' });
