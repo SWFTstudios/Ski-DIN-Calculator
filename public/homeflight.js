@@ -72,9 +72,11 @@ function tick(t){
 if(calm)box.classList.add('calm');
 else{
   shown=aim();size();addEventListener('resize',size);speak(shown);land(shown);requestAnimationFrame(tick);
-  (async()=>{glass=null;await fetchPart(0);const m=new Image();m.src=`/media/lens-${kind}.webp`;m.decode().then(()=>{glass=m;dirty=true;}).catch(()=>{});await Promise.all([1,2,3].map(fetchPart));await Promise.all([4,5,6,7].map(fetchPart));})().catch(()=>{});
-  // The first picture leans with the mouse, so the page has depth before you scroll.
-  if(matchMedia('(hover:hover)').matches)stage.addEventListener('pointermove',e=>{stage.style.setProperty('--tx',(e.clientX/innerWidth-.5).toFixed(3));stage.style.setProperty('--ty',(e.clientY/innerHeight-.5).toFixed(3));});
+  // A rough flight, one picture in eight, comes as soon as the jump above has its films. The rest waits until you scroll.
+  let rough=null, all=false;
+  const ask=()=>rough||=(async()=>{await fetchPart(0);const m=new Image();m.src=`/media/lens-${kind}.webp`;m.decode().then(()=>{glass=m;dirty=true;}).catch(()=>{});})().catch(()=>{});
+  const rest=()=>{if(all)return;all=true;ask().then(()=>Promise.all([1,2,3].map(fetchPart))).then(()=>Promise.all([4,5,6,7].map(fetchPart))).catch(()=>{});};
+  addEventListener('dropready',ask);addEventListener('scroll',rest,{passive:true,once:true});if(scrollY>0)rest();
 }
 
 /* The editor. All six shots are one film, laid out two by three, so they always stay on the same moment of the jump. */
@@ -97,7 +99,9 @@ function strip(){
 const reel=$('reel'), label=()=>{reel.textContent=film.paused?'Play the film':'Stop the film';};film.onplay=film.onpause=label;reel.onclick=()=>{if(film.paused){auto=true;film.src||(film.src='/media/shots.mp4');film.play().catch(()=>{});roll();}else{auto=false;film.pause();}};
 let rolling=0, inView=false;function roll(){cancelAnimationFrame(rolling);const f=()=>{draw();if(!film.paused&&inView)rolling=requestAnimationFrame(f);};rolling=requestAnimationFrame(f);}film.onplaying=roll;film.onseeked=draw;
 poster.onload=draw;strip();if(calm){auto=false;label();}
-new IntersectionObserver(([e])=>{inView=e.isIntersecting;if(!inView)return film.pause();if(!poster.src){poster.src='/media/shots.webp';$('shots').style.setProperty('--sheet','url(/media/shots.webp)');}if(auto){film.src||(film.src='/media/shots.mp4');film.play().then(roll).catch(()=>{});}},{rootMargin:'0px'}).observe(screen);
+// The editor's screen is part of the flight all along, so its film waits until the camera comes down to it.
+function watch(on){if(on===inView)return;inView=on;if(!inView)return film.pause();if(!poster.src){poster.src='/media/shots.webp';$('shots').style.setProperty('--sheet','url(/media/shots.webp)');}if(auto){film.src||(film.src='/media/shots.mp4');film.play().then(roll).catch(()=>{});}}
+new IntersectionObserver(([e])=>{close=e.isIntersecting;watch(close&&(calm||aim()>T.out));}).observe(screen);let close=false;addEventListener('scroll',()=>watch(close&&(calm||aim()>T.out)),{passive:true});
 
 // #film lies inside the flight, so a link to it has to scroll to the end of the flight.
 const toDesk=()=>{if(!calm)scrollTo({top:box.offsetTop+(box.offsetHeight-stage.offsetHeight)*.97,behavior:'instant'});else desk.scrollIntoView();};
