@@ -917,8 +917,8 @@ export function makeRider(o) {
       }
       // Hands in a carve, measured from the shoulder. `ready` carries poles in front, `loose` has none to carry, `glide` is a snowboarder's.
       const tiltS = Math.sin(p.slope || 0), tiltC = Math.cos(p.slope || 0), carving = (n, x, y, z) => { if (n > .001) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set((s * x * tiltC - y * tiltS) * H, (y * tiltC + s * x * tiltS) * H, z * H)), n); }, inside = s * (p.turnSide || 0);
-      carving(p.ready || 0, .175, -.17 + .045 * inside, .1 + .04 * inside); // the hand on the inside is higher and further ahead, the outside one low over its ski
-      carving(p.loose || 0, .14 - .01 * inside, -.2 + .03 * inside, .07);
+      carving(p.ready || 0, .18 - .01 * inside, -.15 + .03 * inside, .17 + .01 * inside); // the hand on the inside is higher and further ahead, the outside one low over its ski
+      carving(p.loose || 0, .16 - .02 * inside, -.19 + .03 * inside, .13 + .01 * inside);
       if (board && p.glide) lead > 0 ? carving(p.glide, .19, -.14, .06) : toe > 0 ? carving(p.glide, .11, -.2, .1) : carving(p.glide, .19, -.13, -.02);
       const live_ = p.live?.[i]; if (live_) carving(live_.w * (1 - K), live_.x, live_.y, live_.z); // alive.js
       const low_ = p.drag?.[i]; if (low_) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set(s * low_.x * H, low_.y * H, low_.z * H)), low_.w); // down on the snow, laid right over
@@ -939,8 +939,10 @@ export function makeRider(o) {
       // Nothing to do with it: the arm hangs loose, lies on the thigh, carries a pole or goes behind the back (easy.js).
       const loose_ = p.easy; if (loose_) {
         const v = loose_.sway[i], from = at(s * R.sh * 1.12, L.sho, 0), spot = swingC.set(0, 0, 0), add = (w, x, y, z) => { if (w > .001) spot.addScaledVector(swingD.set(x, y, z), w); }, reach_ = L.up + L.fore;
-        add(loose_.hang, from.x + s * .03 * H + v[0] * H, from.y - .95 * reach_ + v[1] * H, from.z + .015 * H + v[2] * H);
-        add(loose_.square, from.x + s * .05 * H + v[0] * H, from.y - L.up * .98 - .04 * H + v[1] * H, from.z + L.fore * .82 + v[2] * .5 * H);
+        // Down is the snow's down: leaned into a turn, the arms hang beside you, not into your lap.
+        const near = (w, x, y, z) => add(w, from.x + x * tiltC - y * tiltS, from.y + y * tiltC + x * tiltS, from.z + z);
+        near(loose_.hang, s * .03 * H + v[0] * H, -.95 * reach_ + v[1] * H, .015 * H + v[2] * H);
+        near(loose_.square, s * .08 * H + v[0] * H, -L.up * .98 - .04 * H + v[1] * H, L.fore * .82 + v[2] * .5 * H);
         if (loose_.thigh > .001) { const h_ = hipJoint(i), k_ = knees[i]; swingB.subVectors(k_, h_).normalize(); swingA.set(s * .35, .8, .5); swingA.addScaledVector(swingB, -swingA.dot(swingB)).normalize(); swingD.copy(h_).lerp(k_, .78).addScaledVector(swingA, .062 * H); add(loose_.thigh, swingD.x, swingD.y + v[1] * .3 * H, swingD.z + v[2] * .3 * H); }
         if (loose_.behind > .001) { const b = at(s * .02 * H, L.torso * (.1 + s * .015), -(.122 + s * .01) * H); add(loose_.behind, b.x, b.y, b.z); }
         to.lerp(spot, loose_.w * (1 - K));
@@ -997,6 +999,9 @@ export function makeRider(o) {
       if (taking && clasp(s, swingC.subVectors(to, sh).normalize().clone())) back(to);
       for (let tries = taking || met ? 4 : 1; tries--;) {
       to = reach(sh, to, arm); const bent = turning(2 + i, put, sh, to, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), Math.max(K, busy[i])).lerp(swingC.set(s * .8, -.75, -.1), boomed).add(swingD.subVectors(to, sh).normalize().set(0, -swingD.z, swingD.y).multiplyScalar(.9 * clamp(1 - 2 * swingD.y) + 1.6 * free * clamp(swingD.y * 2))).lerp(loose_ ? swingC.set(s * (.3 * loose_.hang + .2 * loose_.square + .75 * loose_.thigh + 1.3 * loose_.behind), -.25 * loose_.hang - loose_.square - .4 * loose_.thigh - .15 * loose_.behind, -loose_.hang - .35 * loose_.square - .55 * loose_.thigh - .35 * loose_.behind) : swingC, loose_ ? loose_.w * (1 - K) : 0).lerp(swingC.set(s * .25, .3, -.8), out).lerp(put?.bend ? toward(put.elbows[i], sh, to, -.035) : swingC, put?.bend || 0).lerp(swingC.set(s * 1.2, -.05, -.45), bearer < 0 ? 0 : .8 * gripK[i])).lerp(swingC.set(s * .95, -.4, -.12).applyQuaternion(torso.quaternion), p.lofty ? p.lofty * lofty_(swingD.subVectors(to, sh), swingA.set(s, 0, 0).applyQuaternion(torso.quaternion)) * (1 - K) * (1 - busy[i]) : 0).addScaledVector(o.elbow[i], free * Math.min(7, .2 / (o.elbow[i].length() || 1)));
+      // In a carve the elbows are carried out to the side and behind the hands. Out and down are the slope's, not the leaned body's: otherwise the outside elbow tucks in under the ribs and the forearm swings out sideways.
+      const held_ = board ? 0 : Math.max(p.ready || 0, p.loose || 0) * (1 - K) * (1 - busy[i]) * (1 - join_) * (1 - out) * (1 - (put?.bend || 0)) * (1 - back_) * (bearer < 0 ? 1 : 1 - gripK[i]);
+      if (held_ > .001) { const S = Math.sin(p.slope || 0), C_ = Math.cos(p.slope || 0), x = s * (.72 - .2 * inside), y = -.5 - .2 * inside; bent.normalize().lerp(swingC.set(x * C_ - y * S, y * C_ + x * S, -.5), held_); }
       if (held[i] && tick) steady(i, sh, to, bent, !tries); else if (!tries) elbowWas[i].on = 0;
       e = joint(sh, to, L.up, L.fore, bent); if (bearer >= 0 && gripK[i] > .01) e = clearOfGear(i, sh, to, e, bent); if (!(p.pocket > .5) && (p.foot || !(put?.bend > .999))) e = clearOfBody(i, sh, to = to.clone(), e, bent, (1 - taking) * (loose_ ? 1 - loose_.w * (.9 * loose_.behind + .7 * loose_.thigh) : 1) * (1 - (p.hands?.[i]?.w || 0)) * (1 - (put?.hold || 0)) * (bearer < 0 ? 1 : 1 - gripK[i]) * (met ? 1 - join_ : 1), slack ? 1 : 0, !tries); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1); 
       /* The upper arm swings without twisting. The turn toward the elbow is then shared down the arm and never goes past what a sleeve

@@ -2418,7 +2418,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   if(nosed){pose.lean-=p.pitch*.55*nosed;pose.arms+=.25*nosed;pose.float*=1-.45*nosed;}
   if(p.legA||p.legB||p.teeter)footed(p,pose,board,rail);freePose(p,pose);
   const idleRoom=put?0:free*(1-.85*handsUp(p))*(1-clamp(p.stum||0,0,1))*(1-clamp(Math.abs(p.teeter||0)*3,0,1))*(1-sit)*(1-over)*(1-tuck)*(1-push)*(1-clamp(pose.push||0,0,1))*(1-clamp(p.prepare||0,0,1))*(1-.7*across*clamp(p.v/6,0,1))*(1-.15*wedge)*(1-clamp(Math.abs(weight)*3,0,1))*(1-clamp(p.chop*2||0,0,1))*(1-clamp(p.stall||0,0,1))*(1-clamp(p.wallHold||0,0,1))*(1-(pose.wind?.w||0))*(1-Math.max(pose.fling?.[0]?.w||0,pose.fling?.[1]?.w||0))*(1-clamp((p.absorb||0)*1.6,0,1));
-  if(!put)easyArms(p,pose,{free:idleRoom,deep:Math.abs(edge),back,poles:sticks,board,full:!!(p.pole||r.boom?.on||r.o.extras?.includes('boombox')),seed:(r.o.cm||175)%7*.31},gone>.6||!m.easy?m.easy={}:m.easy,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
+  if(!put)easyArms(p,pose,{free:idleRoom*(board?1:1-.85*m.steer*(1-back)),deep:Math.abs(edge),back,poles:sticks,board,full:!!(p.pole||r.boom?.on||r.o.extras?.includes('boombox')),seed:(r.o.cm||175)%7*.31},gone>.6||!m.easy?m.easy={}:m.easy,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   habitOnSnow(p,pose,IDLES,idleRoom*(1-Math.min(1,skate+march)),board,gone>.6||!m.habit?m.habit={}:m.habit,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   m.long_||={};if(!put&&!drag&&!nosed)laidOut(p,pose,board,1-over,m.long_,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));else m.long_.w=0;
   fluid(pose,gone>.6||!m.fluid?m.fluid={}:m.fluid,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15)))); // no part of the body starts or stops at full speed

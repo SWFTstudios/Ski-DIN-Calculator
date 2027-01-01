@@ -31,7 +31,7 @@ export function alive(p,pose,{board,rail,air,side,roll,carve,ride,free,toes,heel
   }else if(!air){
     const inside=s=>s*Math.sign(roll)*deep; // + for the hand on the inside of the turn
     pose.hipX+=.02*roll*kept.off*(1-2*back);w=off*(1-back)*(poles?.6*Math.min(1,deep*1.6):.22+.63*Math.min(1,deep*1.6));
-    live=[1,-1].map((s,i)=>[(poles?.18:.17)+.042*n(i+7)+.045*deep,-.165-(poles?0:.045)+.062*n(i+9)+.045*inside(s)-s*.06*c,(poles?.11:.08)+.055*n(i+11)+.04*inside(s)+.03*c]);
+    live=[1,-1].map((s,i)=>[(poles?.175:.17)+.042*n(i+7)+.035*deep-.01*inside(s),-.165+.015*Math.min(1,deep*1.5)-(poles?0:.045)+.062*n(i+9)+.045*inside(s)-s*.06*c,(poles?.11:.08)+.08*Math.min(1,deep*1.5)+.055*n(i+11)+.01*inside(s)+.03*c]);
   }
   if(full)w=0;
   kept.w=snap?w:mix(kept.w,w,ease);
