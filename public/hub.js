@@ -124,7 +124,7 @@ const storyLink = () => { if (location.hash !== '#story') return; toStory = true
 storyLink(); addEventListener('hashchange', () => { storyLink(); setTimeout(openStory); });
 let toPals = PALS.came(); if (toPals) history.replaceState(null, '', '/play#ride'); // a friend's link (pals.js)
 addEventListener('hashchange', () => { if (PALS.came()) { toPals = true; history.replaceState(null, '', '/play#ride'); setTimeout(openPals); } });
-function openPals() { if (!toPals && !(PALS.waiting() && ACCOUNT.user() && view === 'me') || !W || !S.intro || SCHOOL.busy || sheet.open) return; toPals = false; if (view !== 'ride') { location.hash = 'ride'; setTimeout(() => rideOptions('pals'), 60); } else rideOptions('pals'); }
+function openPals() { if (!toPals && !(PALS.waiting() && ACCOUNT.user() && view === 'me') || !W || SCHOOL.busy || sheet.open) return; toPals = false; if (view !== 'ride') { location.hash = 'ride'; setTimeout(() => rideOptions('pals'), 60); } else rideOptions('pals'); }
 function openStory() { if (!toStory || !STORY || !W || !S.intro) return; toStory = false; if (view !== 'ride') { location.hash = 'ride'; setTimeout(() => rideOptions('story'), 60); } else rideOptions('story'); }
 // What the story needs to know about the rest of the game: your phone, contests you rode, and people you met.
 function storyFacts() {
