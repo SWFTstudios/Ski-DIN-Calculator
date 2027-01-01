@@ -17,7 +17,7 @@ const CLIPS = (() => {
     // stored as bytes, because some iPhones lose file blobs after a restart
     add: async (file, trick, kind, owner = '') => { const data = await file.arrayBuffer(), c = { id: crypto.randomUUID(), trick, kind, owner, at: Date.now(), type: file.type || 'video/mp4', size: data.byteLength, thumb: await thumb(data, file.type || 'video/mp4') }; await run('readwrite', (m, b) => { m.put(c); b.put({ id: c.id, data }); }); navigator.storage?.persist?.().catch(() => {}); return c; },
     // hand clips on this device from one owner to another; '' means nobody signed in
-    claim: async (from, to) => { const cs = (await all()).filter(c => (c.owner || '') === from); if (cs.length) await run('readwrite', m => { cs.forEach(c => m.put({ ...c, owner: to, cloud: false, show: false })); }); },
+    claim: async (from, to) => { const cs = (await all()).filter(c => (c.owner || '') === from); if (cs.length) await run('readwrite', m => { cs.forEach(c => m.put({ ...c, owner: to, cloud: false, show: false, pals: false })); }); },
     remove: id => run('readwrite', (m, b) => { m.delete(id); b.delete(id); })
   };
 })();
