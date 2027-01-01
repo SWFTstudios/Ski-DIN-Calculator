@@ -14,8 +14,9 @@ function standIn(head){
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));return g;
 }
 export function makeContestView({scene}){
-  const post=new THREE.CylinderGeometry(.16,.2,1,10), dark=new THREE.MeshStandardMaterial({color:0x15191b,roughness:.7}), red=new THREE.MeshStandardMaterial({color:0xe0392f,roughness:.7}), blue=new THREE.MeshStandardMaterial({color:0x2f6fe0,roughness:.7});
-  const pole=new THREE.CylinderGeometry(.022,.022,1.7,6), cloth=new THREE.PlaneGeometry(.75,.5);[red,blue].forEach(m=>m.side=THREE.DoubleSide);
+  const post=new THREE.CylinderGeometry(.16,.2,1,10), dark=new THREE.MeshStandardMaterial({color:0x15191b,roughness:.7});
+  const gateFabric=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+  const pole=new THREE.CylinderGeometry(.022,.022,1.7,6), cloth=new THREE.PlaneGeometry(.75,.5);
   const wand=new THREE.CylinderGeometry(.028,.028,1.06,8).rotateZ(Math.PI/2).translate(.53,0,0), stub=new THREE.CylinderGeometry(.06,.07,1.25,10), lime=new THREE.MeshStandardMaterial({color:0xceff29,roughness:.6,emissive:0xceff29,emissiveIntensity:.2});
   const white=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.6,side:THREE.DoubleSide}), panel=new THREE.PlaneGeometry(.5,.55), UP=new THREE.Matrix4().makeTranslation(0,.85,0), TIPL=new THREE.Matrix4().makeTranslation(.22,1.35,0), TIPR=new THREE.Matrix4().makeTranslation(-.22,1.35,0);
   let group=null, of=null, stalls=[], placed=null, slalom=null;const signs=new Map();
@@ -25,10 +26,86 @@ export function makeContestView({scene}){
     for(const x of [170,512,854])g.fillText(text,x,52);
     const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;const m=new THREE.MeshStandardMaterial({map,roughness:.8,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.35});signs.set(text,m);return m;
   }
+  // One textured mesh for both dyed boundaries and all the arrows. Sample the
+  // rendered snow, including its cross slope, on both sides of each stroke.
+  let dye;
+  function racePaint(way,put,slalom){
+    if(!dye){
+      const canvas=document.createElement('canvas'), rng=seeded(73);
+      canvas.width=128;canvas.height=256;
+      const ctx=canvas.getContext('2d'), pixels=ctx.createImageData(128,256);
+      for(let i=0;i<pixels.data.length;i+=4){
+        const edge=Math.abs((i/4%128)-63.5)/64;
+        pixels.data.set([255,255,255,255*Math.max(0,1-edge**3*1.2)*(.58+.42*rng())],i);
+      }
+      ctx.putImageData(pixels,0,0);
+      const map=new THREE.CanvasTexture(canvas);
+      map.wrapT=THREE.RepeatWrapping;map.anisotropy=4;
+      dye=new THREE.MeshBasicMaterial({color:0x0068ec,map,transparent:true,depthWrite:false,
+        polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,side:THREE.DoubleSide});
+      dye.forceSinglePass=true;
+    }
+    const pos=[],uv=[],indices=[];
+    function stroke(at,x,d,width,join){
+      const n=pos.length/3;
+      for(const side of [-1,1]){
+        const p=put(at,x+side*width/2);
+        pos.push(p.x,p.y+.045,p.z);uv.push((side+1)/2,d/2);
+      }
+      if(join)indices.push(n-2,n,n-1,n-1,n,n+1);
+    }
+    const count=Math.ceil(way.long/1.25);
+    for(const side of [-1,1])for(let i=0;i<=count;i++){
+      const d=i*way.long/count, at=way.line(d);
+      stroke(at,side*paintWidth(at,slalom),d,.62,i>0);
+    }
+    // Keep slalom lanes clear for their own moving poles.
+    if(!slalom)for(let d=14;d<way.long-9;d+=38){
+      for(const side of [-1,1])for(let j=0;j<=6;j++){
+        const s=d+j*.5;
+        stroke(way.line(s),side*(1.8-j*.3),s,.66,j>0);
+      }
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    geo.setIndex(indices);
+    const mesh=new THREE.Mesh(geo,dye);
+    mesh.userData.own=true;group.add(mesh);
+  }
+  function paintWidth(at,slalom){
+    return Math.max(1,Math.min(at.half-1,slalom?14:10));
+  }
+  function raceGates(way,put){
+    const spots=[];
+    for(let d=26;d<way.long-18;d+=38){
+      const at=way.line(d);
+      for(const side of [-1,1])spots.push({p:put(at,side*paintWidth(at,false)),side,angle:at.way});
+    }
+    if(!spots.length)return;
+    const sticks=new THREE.InstancedMesh(pole,dark,spots.length);
+    const flags=new THREE.InstancedMesh(cloth,gateFabric,spots.length);
+    const o=new THREE.Object3D(), tint=new THREE.Color();
+    spots.forEach(({p,side,angle},i)=>{
+      o.rotation.y=angle;o.position.copy(p);o.position.y+=1.45;
+      o.scale.set(2.6,1.95,2.6);o.updateMatrix();sticks.setMatrixAt(i,o.matrix);
+      o.position.copy(p);o.position.y+=2.32;o.translateX(side*.76);
+      o.scale.set(2,2.7,1);o.updateMatrix();flags.setMatrixAt(i,o.matrix);
+      flags.setColorAt(i,tint.set(i%4<2?0xff3025:0x005aff));
+    });
+    group.add(sticks,flags);
+  }
   /* ---------- fences ---------- */
-  let net=null;const PANELS=4;
-  const netting=()=>net||=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.strokeStyle='#e8501f';g.lineWidth=6;for(let i=-64;i<128;i+=16){g.beginPath();g.moveTo(i,0);g.lineTo(i+64,64);g.moveTo(i+64,0);g.lineTo(i,64);g.stroke();}
-    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;return new THREE.MeshLambertMaterial({map:t,alphaTest:.4,side:THREE.DoubleSide});})();
+  const netsByMode=new Map();const PANELS=4;
+  function netting(racing){
+    if(netsByMode.has(racing))return netsByMode.get(racing);
+    const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.strokeStyle='#e8501f';g.lineWidth=6;for(let i=-64;i<128;i+=16){g.beginPath();g.moveTo(i,0);g.lineTo(i+64,64);g.moveTo(i+64,0);g.lineTo(i,64);g.stroke();}
+    if(racing){g.fillStyle='#ff4815';g.fillRect(0,0,64,6);}
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;const Material=racing?THREE.MeshBasicMaterial:THREE.MeshLambertMaterial;
+    const material=new Material({map:t,alphaTest:.4,side:THREE.DoubleSide});
+    netsByMode.set(racing,material);
+    return material;
+  }
   // Four banners in a row on one picture: the game, the event, a sprayed one and stripes.
   function banners(title){
     const c=document.createElement('canvas'), W=384, H=128;c.width=W*PANELS;c.height=H;const g=c.getContext('2d');g.textAlign='center';g.textBaseline='middle';
@@ -36,7 +113,7 @@ export function makeContestView({scene}){
     face(0,'#15191b','#ceff29','STEEZ!');face(1,'#f3f2ec','#15191b',title.toUpperCase());face(2,'#2b3138','#fff','');spray(g,'STEEZ','bubble',BIB_COLOURS.pink,2*W+14,10,W-28,H-26);face(3,'#ceff29','#15191b','STEEZ!');
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return new THREE.MeshLambertMaterial({map:t,side:THREE.DoubleSide});
   }
-  function fence(list,course,ground,title){
+  function fence(list,course,ground,title,racing=false){
     const nets={p:[],u:[],q:[]}, signs_={p:[],u:[],q:[]}, posts=[];
     const at=(o,up)=>[course.centre(o.s)+o.x,ground(o.s,o.x)+up,o.s];
     const quad=(k,a,b,lo,hi,u0,u1,v1)=>{const n=k.p.length/3;k.p.push(...at(a,lo),...at(b,lo),...at(b,hi),...at(a,hi));k.u.push(u0,0,u1,0,u1,v1,u0,v1);k.q.push(n,n+1,n+2,n,n+2,n+3);};
@@ -44,7 +121,7 @@ export function makeContestView({scene}){
       if(f.banner){const k=(i+(f.side>0?0:2))%PANELS, l=k/PANELS+.002, r=(k+1)/PANELS-.002;quad(signs_,a,b,.1,1.02,f.side>0?l:r,f.side>0?r:l,1);} // reads the right way round from the snow
       else quad(nets,a,b,.12,1.12,0,9,3);});
     const mesh=(k,m)=>{if(!k.p.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(k.p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(k.u,2));g.setIndex(k.q);g.computeVertexNormals();const o=new THREE.Mesh(g,m);o.userData.own=true;o.castShadow=o.receiveShadow=true;group.add(o);return o;};
-    mesh(nets,netting());const b=mesh(signs_,banners(title));if(b)b.userData.paint=true;
+    mesh(nets,netting(racing));const b=mesh(signs_,banners(title));if(b)b.userData.paint=true;
     const stick=new THREE.InstancedMesh(pole,dark,posts.length), o=new THREE.Object3D();posts.forEach((p,i)=>{o.position.set(...p);o.scale.y=.8;o.updateMatrix();stick.setMatrixAt(i,o.matrix);});stick.frustumCulled=false;group.add(stick);
   }
   /* ---------- people ----------
@@ -123,15 +200,11 @@ export function makeContestView({scene}){
       // The start stands a little uphill of the gate, so nobody waits inside its posts.
       arch(0,'START');if(!own)arch(way.long,'FINISH'); // most runs already have a finish of their own
       placed={way,put,course,ground};
-      if(way.trail){
-        const spots=[];for(let d=60,i=0;d<way.long-20;d+=60,i++){const at=way.line(d);for(const side of [-1,1])spots.push([put(at,side*Math.min(at.half,14)),i%2,at.way]);}
-        for(const k of [0,1]){
-          const list=spots.filter(a=>a[1]===k), stick=new THREE.InstancedMesh(pole,dark,list.length), flag=new THREE.InstancedMesh(cloth,k?blue:red,list.length), o=new THREE.Object3D();
-          list.forEach(([p,,w],i)=>{o.rotation.y=w;o.position.set(p.x,p.y+.8,p.z);o.updateMatrix();stick.setMatrixAt(i,o.matrix);o.position.y=p.y+1.4;o.position.x+=Math.cos(w)*.38;o.position.z-=Math.sin(w)*.38;o.updateMatrix();flag.setMatrixAt(i,o.matrix);});
-          stick.frustumCulled=flag.frustumCulled=false;group.add(stick,flag);
-        }
+      if(event?.kind==='race'||event?.kind==='slalom'){
+        racePaint(way,put,event.kind==='slalom');
+        if(event.kind==='race')raceGates(way,put);
       }
-      if(event){const l=layout(event,way,course);fence(l.fences,course,ground,event.title);gather(l.people,course,ground);heat.rest(.12);}
+      if(event){const l=layout(event,way,course);fence(l.fences,course,ground,event.title,event.kind==='race'||event.kind==='slalom');gather(l.people,course,ground);heat.rest(.12);}
       scene.add(group);
     }
   };
