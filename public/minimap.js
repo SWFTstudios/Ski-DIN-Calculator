@@ -43,6 +43,23 @@ export function trailsNear({course,p,turns=[]},most=3,had=[]){
   return out;
 }
 
+/* ---------- who is with you ---------- */
+/* Where the dots of your friends and your crew go. `list` holds {at:[x,y],r} in pixels from you, y down. Whoever is right beside you would lie
+   under your arrow, so they are moved out to `clear`, on the side they are really on, and dots that would cover each other move apart.
+   Past the rim they wait on it and get `out`. `cy` is how far below the middle of the map you are, `R` how far out a dot may go. */
+export function placeDots(list,{clear,cy,R}){
+  const dots=list.map((d,i)=>{const o=onRim(d.at,cy,R), far=Math.hypot(...o.at), a=far>.5?Math.atan2(o.at[1],o.at[0]):i*2.4, k=Math.max(far,clear);return {...d,out:o.out,at:[Math.cos(a)*k,Math.sin(a)*k]};});
+  for(let n=0;n<8;n++){
+    for(let i=0;i<dots.length;i++)for(let j=i+1;j<dots.length;j++){
+      const a=dots[i], b=dots[j], x=b.at[0]-a.at[0], y=b.at[1]-a.at[1], d=Math.hypot(x,y), need=a.r+b.r+1;if(d>=need)continue;
+      const [u,v]=d>.01?[x/d,y/d]:[Math.cos(i+1),Math.sin(i+1)], m=(need-d)/2;a.at=[a.at[0]-u*m,a.at[1]-v*m];b.at=[b.at[0]+u*m,b.at[1]+v*m];
+    }
+    for(const d of dots){const far=Math.hypot(...d.at)||1;if(far<clear)d.at=d.at.map(v=>v/far*clear);d.at=onRim(d.at,cy,R).at;}
+  }
+  return dots;
+}
+const initial=name=>[...String(name||'').trim()][0]?.toUpperCase()||'';
+
 /* ---------- drawing ---------- */
 const ink=l=>l.kind==='park'||l.kind==='pipe'?COLOURS.park:COLOURS[l.level]||COLOURS.blue;
 const TILE=2.6; // how much more ground is painted than the map shows, so it is only painted again now and then
@@ -86,12 +103,23 @@ export function makeMinimap({button,signs,see,taken,flag,goal=()=>null,there=()=
     g.translate(px/2,cy);g.rotate(-turned);g.drawImage(tile,(tiled.at[0]-tiled.half-me.at[0])*k,(tiled.at[1]-tiled.half-me.at[1])*k);
     const dot=(at,color,size,ring='#fff')=>{g.beginPath();g.arc((at[0]-me.at[0])*k,(at[1]-me.at[1])*k,size*dpr,0,7);g.fillStyle=color;g.fill();g.lineWidth=1.5*dpr;g.strokeStyle=ring;g.stroke();};
     if(ride.course.open)for(const o of ways)dot(ride.course.onMap(o.s,o.x),COLOURS[o.level]||'#4f5c6d',3.6);
-    for(const m of ride.mates){const q=placeOf({course:ride.course,p:{turn:0,base:0,...m},run:ride.run},map);if(q)dot(q.at,'#ffb21a',4,'#14181b');}
     // You, pointing the way you are going.
     g.rotate(me.way);g.beginPath();const u=dpr*(box>130?1.25:1);g.moveTo(0,-9*u);g.lineTo(6.5*u,7*u);g.lineTo(0,3.5*u);g.lineTo(-6.5*u,7*u);g.closePath();g.fillStyle='#e4002b';g.strokeStyle='#fff';g.lineWidth=2*dpr;g.lineJoin='round';g.stroke();g.fill();g.restore();
     const to=goal();if(to?.hill===id){ // the waypoint, or the way to it
       const a=(to.at[0]-me.at[0])*k, b=(to.at[1]-me.at[1])*k, c=Math.cos(-turned), n=Math.sin(-turned), o=onRim([a*c-b*n,a*n+b*c],cy-px/2,px/2-11*dpr), x=px/2+o.at[0], y=cy+o.at[1];
       g.beginPath();g.arc(x,y,(o.out?5.5:7)*dpr,0,7);g.fillStyle=getComputedStyle(button).getPropertyValue('--acc').trim()||'#ceff29';g.strokeStyle='#0b0e0f';g.lineWidth=2.5*dpr;g.fill();g.stroke();g.beginPath();g.arc(x,y,2*dpr,0,7);g.fillStyle='#0b0e0f';g.fill();
+    }
+    // Your friends have their own color and first letter, your crew are amber. A friend who is off the map waits on the rim, so you know which way to look.
+    const big=box>130, cosT=Math.cos(turned), sinT=Math.sin(turned), dots=[];
+    for(const m of ride.mates){
+      const q=placeOf({course:ride.course,p:{turn:0,base:0,s:m.s,x:m.x},run:ride.run},map);if(!q)continue;const x=(q.at[0]-me.at[0])*k, y=(q.at[1]-me.at[1])*k;
+      dots.push({m,at:[x*cosT+y*sinT,y*cosT-x*sinT],r:(m.kind==='crew'||m.kind==='rival'?big?6:4.5:big?9:7)*dpr});
+    }
+    g.textAlign='center';g.textBaseline='middle';
+    for(const d of placeDots(dots,{clear:(big?19:15)*dpr,cy:cy-px/2,R:px/2-(big?13:10)*dpr})){
+      if(d.out&&(d.m.kind==='rival'))continue;const X=px/2+d.at[0], Y=cy+d.at[1], friend=d.m.kind==='friend', letter=d.r>=6*dpr?initial(d.m.name):'';
+      g.beginPath();g.arc(X,Y,d.r,0,7);g.fillStyle=friend&&d.m.color||'#ffb21a';g.fill();g.lineWidth=1.5*dpr;g.strokeStyle='#14181b';g.stroke();
+      if(letter){g.font=`800 ${d.r*1.35}px Archivo,system-ui`;g.fillStyle='#14181b';g.fillText(letter,X,Y+d.r*.08);}
     }
     // North, on the rim.
     const a=-turned, R=px/2-8*dpr;g.font=`800 ${10*dpr}px Archivo,system-ui`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=3*dpr;g.lineJoin='round';g.strokeStyle='#eef4fa';g.fillStyle='#14181b';const n=[px/2+Math.sin(a)*R,px/2-Math.cos(a)*R];g.strokeText('N',...n);g.fillText('N',...n);
@@ -137,7 +165,7 @@ export function makeMinimap({button,signs,see,taken,flag,goal=()=>null,there=()=
       // Where one trail joins the next the two lines can be some way apart on the map: slide across instead of jumping.
       if(turned===null)turned=me.way;
       if(dt>=.066){last=now;if(!ride.course.open&&shown&&Math.hypot(me.at[0]-shown[0],me.at[1]-shown[1])<150)me.at=me.at.map((v,i)=>shown[i]+(v-shown[i])*(1-Math.exp(-dt*5)));shown=me.at;turned+=turnBy(me.way-turned)*(1-Math.exp(-dt*2.5));small(ride,me);} // fifteen times a second is plenty for a map, and it turns gently while you carve
-      signs.hidden=how!=='on'||!!ride.p.done;if(signs.hidden)return;
+      signs.hidden=how!=='on'||!!ride.p.done;if(how!=='on')ways=[];if(signs.hidden)return;
       if(now-looked>400){looked=now;const old=new Map(ways.map(o=>[o.key,o]));ways=trailsNear(ride,w<900?2:3,[...old.keys()]).map(o=>{const q=old.get(o.key);return Object.assign(o,{ts:o.s,tx:o.x},q&&Math.hypot(q.s-o.s,q.x-o.x)<60?{s:q.s,x:q.x}:{});});}
       const go=1-Math.exp(-Math.min(.1,ride.dt||.016)*5);for(const o of ways){o.s+=(o.ts-o.s)*go;o.x+=(o.tx-o.x)*go;}
       point(w,h,busy);
