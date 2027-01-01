@@ -8,6 +8,8 @@ import {HOPON,getOn,edgeOn,shouldersOn,hopPose,lookOn} from './hopon.js';
 import { moveBody, applyBody } from './motion.js';
 import { alive } from './alive.js';
 import { EASY, calmDown, easyArms } from './easy.js';
+import { HABIT, habits, habitOnSnow } from './habits.js';
+import { IDLES } from './handling.js';
 import {fluid,follow as follow_} from './fluid.js';
 import { lounging } from './lounge.js';
 import { shovelling } from './dig.js';
@@ -108,7 +110,7 @@ export function spawn(course,s=0,x=0){
     low:false,lowTime:0,crouch:0,way:0,combo:0,noseReady:true,resume:false,from:[0,0],
     cell:'', // which phone is in that hand instead of the pole, if any
     pole:0,poleHand:0,poleTo:1,poleLen:1.2,poleX:0,poleY:0,poleZ:1, // a 360 camera on a pole: held by the left (1) or right (-1) hand, how long, and which way it points in body space
-    ...MOVES, ...EASY, ...GIVE, ...TIGHT, ...FEET, knew:0, poles:true, // falling, sitting, crawling, hopping and noticing things: moves.js
+    ...MOVES, ...EASY, ...HABIT, ...GIVE, ...TIGHT, ...FEET, knew:0, poles:true, // falling, sitting, crawling, hopping and noticing things: moves.js
     trace:null,style:null,dip:0,dipFree:false,manual:0,poise:0,poiseV:0,laid:0,fresh:false,wayWas:0,plain:false, // stick moves, landing into a press and holding it
     charge:0,popNow:false,balance:0, // for the screen and for vibration: how loaded the pop is, the best moment to let go, and how far off balance (past 1 you fall)
     done:false,time:0,stats:{top:0,air:0,drop:0,tricks:0,rails:0,best:0,bestName:'',falls:0}};
@@ -1922,6 +1924,11 @@ export function wield(p,worn){
   p.pole=1;p.poleTo=worn.hand;p.cell=worn.model||'';
   if(p.cell){p.poleHold=worn.shot;p.poleWant=CELL.SHOTS[worn.shot].reach;}else{p.poleHold=worn.hold;p.poleWant=worn.len;}
 }
+// Seconds until the next lip ahead of you, 99 when there is none near.
+function nextJump(p,course){
+  let t=99;if(p.v<3)return t;for(const f of course.features||[])if((f.kind==='jump'||f.kind==='knuckle'||f.kind==='rail')&&Math.abs(p.x-f.x)<(f.width||2)/2+2){const d=(f.s+(f.lip||0)-p.s)/p.v;if(d>0&&d<t)t=d;}
+  const k=course.kicker?.(p.s,p.x);return k&&k.left>0?Math.min(t,k.left/p.v):t;
+}
 export function advance(p,course,seconds,board=false,poles=false){
   FALL=G*(course.float||1);askFeet(p);
   const n=Math.ceil(seconds*120);poles=p.poles=!!poles&&!(p.lost&12);
@@ -1937,7 +1944,7 @@ export function advance(p,course,seconds,board=false,poles=false){
     suspension(p,course,dt);sweeping(p,course,dt);feelUnder(p,course,dt);tremble(p,dt);
     moveBody(p,dt);
     if(p.foot||p.tumble||p.pipe)Object.assign(p,GIVE);else{const m=motionOf(p,course);recoil(p,dt,m.vel,p.yaw+course.turned(p.s),p.surface==='air'?p.spin:p.rate+p.pivotRate);}
-    collect(p,course,dt);saving(p,dt);catching(p,dt);calmDown(p,dt);
+    collect(p,course,dt);saving(p,dt);catching(p,dt);calmDown(p,dt);habits(p,IDLES,dt,()=>nextJump(p,course),poles);
     const air=p.surface==='air', tuck=p.way?0:Math.max(0,p.gas)*clamp((p.v-4)/5,0,1)*(1-p.surge);
     // Legs: long just after the pop, folded in the middle of the air, reaching for the snow, then soaking up the hit.
     const bend=air?(p.popped&&p.airTime<.14?.04:.16+.34*clamp((p.airTime-.1)*4,0,1)*clamp(p.left*4,0,1)+(freeing(p)&&p.airTime>.1?.62*Math.max(0,p.curl-.35)+(Math.abs(p.flip)>3?.12:0):Math.abs(p.flip)>3?.3:0)+(freeing(p)?0:.4*p.pullIn))*(1-(p.tucked?0:Math.max(.75*p.laid,.95*p.layout))):
@@ -2065,7 +2072,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
       foot.arms+=.45*Math.sin(pi*u);foot.lean+=.2*Math.sin(pi*u);foot.look=0;foot.nod=.3*Math.sin(pi*u);
     }
     guarded(p,foot,1-(put?.w||0));
-    r.pose(foot);
+    foot.lofty=p.idle&&IDLES[Math.abs(p.idle)]?.habit?1:0;r.pose(foot);
     r.spin.rotation.set(0,p.yaw+(p.board&&kitting?front(p,true)*(step_?ease_(p.fix.t/p.fix.time*4):put.w):0),0);
     r.root.rotation.set(0,course?course.turned(p.s):0,0);
     if(put?.lay)laid(r,p.yaw,0,p.turn,put);
@@ -2410,7 +2417,9 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   const nosed=air?Math.min(1,Math.abs(p.trail)*3):0, drag=air&&p.hands>.001?dragging(p,course?Math.max(0,p.y-course.height(p.s,p.x)):.4,r.H,r.pivot):air&&p.furl+p.pike>.001?balled(p):null;
   if(nosed){pose.lean-=p.pitch*.55*nosed;pose.arms+=.25*nosed;pose.float*=1-.45*nosed;}
   if(p.legA||p.legB||p.teeter)footed(p,pose,board,rail);freePose(p,pose);
-  if(!put)easyArms(p,pose,{free:free*(1-.85*handsUp(p))*(1-clamp(p.stum||0,0,1))*(1-clamp(Math.abs(p.teeter||0)*3,0,1))*(1-sit)*(1-over)*(1-tuck)*(1-push)*(1-clamp(pose.push||0,0,1))*(1-clamp(p.prepare||0,0,1))*(1-.7*across*clamp(p.v/6,0,1))*(1-.15*wedge)*(1-clamp(Math.abs(weight)*3,0,1))*(1-clamp(p.chop*2||0,0,1))*(1-clamp(p.stall||0,0,1))*(1-clamp(p.wallHold||0,0,1))*(1-(pose.wind?.w||0))*(1-Math.max(pose.fling?.[0]?.w||0,pose.fling?.[1]?.w||0))*(1-clamp((p.absorb||0)*1.6,0,1)),deep:Math.abs(edge),back,poles:sticks,board,full:!!(p.pole||r.boom?.on||r.o.extras?.includes('boombox')),seed:(r.o.cm||175)%7*.31},gone>.6||!m.easy?m.easy={}:m.easy,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
+  const idleRoom=put?0:free*(1-.85*handsUp(p))*(1-clamp(p.stum||0,0,1))*(1-clamp(Math.abs(p.teeter||0)*3,0,1))*(1-sit)*(1-over)*(1-tuck)*(1-push)*(1-clamp(pose.push||0,0,1))*(1-clamp(p.prepare||0,0,1))*(1-.7*across*clamp(p.v/6,0,1))*(1-.15*wedge)*(1-clamp(Math.abs(weight)*3,0,1))*(1-clamp(p.chop*2||0,0,1))*(1-clamp(p.stall||0,0,1))*(1-clamp(p.wallHold||0,0,1))*(1-(pose.wind?.w||0))*(1-Math.max(pose.fling?.[0]?.w||0,pose.fling?.[1]?.w||0))*(1-clamp((p.absorb||0)*1.6,0,1));
+  if(!put)easyArms(p,pose,{free:idleRoom,deep:Math.abs(edge),back,poles:sticks,board,full:!!(p.pole||r.boom?.on||r.o.extras?.includes('boombox')),seed:(r.o.cm||175)%7*.31},gone>.6||!m.easy?m.easy={}:m.easy,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
+  habitOnSnow(p,pose,IDLES,idleRoom*(1-Math.min(1,skate+march)),board,gone>.6||!m.habit?m.habit={}:m.habit,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   m.long_||={};if(!put&&!drag&&!nosed)laidOut(p,pose,board,1-over,m.long_,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));else m.long_.w=0;
   fluid(pose,gone>.6||!m.fluid?m.fluid={}:m.fluid,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15)))); // no part of the body starts or stops at full speed
   shaken(p,pose);if(p.stum&&!air&&!rail)caught(p,pose,board);if(p.saveHand&&!put&&!air&&!rail)put=handDown(p);
@@ -2419,7 +2428,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   // Coming down out of one of those, the body unfolds; only the boots are on the snow at once.
   if(!put&&!drag&&!air&&p.sweep>.002)put=swept(p,side,r.H);
   if(drag)m.drag={put:drag,w:drag.w};else if(m.drag){m.drag.w*=Math.exp(-(m.drag.k=Math.min(16,(m.drag.k||0)+300*dt_))*dt_);if(!dt_||put||m.drag.w<.004)m.drag=null;}
-  pose.aloft=air?1:0;pose.put=put||drag||(m.drag?{...m.drag.put,w:m.drag.w,stood:!air}:null);if(put?.free)pose.free=put.free;
+  pose.aloft=air?1:0;pose.put=put||drag||(m.drag?{...m.drag.put,w:m.drag.w,stood:!air}:null);if(put?.free)pose.free=put.free;pose.lofty=pose.habit||p.foot&&p.idle&&IDLES[Math.abs(p.idle)]?.habit?1:0;
   r.pose(pose);
   // A method pushed all the way lays the whole of you over in the air, until the board stands up beside you. You are back over it before the snow.
   const over_=clamp(follow_(m.laidOver||={on:1,x:0,m:0,v:0},air&&board&&!drag?(p.holds.method||0)*(.85+.15*ease_(p.bone))*(1-clamp(Math.abs(p.flip)-.6,0,1))*clamp((p.left-.12)*3.6,0,1):0,air?11:14,dt_),0,1);
