@@ -8,18 +8,33 @@ function turns(o, amp = .8) {
   const p = Object.assign(spawn(hill, 40, 0), { going: true, level: 'beginner', board, goofy: !!o.goofy, v: 11 }); p.grade = hill.pitch(p.s); p.vy = p.v * p.grade;
   for (let i = 0; i < 480; i++) { const a = Math.sin(2 * Math.PI * i / 60 / 3.2); p.move = Math.sign(a) * Math.min(1, Math.abs(a) * 1.6) * amp; p.v = 11; advance(p, hill, 1 / 60, board, !!o.poles); animateRide(p, r, hill);
     if (i < 200) continue; r.root.updateMatrixWorld(true); const j = r.joints(), w = v => r.body.localToWorld(v.clone());
-    out.push({ edge: p.edge, turn: p.turn, knee: [0, 1].map(k => bend(j.hips[k], j.knees[k], j.feet[k])), hip: w(j.hip), neck: w(j.neck), feet: j.feet.map(w), hands: j.hands.map(w), rel: [0, 1].map(k => w(j.hands[k]).sub(w(j.neck))), apart: j.hands[0].distanceTo(j.hands[1]) }); }
+    out.push({ edge: p.edge, turn: p.turn, knee: [0, 1].map(k => bend(j.hips[k], j.knees[k], j.feet[k])), hip: w(j.hip), neck: w(j.neck), feet: j.feet.map(w), hands: j.hands.map(w), rel: [0, 1].map(k => w(j.hands[k]).sub(w(j.neck))), pelvis: -Math.atan2(w(j.hips[0]).y - w(j.hips[1]).y, w(j.hips[0]).x - w(j.hips[1]).x) * D, apart: j.hands[0].distanceTo(j.hands[1]) }); }
   r.dispose(); return out;
 }
 const lean = (a, b) => Math.atan2(b.x - a.x, b.y - a.y) * D, mid = f => f[0].clone().add(f[1]).multiplyScalar(.5);
 for (const poles of [true, false]) test('Skis carve with the legs, ' + (poles ? 'poles in hand' : 'no poles'), () => {
   const all = turns({ sport: 'ski', poles }), deep = all.filter(f => Math.abs(f.edge) > .95 && Math.abs(f.turn) < .35); assert.ok(deep.length > 10);
   for (const f of deep) { const inside = f.edge > 0 ? 0 : 1, legs = lean(mid(f.feet), f.hip) * Math.sign(f.edge), chest = lean(f.hip, f.neck) * Math.sign(f.edge);
-    assert.ok(legs > 35, 'legs lean ' + legs.toFixed()); assert.ok(Math.abs(chest) < 22, 'chest leans ' + chest.toFixed());
+    assert.ok(legs > 35, 'legs lean ' + legs.toFixed()); assert.ok(chest > 5 && chest < 30 && chest < legs - 10, `chest leans ${chest.toFixed()} over legs at ${legs.toFixed()}`);
+    // The bend between legs and chest is shared with the hips: a waist only bends about 25 degrees sideways, and the pelvis can't lie flat along with the legs.
+    const waist = Math.abs(f.pelvis - lean(f.hip, f.neck)); assert.ok(waist < 27, 'folded at the waist by ' + waist.toFixed()); assert.ok(f.hip.y - mid(f.feet).y > .47, 'sits down in the turn, hips ' + (f.hip.y - mid(f.feet).y).toFixed(2));
     assert.ok(f.knee[1 - inside] > 115 && f.knee[1 - inside] < 160, 'outside knee ' + f.knee[1 - inside].toFixed()); assert.ok(f.knee[inside] < f.knee[1 - inside] - 25, 'inside knee ' + f.knee[inside].toFixed());
     // Hands level with each other and wider than the shoulders, never up at the ears or stuck to a knee.
     assert.ok(Math.abs(f.hands[0].y - f.hands[1].y) < .32, 'hands uneven by ' + (f.hands[0].y - f.hands[1].y).toFixed(2)); assert.ok(f.apart > .55, 'hands ' + f.apart.toFixed(2) + ' apart');
     for (const h of f.hands) assert.ok(h.y < f.neck.y - .08, 'hand as high as the neck'); }
+});
+for (const poles of [true, false]) test('Going into the next turn the chest goes along with the legs, it does not fall in ahead of them, ' + (poles ? 'poles in hand' : 'no poles'), () => {
+  let most = 0; for (const f of turns({ sport: 'ski', poles })) most = Math.max(most, (lean(f.hip, f.neck) - lean(mid(f.feet), f.hip)) * Math.sign(f.edge)); assert.ok(most < 24, 'chest ahead by ' + most.toFixed());
+});
+// Seen along the skis with up as up: an elbow that tucks in under the ribs sends the forearm out sideways, like an arm bent the wrong way.
+for (const poles of [true, false]) test('In a carve the elbows point out and back, and the hands stay out in front, ' + (poles ? 'poles in hand' : 'no poles'), () => {
+  const r = makeRider({ sport: 'ski', cm: 178, kg: 74, poles }), p = Object.assign(spawn(hill, 40, 0), { going: true, level: 'beginner', v: 11 }); p.grade = hill.pitch(p.s); p.vy = p.v * p.grade; let seen = 0;
+  for (let i = 0; i < 480; i++) { p.move = Math.sin(2 * Math.PI * i / 60 / 3.2) * .9; p.v = 11; advance(p, hill, 1 / 60, false, poles); animateRide(p, r, hill); if (i < 200 || Math.abs(p.edge) < .5) continue; seen++; r.root.updateMatrixWorld(true);
+    const j = r.joints(), C = Math.cos(p.turn), S = Math.sin(p.turn), along = v => { const q = r.body.localToWorld(v.clone()).sub(r.root.position); return q.set(q.x * C - q.z * S, q.y, q.x * S + q.z * C); };
+    for (const k of [0, 1]) { const s = k ? -1 : 1, sh = along(j.shoulders[k]), e = along(j.elbows[k]), h = along(j.hands[k]), line = h.clone().sub(sh).normalize(), off = e.clone().sub(sh); off.addScaledVector(line, -off.dot(line)).normalize(); const at = ` (hand ${k}, edge ${p.edge.toFixed(2)})`;
+      assert.ok(off.x * s > .1, 'elbow tucked in by ' + (-off.x * s).toFixed(2) + at); assert.ok(off.z < -.5, 'elbow not behind the arm, ' + off.z.toFixed(2) + at); assert.ok(e.y < sh.y - .05, 'elbow as high as the shoulder' + at);
+      assert.ok((h.x - sh.x) * s > .1, 'hand in front of the belly' + at); assert.ok(h.z > e.z, 'forearm points back' + at); assert.ok(bend(sh, e, h) > 90, 'arm folded to ' + bend(sh, e, h).toFixed() + at); } }
+  assert.ok(seen > 60); r.dispose();
 });
 test('With poles the hands are carried in front, without them they hang lower', () => {
   const low = poles => { const f = turns({ sport: 'ski', poles }).filter(f => Math.abs(f.edge) > .95); return f.reduce((n, x) => n + (x.hands[0].y + x.hands[1].y) / 2 - x.neck.y, 0) / f.length; }; assert.ok(low(true) > low(false) + .04, low(true) + ' ' + low(false));
