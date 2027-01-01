@@ -821,7 +821,7 @@ export function makeRider(o) {
       last = n; bones[n].position.copy(stem); bones[n].quaternion.setFromEuler(bent);
     });
     torso.rotation.copy(bent); torso.position.copy(stem).sub(swingD.set(0, SPINE[3] * L.torso, 0).applyQuaternion(torso.quaternion)); bones[1].position.copy(torso.position);
-    head.rotation.set(clamp(-lean * .96, -1.05, .8) + mix(p.nod || 0, put ? put.nod : 0, W) - o.nod, look + o.look, -tip * .8 + (put ? (put.cock || 0) * W : 0));
+    head.rotation.set(clamp(-lean * .96, -1.05, .8) + mix(p.nod || 0, put ? put.nod : 0, W) - o.nod, look + o.look, -tip * .8 + 2 * (p.level || 0) * (1 - K) + (put ? (put.cock || 0) * W : 0));
     { const b = bones[12]; b.quaternion.copy(torso.quaternion).multiply(head.quaternion); b.position.copy(head.position).applyQuaternion(torso.quaternion).add(torso.position).sub(swingD.set(0, head.position.y - L.torso, 0).applyQuaternion(b.quaternion)); }
     torso.updateMatrix(); chestTurn.copy(torso.quaternion).invert();
     const at = (x, y, z) => V(x, y, z).applyMatrix4(trunk), arm = L.up + L.fore - .004;
@@ -829,7 +829,7 @@ export function makeRider(o) {
     const shoulder = (s, to) => { const at_ = V(s * R.sh * 1.12, L.sho, 0).applyMatrix4(torso.matrix); if (to) { const v = girdle.subVectors(to, at_), far = ease((v.length() / arm - .45) / .55); v.normalize().applyQuaternion(chestTurn);
         at_.add(v.set(-s * .008 * Math.max(0, v.z) * far, .026 * Math.max(0, v.y + .25) * far - .01 * Math.max(0, -v.y - .5) * far, (v.z > 0 ? .024 : .012) * v.z * far).multiplyScalar(H).applyQuaternion(torso.quaternion)); }
       return at_.addScaledVector(o.hand[s > 0 ? 0 : 1], .16 * free); };
-    side.set(R.hipW * Math.cos(swivel), -R.hipW * Math.sin(dropped), -R.hipW * Math.sin(swivel));
+    { const drop = dropped - (p.level || 0) * (1 - K); side.set(R.hipW * Math.cos(swivel), -R.hipW * Math.sin(drop), -R.hipW * Math.sin(swivel)); } // leaning into a turn the hip joints tip with the pelvis
     // On a mono board both boots are screwed to the same thing, so whatever moves one moves the other: the middle of the two is where the board is.
     const join = () => { const [a, b] = feet, m = a.map((v, n) => (v + b[n]) / 2); way_.setFromEuler(wayE.set(m[3], m[4], m[5])); feet.forEach((f, i) => { together.set(i ? -APART : APART, 0, 0).applyQuaternion(way_); f[0] = m[0] + together.x; f[1] = m[1] + together.y; f[2] = m[2] + together.z; f[3] = m[3]; f[4] = m[4]; f[5] = m[5]; }); };
     const setFeet = () => { if (one && !p.foot) join(); boots.forEach((G, i) => { const s = i ? -1 : 1, f = feet[i];
@@ -917,8 +917,8 @@ export function makeRider(o) {
       }
       // Hands in a carve, measured from the shoulder. `ready` carries poles in front, `loose` has none to carry, `glide` is a snowboarder's.
       const tiltS = Math.sin(p.slope || 0), tiltC = Math.cos(p.slope || 0), carving = (n, x, y, z) => { if (n > .001) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set((s * x * tiltC - y * tiltS) * H, (y * tiltC + s * x * tiltS) * H, z * H)), n); }, inside = s * (p.turnSide || 0);
-      carving(p.ready || 0, .175, -.17, .1 + .03 * inside);
-      carving(p.loose || 0, .14 - .01 * inside, -.2 - .015 * inside, .07 - .07 * inside);
+      carving(p.ready || 0, .175, -.17 + .045 * inside, .1 + .04 * inside); // the hand on the inside is higher and further ahead, the outside one low over its ski
+      carving(p.loose || 0, .14 - .01 * inside, -.2 + .03 * inside, .07);
       if (board && p.glide) lead > 0 ? carving(p.glide, .19, -.14, .06) : toe > 0 ? carving(p.glide, .11, -.2, .1) : carving(p.glide, .19, -.13, -.02);
       const live_ = p.live?.[i]; if (live_) carving(live_.w * (1 - K), live_.x, live_.y, live_.z); // alive.js
       const low_ = p.drag?.[i]; if (low_) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set(s * low_.x * H, low_.y * H, low_.z * H)), low_.w); // down on the snow, laid right over

@@ -30,8 +30,8 @@ export function alive(p,pose,{board,rail,air,side,roll,carve,ride,free,toes,heel
         return [(first?.185:.205)+.03*n(i+7)+.03*deep,(first?-.17:-.14)+.045*n(i+9)+(first?.05*heels-.02*toes:.09*heels+.07*toes)-s*side*.09*c,(first?.07:0)+.045*n(i+11)+(first?.03*heels:.05*heels-.05*toes)+.05*c];});}
   }else if(!air){
     const inside=s=>s*Math.sign(roll)*deep; // + for the hand on the inside of the turn
-    pose.hipX+=.035*roll*kept.off*(1-2*back);pose.crouch+=.07*deep*kept.off;w=off*(1-back)*(poles?.6*Math.min(1,deep*1.6):.22+.63*Math.min(1,deep*1.6));
-    live=[1,-1].map((s,i)=>[(poles?.18:.17)+.042*n(i+7)+.045*deep,-.165-(poles?0:.045)+.062*n(i+9)-.012*inside(s)-s*.06*c,(poles?.11:.08)+.055*n(i+11)+.035*inside(s)+.03*c]);
+    pose.hipX+=.02*roll*kept.off*(1-2*back);w=off*(1-back)*(poles?.6*Math.min(1,deep*1.6):.22+.63*Math.min(1,deep*1.6));
+    live=[1,-1].map((s,i)=>[(poles?.18:.17)+.042*n(i+7)+.045*deep,-.165-(poles?0:.045)+.062*n(i+9)+.045*inside(s)-s*.06*c,(poles?.11:.08)+.055*n(i+11)+.04*inside(s)+.03*c]);
   }
   if(full)w=0;
   kept.w=snap?w:mix(kept.w,w,ease);
