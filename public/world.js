@@ -869,6 +869,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     });
     return list;
   }
+  // Somebody for the small map (minimap.js): a friend online, the computer rider of a friend, one of your story crew, or a rival in a contest.
+  const mate=(b,kind,color='')=>({kind,color,name:b.name||'',s:b.p.s,x:b.p.x});
   const meet=(id,o)=>{const r=makeRider({...o,lite:true});r.shadow=new THREE.Mesh(shGeo,shMat);r.root.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});r.root.visible=false;scene.add(r.root);
     const p=spawn(course,0,0);p.board=r.board;p.goofy=!!o.goofy;return {id,r,p,name:o.name||'',el:o.el,run:o.run,inbox:makeInbox(),here:false,gap:1e9};};
   // Lines friends have shared, ridden by see-through riders (ghostline.js). The computer riders stay away while one is on this run.
@@ -1382,7 +1384,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       Object.assign(P,{s,x,v:Math.min(12,f.p.v),going:true});P.y=course.height(s,x);P.grade=course.pitch(s,P.x);P.vy=P.v*P.grade/Math.hypot(1,P.grade);mountain.build(s-60,s+130);snap=true;return true;
     },
     wait(o){waitFor(o);}, patrol:patrolling, stats(){return P;},trip(){return catchEdge(P,course);},hunt, // The ride as the small map wants it, and where a spot on the hill is in the picture.
-    atlas(){return {course,p:P,run:where,turns:match||solo||split.on||friends.size||P.foot?[]:turns,mates:[...[...friends.values()].filter(f=>f.run===where&&f.r.root.visible),...match?others:[]].map(f=>({s:f.p.s,x:f.p.x}))};},
+    atlas(){return {course,p:P,run:where,turns:match||solo||split.on||friends.size||P.foot?[]:turns,mates:split.on?[]:[...[...friends.values()].filter(f=>f.here).map(f=>mate(f,'friend',f.el?.style.getPropertyValue('--c'))),...others.filter(b=>match||b.lead||b.guest).map(b=>mate(b,match?'rival':b.lead?'crew':'guest'))]};},
     spot(s,x,up=0){
       v3.set(course.centre(s)+x,course.height(s,x)+up,s).applyMatrix4(cam.matrixWorldInverse);const front=v3.z<-1, right=v3.x>0;v3.applyMatrix4(cam.projectionMatrix);
       return {front,right,x:(v3.x+1)/2*canvas.clientWidth,y:(1-v3.y)/2*canvas.clientHeight};
