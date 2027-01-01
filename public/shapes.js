@@ -54,6 +54,17 @@ export const STYLES = {
   board: { park: { name: 'Park', profile: 'hybridcamber', shape: 'twin', nose: 293, waist: 250, tail: 293, stiff: 4, front: 15, back: -15, by: -2 }, carve: { name: 'Carving', profile: 'camber', shape: 'directional', nose: 300, waist: 256, tail: 296, radius: 9, stiff: 7, front: 27, back: 9, by: 4 },
     slalom: { name: 'Slalom', profile: 'camber', shape: 'race', nose: 235, waist: 195, tail: 230, radius: 10, stiff: 9, front: 60, back: 57, len: 163 }, giant: { name: 'Giant slalom', profile: 'camber', shape: 'race', nose: 232, waist: 190, tail: 224, radius: 14, stiff: 10, front: 62, back: 59, len: 180 },
     touring: { name: 'Backcountry', profile: 'hybridcamber', shape: 'directional', nose: 305, waist: 258, tail: 295, stiff: 6, front: 18, back: -6, by: 5 }, surf: { name: 'Long surf board', profile: 'hybridcamber', shape: 'tapered', nose: 325, waist: 266, tail: 295, radius: 10, stiff: 6, front: 21, back: 3, setback: 5, by: 26 } } };
+/* How people set their bindings for where and how they ride: angles, feet apart against the usual (cm), and set back. Sources: docs/setup-sources.md. */
+export const STANCES = {
+  first: { name: 'First days', front: 15, back: 0, wider: 0, note: 'Front foot open, back foot straight across. Easy on the knees while you learn.' },
+  park: { name: 'Park', front: 15, back: -15, wider: 2, note: 'Duck. Both feet turned out the same, so riding switch feels the same. A little wider, for landings.' },
+  all: { name: 'All over', front: 18, back: -6, wider: 0, note: 'A little forward, a little duck. For a day with a bit of everything.' },
+  powder: { name: 'Powder', front: 21, back: 3, wider: -2, setback: 2.5, note: 'Both feet a little forward, closer together and set back, so the nose floats.' },
+  carve: { name: 'Carving', front: 27, back: 9, wider: -1, note: 'Both feet forward. Your knees and hips face down the hill, and you can lean far into a turn.' },
+  race: { name: 'Racing', front: 60, back: 57, wider: -5, note: 'Both feet almost along the board, in hard boots on a narrow board.' } };
+// `tall` in metres. Someone of 1.75 m stands about 52 cm wide.
+export function stanced(id, tall = 1.75) { const { name, note, wider, ...o } = STANCES[id]; return { ...o, setback: o.setback || 0, stance: clamp(Math.round(tall * 29.7 + wider), ...LIMITS.board.stance) }; }
+export const stanceOf = o => Object.keys(STANCES).find(k => STANCES[k].front === (o?.front ?? DEFAULT.board.front) && STANCES[k].back === (o?.back ?? DEFAULT.board.back)) || '';
 export function styled(kind, id, usual) { const { name, by, ...o } = STYLES[kind][id]; return { len: Math.round(usual + (by || 0)), ...o }; }
 export const DEFAULT = { board: { profile: 'camber', shape: 'twin', nose: 295, waist: 252, tail: 295, stiff: 5, front: 10, back: -10 }, ski: { profile: 'rockercamber', shape: 'twin', nose: 116, waist: 88, tail: 110, stiff: 5, mount: -2 } };
 // What someone may type, [least, most], in the units the makers print.
