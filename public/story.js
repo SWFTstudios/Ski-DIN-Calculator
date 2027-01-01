@@ -91,7 +91,7 @@ const missed=c=>['week1','week2','week3'].filter(w=>c.picks[w]===0).length>=2||c
 // Phone history belongs to the active save. Lock it per sport at tour departure.
 export function departure(c,phone){
   if(!phone||c.picks.departed)return false;
-  const step=stepOf(c);
+  const step=stepOf(c,true);
   if(step&&['shot','local','bib'].includes(step.chapter.id))return false;
   const p=c.picks;
   for(const id of ['walls','camera','jib'])p[id]=+(phone.rides?.[id]===1);
@@ -274,7 +274,8 @@ export function nextGoal(c,run='',now=null){const at=stepOf(c);if(!at)return nul
 // The next jump or rail on the way down that is good for a goal, or null.
 export const aimOf=(g,features,s)=>g?.at?features.filter(f=>!f.gap&&f.s-s>4&&g.at(f)).sort((a,b)=>a.s-b.s)[0]||null:null;
 // Where you are: the first step with something left in it, or null once everything there is so far is done.
-export function stepOf(c){for(const chapter of CHAPTERS)if(!(chapter.opener&&c.past))for(const step of chapter.steps||[]){const left=goalsIn(step,c).filter(g=>!c.done[g.id]);if(left.length)return {chapter,step,left};}return null;}
+let short=()=>false;export const onlyAct=f=>{short=f;}; // in the demo the story stops after act one (demo.js)
+export function stepOf(c,all=false){for(const chapter of CHAPTERS)if(!(chapter.opener?c.past:!all&&short()))for(const step of chapter.steps||[]){const left=goalsIn(step,c).filter(g=>!c.done[g.id]);if(left.length)return {chapter,step,left};}return null;}
 
 /* Some things happen on a day of their own: a step with `wait` begins that many days on, at that hour. Until then you ride, help out or rest.
    Gives the time it begins on the game clock (clock.js), or 0 when it isn't waiting. Without a clock nothing ever waits. */

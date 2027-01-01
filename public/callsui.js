@@ -54,7 +54,7 @@ export function makeCalls(app){
     if(still<1.6&&open<1.2||playing||!buzz.hidden||app.hush?.())return; // nobody knows you in act one
     if(owed&&now>owed.at){const o=owed;if(quiet){owed=null;if(waits(o))ring(o);}else if(!o.shown){o.shown=true;slim(o);}return;}
     if(now<quietTo)return;
-    const t=clock(), b=due(c,p.done,t,!quiet);if(!b){if(!c.cracked)friend(quiet);return;}
+    const t=clock(), b=due(c,p.done,t,!quiet,app.hill);if(!b){if(!c.cracked)friend(quiet);return;}
     if(b.id==='crack'&&app.early?.())return; // it breaks in the competition, not before
     quietTo=now+GAP*1000;get(c,b,pay,t);if(c.cracked)settle();if(c.owes&&b.id==='paid'&&spend(c.owes,'Paid Sal back'))c.owes=0;app.save();
     if(b.kind==='scene')scene(b);else{const [w,text]=linesOf(b)[0], o={call:b.kind==='call'&&b,room:roomOf(b),who:b.note?'':w,text:b.note||text,at:now+6000};if(quiet)ring(o);else{owed=o;o.shown=true;slim(o);}}
@@ -218,7 +218,7 @@ export function makeCalls(app){
           else if('off' in d){c.plan=null;app.save();redraw();}
           else if(d.buy){
             const had=have(d.buy), broken=c.cracked;if(!get_(d.buy)){note='Not enough cash for that one yet.';redraw();return;}
-            const b=broken&&!app.hush?.()&&due(c,false,clock());if(b&&b.any){get(c,b,pay,clock());app.save();app.shut();setTimeout(()=>scene(b));return;} // Pip wants to put a number in it
+            const b=broken&&!app.hush?.()&&due(c,false,clock(),false,app.hill);if(b&&b.any){get(c,b,pay,clock());app.save();app.shut();setTimeout(()=>scene(b));return;} // Pip wants to put a number in it
             snd.open(d.buy);note=had?'':`${PHONES[d.buy].name}, yours. Colors, cases and rings are under Make it yours.`;redraw();
           }
         };

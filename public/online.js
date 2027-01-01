@@ -191,7 +191,7 @@ const makeOnline = app => {
   function wire() { const el = $('crewPage'); if (!el) return; el.onclick = e => { const b = e.target.closest('[data-crew]'); if (b) act[b.dataset.crew](b); }; el.onchange = e => { const n = e.target.id === 'crewName' && e.target.value.trim().slice(0, 16); if (n) app.name(n); }; /* kept while you go and pick a flag */ el.onkeydown = e => { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault(); el.querySelector(e.target.id === 'crewCode' ? '[data-crew=code]' : '.main').click(); }; }
   const show = () => { app.sheet(page()); wire(); };
   // A link opens the mountain and asks for a name. The page's own address loses the code, so reloading doesn't ask again.
-  function invited() { const m = location.hash.match(/^#join-([a-z0-9]{6})$/i); if (!m) return; wanted = tidy(m[1]); if (!good(wanted) || wanted === code) wanted = ''; history.replaceState(null, '', '/play#ride'); return true; }
+  function invited() { const m = location.hash.match(/^#join-([a-z0-9]{6})$/i); if (!m) return; wanted = tidy(m[1]); if (!good(wanted) || wanted === code) wanted = ''; history.replaceState(null, '', (globalThis.DEMO?.PATH||'/play')+'#ride'); return true; }
   invited(); addEventListener('hashchange', () => { if (invited() && wanted) setTimeout(show); });
   addEventListener('visibilitychange', () => { if (!document.hidden && code && (!ws || performance.now() - heard > 12000)) { tries = 0; const s = ws; ws = null; s?.close(); connect(); } }, true);
   addEventListener('DOMContentLoaded', () => { $('crew').onclick = show; });
