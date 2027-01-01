@@ -1022,7 +1022,7 @@ const page=k=>({note:()=>CALLS.pages[k].note(),html:()=>CALLS.pages[k].html(),wi
 const MENU={
   news:{title:'What’s new',show:()=>!!NEWS,note:()=>LIVE?`Version ${LIVE.version}`:'The newest update',html:()=>`<p>The newest things in the game, in a few slides.</p><button id="toNews" class="main">Show me</button>${LIVE?`<h3>Every version</h3><p>You are playing version ${LIVE.version}.</p>${LIVE.history()}`:''}`,
     wire:el=>{$('toNews').onclick=()=>handOver(showNews);el.querySelectorAll('[data-version]').forEach(b=>b.onclick=()=>handOver(was=>LIVE.show(+b.dataset.version,()=>{rideOptions('news');goOn=was;})));}},
-  academy:{title:'Lessons',note:()=>SCHOOL.on?'Leave or change lesson':'STEEZ! Academy',html:()=>`<p>Short lessons you ride yourself, from pushing off to your first rail.</p><a class="btn main" href="#learn" data-leave>All lessons</a>${SCHOOL.busy?'<a class="btn" href="#ride" data-leave>Leave the lesson and ride</a>':''}`},
+  academy:{title:'Lessons',note:()=>SCHOOL.on?'Leave or change lesson':'SWFT SNOW Academy',html:()=>`<p>Short lessons you ride yourself, from pushing off to your first rail.</p><a class="btn main" href="#learn" data-leave>All lessons</a>${SCHOOL.busy?'<a class="btn" href="#ride" data-leave>Leave the lesson and ride</a>':''}`},
   online:ONLINE.menu,
   pals:{...PALS.menu,show:()=>!SCHOOL.busy},
   share:{title:'Share',note:()=>'',html:()=>SHARING.html(),wire:el=>SHARING.wire(el)},

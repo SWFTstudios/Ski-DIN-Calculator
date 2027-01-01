@@ -13,7 +13,7 @@ const total=Math.max(120,+keep(localStorage,COUNT)||300);
 // The bar never goes back.
 function show(p){
   at=Math.max(at,Math.min(1,p));const n=Math.floor(at*100);if(n===shown)return;shown=n;
-  bar.style.setProperty('--p',at);bar.setAttribute('aria-valuenow',n);$('b').textContent=n+'%';
+  box.style.setProperty('--ride-progress',at);bar.style.setProperty('--p',at);bar.setAttribute('aria-valuenow',n);$('b').textContent=n+'%';
 }
 const within=k=>{const [a,b]=STAGES[stage];show(a+(b-a)*k);};
 const say=t=>{if($('p').textContent!==t)$('p').textContent=t;};

@@ -5,31 +5,33 @@
 (function(){function on(){if(/^#(signin=|join-|u-|t-|pov-)|^#(ride|tricks|me|replay|gear|setup|wardrobe|colors)$/i.test(location.hash)||/[?&]park=/.test(location.search)||navigator.standalone||matchMedia('(display-mode: standalone)').matches)location.replace('/play'+location.search+location.hash);}on();addEventListener('hashchange',on);})();
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>STEEZ! | The ski and snowboard simulator you ride and film</title>
-<meta name="description" content="Ride real mountains, land real tricks and cut your own ski film. A ski and snowboard simulator for riders and filmers that opens in your browser.">
-<meta name="theme-color" content="#0b0e0f"><link rel="icon" type="image/svg+xml" href="/media/mark.svg"><link rel="icon" type="image/png" sizes="96x96" href="favicon.png"><link rel="apple-touch-icon" href="icon.png">
-<meta property="og:title" content="STEEZ! Ride it. Film it. Make it yours."><meta property="og:description" content="A ski and snowboard simulator for riders and filmers. Opens in your browser."><meta property="og:type" content="website"><meta property="og:image" content="https://ski-din-calculator.elombe.workers.dev/media/thumb.jpg"><meta name="twitter:card" content="summary_large_image">
+<title>SWFT SNOW | Free 3D Ski &amp; Snowboard Simulator</title>
+<link rel="canonical" href="https://snow.swftstudios.com/">
+<meta property="og:url" content="https://snow.swftstudios.com/"><meta property="og:site_name" content="SWFT SNOW">
+<meta name="description" content="Play SWFT SNOW, a free 3D ski and snowboard simulator by SWFT Studios. Ride real mountain terrain, practice tricks and film your runs in your browser.">
+<meta name="theme-color" content="#0b0e0f"><link rel="icon" type="image/png" sizes="96x96" href="favicon.png"><link rel="apple-touch-icon" href="icon.png">
+<meta property="og:title" content="SWFT SNOW | Own the mountain."><meta property="og:description" content="A ski and snowboard simulator for riders and filmers. Opens in your browser."><meta property="og:type" content="website"><meta property="og:image" content="https://snow.swftstudios.com/media/open-wide.webp"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&family=Barlow+Condensed:ital,wght@1,800&family=Caveat+Brush&display=swap">
 <link rel="stylesheet" href="bar.css"><script src="lang.js"></script><script src="bar.js"></script><script src="stats.js"></script><link rel="stylesheet" href="home.css">
 </head><body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo" viewBox="0 0 461 119"><g fill="currentColor" transform="translate(29 2) skewX(-14)"><path d="M1 75H33V87Q33 93 41 93T49 86Q49 80 42 77L15 62Q1 54 1 34Q1 0 43 0Q82 0 82 32V39H50V30Q50 23 42 23T34 30Q34 35 41 39L68 54Q82 62 82 81Q82 115 40 115Q1 115 1 85Z"/><path d="M78 2H160V30H137V113H102V30H78Z"/><path d="M163 2H233V29H197V44H229V70H197V86H233V113H163Z"/><path d="M237 2H307V29H271V44H303V70H271V86H307V113H237Z"/><path d="M311 2H389V26L350 86H389V113H310V89L349 29H311Z"/><path d="M393 2H430L425 78H397ZM395 83H426V113H395Z"/></g></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo" viewBox="0 0 540 72"><g transform="translate(16 0) skewX(-12)" fill="currentColor"><path d="M10,0 54,0 54,16 19,16 19,26 44,26 54,36 54,62 44,72 0,72 0,56 35,56 35,46 10,46 0,36 0,10ZM58,0 76,0 79,43 88,0 104,0 112,43 116,0 134,0 124,72 103,72 96,38 89,72 68,72ZM138,0 186,0 186,17 158,17 158,29 182,29 182,46 158,46 158,72 138,72ZM190,0 244,0 244,18 227,18 227,72 207,72 207,18 190,18Z"/><path fill="var(--acc,#ceff29)" d="M276,0 320,0 320,16 285,16 285,26 310,26 320,36 320,62 310,72 266,72 266,56 301,56 301,46 276,46 266,36 266,10ZM325,0 345,0 364,37 364,0 382,0 382,72 363,72 343,35 343,72 325,72ZM397,0 434,0 444,10 444,62 434,72 397,72 387,62 387,10ZM407,17 407,55 424,55 424,17ZM448,0 466,0 469,43 478,0 494,0 502,43 506,0 524,0 514,72 493,72 486,38 479,72 458,72Z"/></g></symbol></svg>
 <a class="skip" href="#learn">Skip to the trick lesson</a>
 <app-bar></app-bar>
-<header id="top"><a href="#top" class="logo" aria-label="STEEZ! home"><svg aria-hidden="true"><use href="#logo"/></svg></a>
+<header id="top"><a href="#top" class="logo" aria-label="SWFT SNOW home"><svg aria-hidden="true"><use href="#logo"/></svg></a>
 <a class="btn" href="/play#ride"><span data-play>Play now</span></a></header>
 <main>
 <section class="flight" id="flight" aria-label="A flight through the game">
 <div class="stage"><picture><source media="(max-width:760px),(max-aspect-ratio:1/1)" srcset="/media/open-tall.webp"><img id="poster" src="/media/open-wide.webp" alt="In the game: a floodlit snowpark at night, seen from the air" width="1280" height="720" fetchpriority="high"></picture>
   <canvas id="sky" aria-hidden="true"></canvas><div class="shade" aria-hidden="true"></div>
-  <div class="say3d first" data-in="-1" data-out=".07"><h1><svg role="img" aria-label="STEEZ!"><use href="#logo"/></svg></h1><p class="big">The ski and snowboard simulator. Ride it. Film it. Make it yours.</p>
-    <div class="actions"><a class="btn big" href="/play#ride"><span data-play>Play now</span></a><button class="plain" id="how">How to play</button></div><p class="small">Opens in your browser. No download.</p></div>
+  <div class="say3d first" data-in="-1" data-out=".07"><p class="discipline">Ski &amp; Snowboard Simulator</p><h1 aria-label="SWFT SNOW"><svg aria-hidden="true"><use href="#logo"/></svg></h1><p class="big">Own the mountain.</p>
+    <div class="actions"><a class="btn big" href="/play#ride"><span data-play>Play free</span></a><button class="plain" id="how">How to play</button></div><p class="small">Play in your browser. No download required.</p></div>
   <p class="pen cue" id="cue" aria-hidden="true">Scroll to drop in</p>
   <p class="say3d low" data-in=".15" data-out=".27"><b>Send it.</b></p>
   <p class="say3d split" data-in=".315" data-out=".44"><b>Freeze</b><b>it.</b><span>Stop any trick and look at it from every side.</span></p>
   <p class="say3d low" data-in=".48" data-out=".55"><b>Get in closer.</b></p>
   <p class="say3d high long" data-in=".665" data-out=".75"><b>Pick a mountain.</b><span>Real ones, at their real size.</span></p>
-  <div class="desk" id="film"><div class="deskhead"><h2>Now make the movie.</h2></div>
+  <div class="desk" id="film"><div class="deskhead"><h2>Film your line.</h2></div>
     <div class="screen" id="screen"><canvas id="monitor" width="800" height="450" role="img" aria-label="In the game’s film editor: one skier’s jump, filmed six ways"></canvas></div>
     <div class="shots" id="shots" role="group" aria-label="Camera and look"></div>
     <div class="line" aria-hidden="true"><div id="cuts"></div><i id="head"></i></div>
@@ -49,7 +51,7 @@
 <section id="sides" class="sides"><a href="/play#ride" class="side" style="--pic:url(/media/still-wide.webp)"><div><p class="pen">For riders</p><h2>Ride it.</h2><p>307 tricks. Real jump physics. Learn it here, then take it to the snow.</p><span class="go">Drop in</span></div></a>
   <a href="/play#ride" class="side" style="--pic:url(/media/vhs.webp);--at:50% 100%/auto 118%"><div><p class="pen">For filmers</p><h2>Film it.</h2><p>Every run records itself. Pick your angles, cut it, and make your own ski film.</p><span class="go">Start filming</span></div></a></section>
 
-<section id="learn" class="dark"><div class="intro"><div><p class="pen">Style + ease</p><h2>Grow your trick bag.</h2></div>
+<section id="learn" class="dark"><div class="intro"><div><p class="pen">Style + ease</p><h2>Build your trick bag.</h2></div>
   <p>Grab the rider and pull them through the trick. All 307 tricks work like this.</p></div>
   <div class="bench">
     <div class="picks"><div class="tabs" role="group" aria-label="Sport"><button data-sport="ski" aria-pressed="true">Ski</button><button data-sport="board" aria-pressed="false">Snowboard</button></div><div id="tricks" role="group" aria-label="Trick"></div></div>
@@ -61,7 +63,7 @@
   </div></section>
 
 <section id="train" class="eyes"><img src="/media/eyes-175.webp" alt="" width="1600" height="900" loading="lazy"><svg viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"><path fill-rule="evenodd" d="M-5-5H1605V905H-5ZM210 40C480 4 1120 4 1390 40C1530 60 1580 170 1580 380C1580 660 1500 850 1270 866C1110 876 1010 850 930 770C880 720 840 690 800 690C760 690 720 720 670 770C590 850 490 876 330 866C100 850 20 660 20 380C20 170 70 60 210 40Z"/></svg>
-  <div><p class="pen">Where this is going</p><h2>Train like an Olympian. In your bedroom.</h2><a class="btn" href="/train.html"><span>For athletes and coaches</span></a></div></section>
+  <div><p class="pen">Where this is going</p><h2>Study every rotation.</h2><a class="btn" href="/train.html"><span>For athletes and coaches</span></a></div></section>
 
 <section id="films" class="dark"><div class="intro"><div><p class="pen">Fresh from the hill</p><h2>Watch the films.</h2></div>
   <p>Nine short clips. All of it was ridden and filmed in the game, so you can shoot the same.</p></div>
@@ -72,12 +74,13 @@
   <div><h2>Bring your crew.</h2><p>Up to eight friends on the same mountain, live. Send one link and drop in together.</p><p class="soon"><b>Coming next:</b> storyboard a film together and cut it as a crew.</p><p class="acts"><a class="btn" href="/play#ride"><span>Ride with friends</span></a><button class="hear" type="button" aria-pressed="false" hidden>Sound off</button></p></div></section>
 
 <section id="faq" class="dark"><h2>Quick answers.</h2><div>
+  <details><summary>What is SWFT SNOW?</summary><p>SWFT SNOW is a free 3D ski and snowboard simulator by SWFT Studios. Ride mountain terrain, study tricks from different angles and edit your runs into films.</p></details>
   <details><summary>Do I need an app or an account?</summary><p>No. Open it in the browser on your phone, tablet or computer and ride. Make an account only if you want your rider and progress on more than one device.</p></details>
   <details><summary>Can I use a controller?</summary><p>Yes. PlayStation, Xbox and most other controllers work, and so do a keyboard and touch.</p></details>
   <details><summary>Will this help me on snow?</summary><p>It helps you study. You can rehearse the order of a trick, where to look and when to let go of a grab, and get a feel for how speed changes a jump. Landing it here doesn’t mean you’re ready to do it on snow. Start small, wear a helmet, and learn new tricks with a coach or instructor.</p></details>
-  <details><summary>Which mountains are real?</summary><p>Runs at Tremblant, Park City, Killington, Breckenridge and Ruka use measured ground. The jumps and rails on them are ours. STEEZ! isn’t made by or connected to any of these resorts.</p></details>
+  <details><summary>Which mountains are real?</summary><p>Runs at Tremblant, Park City, Killington, Breckenridge and Ruka use measured ground. The jumps and rails on them are ours. SWFT SNOW isn’t made by or connected to any of these resorts.</p></details>
 </div></section>
-<section class="last" id="go"><picture><source media="(max-width:760px),(max-aspect-ratio:1/1)" srcset="/media/day-tall.webp"><img src="/media/day-wide.webp" alt="" width="1280" height="720" loading="lazy"></picture><div><h2>Your turn.</h2><a class="btn big" href="/play#ride"><span data-play>Play now</span></a></div></section>
+<section class="last" id="go"><picture><source media="(max-width:760px),(max-aspect-ratio:1/1)" srcset="/media/day-tall.webp"><img src="/media/day-wide.webp" alt="" width="1280" height="720" loading="lazy"></picture><div><h2>Drop in.</h2><a class="btn big" href="/play#ride"><span data-play>Play now</span></a></div></section>
 </main>
 <footer><a href="#top" class="logo" aria-label="Back to top"><svg aria-hidden="true"><use href="#logo"/></svg></a><p><a href="#film">Film</a><a href="#feel">Physics</a><a href="#films">Watch</a><a href="#learn">Learn</a><a href="#train">Train</a><a href="#crew">Crew</a></p><p><a href="/play#tricks">Trick library</a><a href="/play#setup">Ski DIN calculator</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></p><p>Made by <a href="https://swftstudios.com/" target="_blank" rel="noopener">SWFT Studios</a></p><p class="small">Trail lines © OpenStreetMap contributors. Terrain: USGS, Natural Resources Canada (Open Government Licence – Canada), ArcticDEM by the Polar Geospatial Center (CC BY 4.0). Mountains on the horizon: 3DEP, GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey; ETOPO1 by NOAA; Canada as above; Europe produced using Copernicus data and information funded by the European Union – EU-DEM layers.</p><p class="small">Snow steps in the films: <a href="https://commons.wikimedia.org/wiki/File:Walking_through_snow.mp3" target="_blank" rel="noopener">“Walking through snow” by Lukas Beck</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) and <a href="https://commons.wikimedia.org/wiki/File:Crunchy_Snow_Walking_Sound_Effect_-_Human_Sounds.opus" target="_blank" rel="noopener">“Crunchy Snow Walking Sound Effect” by Free Sounds Library</a> (<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>), via Wikimedia Commons, cut, filtered and mixed.</p></footer>
 <dialog id="guide" aria-labelledby="guideTitle"><h2 id="guideTitle">How to play</h2>

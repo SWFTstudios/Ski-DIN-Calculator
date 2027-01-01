@@ -40,7 +40,7 @@ const makeCloud = app => {
     if (image) data = await (await blobOf(await app.photo(data, c.type, 2048, .85).catch(() => { throw err('type'); }))).arrayBuffer(); else try { STRIP(data); } catch { throw err('type'); }
     const name = app.name(c), s = await ask('POST', 'clips', { id: c.id, trick: c.trick, kind: c.kind, at: c.at, type: image ? 'image/jpeg' : 'video/mp4', size: data.byteLength });
     if (!s.ready) {
-      await parts(c.id, data, s, me, p => say(`Backing up ${name}, ${Math.round(p * 100)}%. Keep STEEZ! open.`));
+      await parts(c.id, data, s, me, p => say(`Backing up ${name}, ${Math.round(p * 100)}%. Keep SWFT SNOW open.`));
       if (c.thumb) await put(`clips/${c.id}/thumb`, await blobOf(c.thumb)).catch(() => {});
       const now = app.clips().find(x => x.id === c.id); if (!now || user() !== me) { if (!now) await app.call('DELETE', 'clips/' + c.id); throw err('user'); }
       await ask('POST', `clips/${c.id}/done`, { shown: !!now.show, pals: !!now.pals });
