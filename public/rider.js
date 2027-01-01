@@ -28,6 +28,7 @@ import { weight, chase, pendulum, edge, handle } from './flow.js';
 import { glide, through, melt } from './fluid.js';
 import { handOf } from './takeoff.js';
 import { skiBend } from './recoil.js';
+import { place as spotOn } from './habits.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), rad = d => d * Math.PI / 180;
 import { APART, build, feel as rides, fromTag } from './shapes.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -491,6 +492,7 @@ export function makeRider(o) {
   // Going over something, a leg folded up close to the hips has its knee out to the side, and ahead of you too when it comes through in a vault (`over`).
   const kneeAt = V(), swungKnee = (h, an, s, fold, over = 0) => { const far = kneeAt.subVectors(an, h).length() / (L.thigh + L.shin * .82), f = fold * ease((.92 - far) / .4); kneeAt.normalize(); return kneeAt.set(s * (.16 + mix(.9, .25, over) * f), kneeAt.z * (1 - f) + .1 + mix(.25, .38, over) * f, Math.max(.05, -kneeAt.y) * (1 - f) + mix(.35, .65, over) * f).normalize(); };
   // While someone pushes themselves up, a knee or elbow goes round to its new side instead of flicking across: `a` to `b` is the limb it bends.
+  const lofty_ = (d, out) => ease((d.y / (d.length() || 1) + .55) / .95) * (1 - ease((d.dot(out) / (d.length() || 1) - .45) / .4)); // how far up a hand is, for an elbow that goes out to the side
   const bows = [0, 1, 2, 3].map(() => ({ at: V(), k: 0 })), axisL = V(), offL = V(), turning = (n, put, a, b, hint) => { const m = bows[n], k = put?.bend || 0; if (!k) { m.k = 0; return hint; }
     axisL.subVectors(b, a).normalize(); hint.addScaledVector(axisL, -hint.dot(axisL)).normalize(); m.at.addScaledVector(axisL, -m.at.dot(axisL));
     if (k < 1 && m.k && Math.abs(m.k - k) < .3 && m.at.lengthSq() > 1e-4) { m.at.normalize(); const far = Math.atan2(offL.crossVectors(m.at, hint).dot(axisL), m.at.dot(hint)), most = 5 * Math.abs(k - m.k) + .02; hint.copy(m.at).applyAxisAngle(axisL, clamp(far, -most, most)); }
@@ -943,6 +945,13 @@ export function makeRider(o) {
         if (loose_.behind > .001) { const b = at(s * .02 * H, L.torso * (.1 + s * .015), -(.122 + s * .01) * H); add(loose_.behind, b.x, b.y, b.z); }
         to.lerp(spot, loose_.w * (1 - K));
       }
+      // Something small to do with this hand (habits.js): the goggles, a cuff, a knee, a fist in the air.
+      const own = p.habit?.[i]; if (own) {
+        if (own.w > .002) { const v = spotOn([own.x, own.y, own.z], s, leanA, twist), m = at(0, L.sho, 0); to.lerp(swingD.set(m.x + v[0] * H, m.y + v[1] * H, m.z + v[2] * H), own.w * (1 - K)); }
+        if (own.knee > .002) { const h_ = hipJoint(i), k_ = knees[i]; swingB.subVectors(k_, h_).normalize(); swingA.set(s * .25, .8, .5); swingA.addScaledVector(swingB, -swingA.dot(swingB)).normalize(); to.lerp(swingD.copy(h_).lerp(k_, .92).addScaledVector(swingA, .07 * H), own.knee * (1 - K)); }
+        if (own.boot > .002) to.lerp(swingD.copy(boots[i].position).add(swingB.set(s * .07 * H, .2 * H, .04 * H)), own.boot * (1 - K));
+        to.x += (s * own.sx * Math.cos(twist) + own.sz * Math.sin(twist)) * H * (1 - K); to.y += own.sy * H * (1 - K); to.z += (own.sz * Math.cos(twist) - s * own.sx * Math.sin(twist)) * H * (1 - K);
+      }
       const plant = p.plant ? p.plant[i] : 0; if (plant) to.addScaledVector(at(s * .02 * H, .01 * H, .11 * H).sub(hip), plant);
       const work = strokes?.[i], planted_ = work ? work.on * p.push * (1 - back_) : 0, tall_ = H / 1.78; // poling.js says where the hand and the tip are
       if (p.push) {
@@ -978,6 +987,8 @@ export function makeRider(o) {
       const met = put?.meet?.[i], join_ = met ? met.w * (1 - busy[i]) : 0, own_ = met && to.clone();
       const meeting = turned => swingC.copy(met.fist ? meetAt[i].fist : meetAt[i].palm).applyQuaternion(turned).negate().add(met.at).sub(own_).multiplyScalar(join_).add(own_);
       if (met) to.copy(meeting(met.turn));
+      // On its way up to the face a hand goes round the front of its own shoulder, not through it.
+      if (p.lofty && !busy[i]) { const v = swingB.subVectors(to, shoulder(s, to)).divideScalar(H), near_ = Math.exp(-v.lengthSq() / .0081) * (1 - ease((v.y - .01) / .07)) * (1 - K); if (near_ > .002) to.addScaledVector(swingC.set(s * .45, 0, 1).applyQuaternion(torso.quaternion), .13 * H * near_); }
       if (held[i]) to.lerp(reach(shoulder(s, to), to, arm), 1 - glide((through(K) - .3) / .58)); // the arm is only so long, and it leaves that end smoothly
       if (live) { const l = swingA.copy(to).sub(torso.position).applyQuaternion(chestTurn), m = melts[i].hand.follow(l.x, l.y, l.z, tick, true), let_ = (1 - planted_) * (1 - join_) * (1 - busy[i]) * (boom ? 1 - boom.k[i] : 1) * (held[i] ? 1 - glide((through(K) - .3) / .58) : 1) * (bearer < 0 ? 1 : 1 - gripK[i]); to.add(swingA.set(m[0], m[1], m[2]).applyQuaternion(torso.quaternion).multiplyScalar(let_)); }
       to.addScaledVector(o.hand[i], free * (1 - planted_) * (1 - join_)); const sh = shoulder(s, to), taking = held[i] ? glide((through(K) - .3) / .58) * (1 - busy[i]) : 0, boomed = boom ? boom.k[i] * (boom.way === 'high' ? 1 : 0) : 0;
@@ -985,7 +996,7 @@ export function makeRider(o) {
       const edge = to.clone(), back = to_ => to_.copy(edge).sub(swingC.set(s * EDGE[0] * H, EDGE[1] * H, EDGE[2] * H).applyQuaternion(claspQ).multiplyScalar(taking)); let e;
       if (taking && clasp(s, swingC.subVectors(to, sh).normalize().clone())) back(to);
       for (let tries = taking || met ? 4 : 1; tries--;) {
-      to = reach(sh, to, arm); const bent = turning(2 + i, put, sh, to, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), Math.max(K, busy[i])).lerp(swingC.set(s * .8, -.75, -.1), boomed).add(swingD.subVectors(to, sh).normalize().set(0, -swingD.z, swingD.y).multiplyScalar(.9 * clamp(1 - 2 * swingD.y) + 1.6 * free * clamp(swingD.y * 2))).lerp(loose_ ? swingC.set(s * (.3 * loose_.hang + .2 * loose_.square + .75 * loose_.thigh + 1.3 * loose_.behind), -.25 * loose_.hang - loose_.square - .4 * loose_.thigh - .15 * loose_.behind, -loose_.hang - .35 * loose_.square - .55 * loose_.thigh - .35 * loose_.behind) : swingC, loose_ ? loose_.w * (1 - K) : 0).lerp(swingC.set(s * .25, .3, -.8), out).lerp(put?.bend ? toward(put.elbows[i], sh, to, -.035) : swingC, put?.bend || 0).lerp(swingC.set(s * 1.2, -.05, -.45), bearer < 0 ? 0 : .8 * gripK[i])).addScaledVector(o.elbow[i], free * Math.min(7, .2 / (o.elbow[i].length() || 1)));
+      to = reach(sh, to, arm); const bent = turning(2 + i, put, sh, to, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), Math.max(K, busy[i])).lerp(swingC.set(s * .8, -.75, -.1), boomed).add(swingD.subVectors(to, sh).normalize().set(0, -swingD.z, swingD.y).multiplyScalar(.9 * clamp(1 - 2 * swingD.y) + 1.6 * free * clamp(swingD.y * 2))).lerp(loose_ ? swingC.set(s * (.3 * loose_.hang + .2 * loose_.square + .75 * loose_.thigh + 1.3 * loose_.behind), -.25 * loose_.hang - loose_.square - .4 * loose_.thigh - .15 * loose_.behind, -loose_.hang - .35 * loose_.square - .55 * loose_.thigh - .35 * loose_.behind) : swingC, loose_ ? loose_.w * (1 - K) : 0).lerp(swingC.set(s * .25, .3, -.8), out).lerp(put?.bend ? toward(put.elbows[i], sh, to, -.035) : swingC, put?.bend || 0).lerp(swingC.set(s * 1.2, -.05, -.45), bearer < 0 ? 0 : .8 * gripK[i])).lerp(swingC.set(s * .95, -.4, -.12).applyQuaternion(torso.quaternion), p.lofty ? p.lofty * lofty_(swingD.subVectors(to, sh), swingA.set(s, 0, 0).applyQuaternion(torso.quaternion)) * (1 - K) * (1 - busy[i]) : 0).addScaledVector(o.elbow[i], free * Math.min(7, .2 / (o.elbow[i].length() || 1)));
       if (held[i] && tick) steady(i, sh, to, bent, !tries); else if (!tries) elbowWas[i].on = 0;
       e = joint(sh, to, L.up, L.fore, bent); if (bearer >= 0 && gripK[i] > .01) e = clearOfGear(i, sh, to, e, bent); if (!(p.pocket > .5) && (p.foot || !(put?.bend > .999))) e = clearOfBody(i, sh, to = to.clone(), e, bent, (1 - taking) * (loose_ ? 1 - loose_.w * (.9 * loose_.behind + .7 * loose_.thigh) : 1) * (1 - (p.hands?.[i]?.w || 0)) * (1 - (put?.hold || 0)) * (bearer < 0 ? 1 : 1 - gripK[i]) * (met ? 1 - join_ : 1), slack ? 1 : 0, !tries); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1); 
       /* The upper arm swings without twisting. The turn toward the elbow is then shared down the arm and never goes past what a sleeve

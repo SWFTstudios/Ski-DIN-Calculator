@@ -6,11 +6,11 @@ import {drift} from './alive.js';
 import {follow} from './fluid.js';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), ease=x=>{x=clamp(x);return x*x*(3-2*x);};
 export const EASY={chill:0,clasp:0,calm:0}; // chill: arms let go, clasp: hands behind the back, calm: seconds since you last asked for anything
-const WAIT=.7, FOLD=4.5, STAY=12, REST=6; // seconds: before the arms drop, before the hands go behind, how long they stay there, and down again in between
+const WAIT=.7, FOLD=4.5, STAY=7, REST=9; // seconds: before the arms drop, before the hands go behind, how long they stay there, and down again in between
 export function calmDown(p,dt){
   const quiet=p.surface==='snow'&&!p.rail&&!p.foot&&!p.tumble&&!p.fix&&!p.held&&!p.low&&!p.windup&&!(p.down>0)&&!(p.wallHold>0)&&Math.abs(p.gas||0)<.06&&Math.abs(p.move||0)<.06&&Math.abs(p.edge)<.22&&Math.abs(p.slash||0)<.12&&!(p.crouch>.25)&&!(p.shock>.3);
   p.calm=quiet?(p.calm||0)+dt:0;
-  const back=p.calm>FOLD&&(p.calm-FOLD)%(STAY+REST)<STAY&&p.v<18, to=(k,v,up,down)=>{const x=p[k]||0, n=x+(v-x)*(1-Math.exp(-dt*(v>x?up:down)));p[k]=n<.001?0:n;};
+  const back=p.calm>FOLD&&(p.calm-FOLD)%(STAY+REST)<STAY&&p.v<18&&(!p.idle||p.clasp>.5), to=(k,v,up,down)=>{const x=p[k]||0, n=x+(v-x)*(1-Math.exp(-dt*(v>x?up:down)));p[k]=n<.001?0:n;};
   to('chill',p.calm>WAIT?1:0,2.4,6);to('clasp',back?1:0,2.6,7);
 }
 /* `free` is 1 when no hand is needed, `deep` how far over in a turn, `back` riding backwards, `poles` whether the hands carry any. Backwards on skis one arm opens with the shoulder you look over, so most of this stays out of it. */
