@@ -15,6 +15,7 @@
 //   as in library.html. `on` is the feature's name (or metres down the trail), `lead` how many seconds before it the move takes over, `v` the speed there,
 //   and `drive` in one of them is what the player does from its landing on. A friend can have a line too.
 //   friends:[{ds, x, board, kit, wear, late, drive}] ride along, ds metres ahead or behind. drive:1 has them ride the same moves, `late` seconds after.
+//   pro:'hype' films one of the edits cut to music (procut.js), with its words, and proSecs, proSeed and shape:'wide' as in the editor. sound:1 puts the music in too.
 //   sound:1 also writes sound.wav: what the ride sounds like (sound.js), in time with the pictures of an edit, slow motion included.
 //   EARS=<folder> takes the sound from the public/ of another version of the game.
 //   marks:1 also writes marks.json, one line per picture of an edit: where the rider's joints are in it (shares of its width and height), and what the
@@ -22,8 +23,8 @@
 //   find:true only looks for tricks: it writes one still of each, taken at its best moment, and prints when they happen.
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=path.join(__dirname,'../../public'), [,,out,raw]=process.argv, job={w:1280,h:720,fps:24,secs:3,rate:1,cam:'side',size:0,seed:7919,pace:17,start:4,ride:45,slices:3,bag:[{spin:1,grab:2}],...JSON.parse(raw)};
-const page=`<!doctype html><body style="margin:0;background:#000"><canvas id="c" style="position:fixed;inset:0;width:100%;height:100%"></canvas>
-<script src="/kiosk.js"></script><script src="/lodge.js"></script><script src="/wardrobe.js"></script><script src="/actioncam.js"></script><script src="/tricks.js"></script><script src="/angles.js"></script><script src="/filmers.js"></script><script src="/looks.js"></script><script src="/studio.js"></script><script type="module">
+const page=`<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Barlow+Condensed:ital,wght@1,800&family=Caveat+Brush&display=swap"><body style="margin:0;background:#000"><canvas id="c" style="position:fixed;inset:0;width:100%;height:100%"></canvas>
+<script src="/kiosk.js"></script><script src="/lodge.js"></script><script src="/wardrobe.js"></script><script src="/actioncam.js"></script><script src="/tricks.js"></script><script src="/angles.js"></script><script src="/filmers.js"></script><script src="/looks.js"></script><script src="/callouts.js"></script><script src="/soundtrack.js"></script><script src="/studio.js"></script><script src="/procut.js"></script><script type="module">
 import {makeWorld} from '/world.js';import {spawn,advance,pilot,loadPad,release} from '/freeride.js';import {makeCourse,RUNS,loadRun} from '/course.js';import {makeTape} from '/replay.js';import {fetchCloth} from '/tailor.js';import {MOVES} from '/movelist.js';
 const J=${JSON.stringify(job)};let dice=J.seed;const real=Math.random;const roll=()=>(dice=dice*16807%2147483647)/2147483647;
 await loadRun(J.run);await fetchCloth();
@@ -63,13 +64,16 @@ let last=null;
 window.shoot=(src,cam=J.cam,open=0)=>{const first=last===null||Math.abs(src-last)>.5,dt=first?0:src-last,n=first?1:J.slices;
   for(let i=1;i<=n;i++){want={open:first?0:dt/2/n,exporting:true,src:first?src:last+dt/2+dt/2*i/n,dt:first?0:i===1?dt/2+dt/2/n:dt/2/n,cut:first,cam:cam.split(':')[0],filmer:cam.includes(':')?{who:cam.split(':')[1],...J.filmer}:J.filmer,angle:{id:cam.split(':')[1],...J.angle},look:J.look||{a:0,e:0},size:J.size,film,shot:J.shot||null};W.shoot(want.dt);g.globalAlpha=1/i;g.drawImage(canvas,0,0,J.w,J.h);}
   last=src;g.globalAlpha=1;return flat.toDataURL('image/jpeg',.93);};
-if(J.mix||J.clips){
-  const e=J.mix?EDIT.mix({clips:[],title:''},J.mix,tricks,take.length,true):{clips:J.clips,lamp:!!J.lamp,fx:J.fx};LOOKS.tidy(e);for(const c of e.clips){c.rate??=1;c.look??=[0,0];if(c.cam==='angle')c.angle=ANGLES.tidy(c.angle);}
+if(J.mix||J.clips||J.pro){
+  const calls=J.pro?CALLOUTS.read(take,tricks,(b,id)=>W.grab(b,id)):[];
+  const e=J.pro?{clips:[],title:'',shape:J.shape||'tall'}:J.mix?EDIT.mix({clips:[],title:''},J.mix,tricks,take.length,true):{clips:J.clips,lamp:!!J.lamp,fx:J.fx};if(J.pro){PROCUT.make(e,J.pro,tricks,take.length,{secs:J.proSecs||15,seed:J.proSeed||0,shape:e.shape,fell:k=>calls.some(c=>c.fell&&Math.abs(c.off-k.off)<.02)});await Promise.all(['italic 800 40px "Barlow Condensed"','600 40px Archivo','400 40px "Caveat Brush"'].map(f=>document.fonts.load(f)));}
+  LOOKS.tidy(e);if(J.pro)PROCUT.tidy(e);const names=J.pro?PROCUT.tags(e,calls):[],words=document.createElement('canvas');words.width=J.w;words.height=J.h;for(const c of e.clips){c.rate??=1;c.look??=[0,0];if(c.cam==='angle')c.angle=ANGLES.tidy(c.angle);}
   const done=makeLooks(document.createElement('canvas'));film.lamp=e.lamp?1:0;film.grade=e.grade||'natural';film.soft=!!e.soft;let was=-1,at=-9;
   window.edit=e;window.total=EDIT.length(e);
   window.frame=(t,dtOut)=>{const {i,src}=EDIT.at(e,t),c=e.clips[i],cut=i!==was||Math.abs(t-at)>.2,pace=EDIT.pace(c,src),dt=cut?0:dtOut*pace,n=cut?1:J.slices;
     for(let k=1;k<=n;k++){want={open:cut?0:dt/2/n,exporting:true,src:cut?src:src-dt/2+dt/2*k/n,dt:cut?0:k===1?dt/2+dt/2/n:dt/2/n,cut,cam:c.cam,angle:c.angle,filmer:c.filmer,look:c.look,size:c.size||0,shake:c.shake,spot:c.spot||null,film,shot:c.shot||null};W.shoot(want.dt);if(cut&&friends.length)W.shoot(0);g.globalAlpha=1/k;g.drawImage(canvas,0,0,J.w,J.h);}
-    g.globalAlpha=1;was=i;at=t;done.canvas.width=J.w;done.canvas.height=J.h;const ok=done.draw(flat,null,J.w,J.h,{look:LOOKS.of(e,c),amount:1,time:t,push:LOOKS.push(EDIT.going(e,t))});return (ok?done.canvas:flat).toDataURL('image/jpeg',.94);};
+    g.globalAlpha=1;was=i;at=t;done.canvas.width=J.w;done.canvas.height=J.h;if(J.pro){const x=words.getContext('2d');x.clearRect(0,0,J.w,J.h);PROCUT.draw(x,J.w,J.h,e,t,names);}
+    const ok=done.draw(flat,J.pro?words:null,J.w,J.h,{look:LOOKS.of(e,c),amount:1,time:t,tune:LOOKS.tuned(e)?e.tune:null,push:LOOKS.push([...EDIT.going(e,t),...PROCUT.going(e,t)])});if(!ok&&J.pro)g.drawImage(words,0,0);return (ok?done.canvas:flat).toDataURL('image/jpeg',.94);};
 }
 /* What a coach would measure, at the last picture drawn. */
 const {makePlayer:reader}=await import('/replay.js'),reads=reader(take.me),held=spawn(c,0,0);
@@ -79,12 +83,14 @@ window.marks=t=>{const src=EDIT.at(window.edit,t).src;reads(held,src,c);const {j
 /* The sound of the edit, made without playing it. Every moment is read from the same recording as the pictures. */
 window.sound=async(from,to)=>{
   const {makeDesk,mix,events,keep,snowUnder}=await import('/ears/sound.js'),foley=await import('/ears/foley.js').catch(()=>null),{makePlayer}=await import('/replay.js');
-  const rate=48000,e=window.edit,ctx=new OfflineAudioContext(2,Math.ceil((to-from)*rate),rate);if(foley)await foley.load(ctx,'/ears/foley.mp3');const desk=makeDesk(ctx),play=makePlayer(take.me),q=spawn(c,0,0),step=1/60;let was=null,i=-1,at=-1;
+  const rate=48000,e=window.edit,ctx=new OfflineAudioContext(2,Math.ceil((to-from)*rate),rate);if(foley)await foley.load(ctx,'/ears/foley.mp3');const song=PROCUT.on(e)?await SOUNDTRACK.ready(e.music):null,ride=ctx.createGain();ride.gain.value=song?e.music.ride:1;ride.connect(ctx.destination);if(song)SOUNDTRACK.lay(ctx,ctx.destination,song,{drop:PROCUT.drop(e),total:window.total,level:e.music.level},from,0);
+  const desk=makeDesk(ctx,ride),play=makePlayer(take.me),q=spawn(c,0,0),step=1/60;let was=null,i=-1,at=-1;
   const near=friends.length?.16:0;q.board=!!J.board;desk.level(1.1,0,.03);
   for(let t=from;t<to;t+=step){const o=EDIT.at(e,t),k=e.clips[o.i],pace=EDIT.pace(k,o.src),cut=o.i!==i||Math.abs(o.src-at)>.4;i=o.i;at=o.src;play(q,o.src,c);
     const env={rate:Math.min(1,pace),down:q.s/c.finish,off:Math.abs(q.x)-c.half(q.s),soft:c.snow?.(q.s,q.x),indoor:false,inside:false,cut,snow:'packed',woods:.5,other:near?{near:near*Math.min(1,q.v/12),pan:Math.sin(t*.7)*.6}:null};
     desk.set(mix(q,env),t-from,step,env.rate);if(cut)was=null;for(const [n,g,more] of events(was,q))desk.hit(n,g,{...snowUnder(q,env),...more},t-from+.005);was=keep(q);}
-  desk.level(0,to-from-.06,.02);const b=await ctx.startRendering(),L=b.getChannelData(0),R=b.getChannelData(1),pcm=new Int16Array(L.length*2);for(let n=0;n<L.length;n++){pcm[2*n]=Math.max(-1,Math.min(1,L[n]))*32767;pcm[2*n+1]=Math.max(-1,Math.min(1,R[n]))*32767;}
+  desk.level(0,to-from-.06,.02);const b=await ctx.startRendering(),L=b.getChannelData(0),R=b.getChannelData(1);let top=.97;for(const d of [L,R])for(const v of d)top=Math.max(top,Math.abs(v));if(top>.97)for(const d of [L,R])for(let n=0;n<d.length;n++)d[n]*=.97/top;
+  const pcm=new Int16Array(L.length*2);for(let n=0;n<L.length;n++){pcm[2*n]=Math.max(-1,Math.min(1,L[n]))*32767;pcm[2*n+1]=Math.max(-1,Math.min(1,R[n]))*32767;}
   const u=new Uint8Array(pcm.buffer);let x='';for(let n=0;n<u.length;n+=32768)x+=String.fromCharCode(...u.subarray(n,n+32768));return btoa(x);
 };
 window.reset=()=>{last=null;};window.tricks=tricks;window.len=take.length;window.ready=true;
@@ -104,7 +110,7 @@ http.createServer((q,r)=>{const u=q.url.split('?')[0];if(u==='/'){r.setHeader('c
   if(job.lesson){for(let i=0;i<job.frames;i++)save(String(i).padStart(4,'0')+'.jpg',await p.evaluate(d=>window.shoot(d),job.lo+(job.hi-job.lo)*i/(job.frames-1)));}
   else if(job.find){const T=job.times?job.times.map(t=>({off:t,best:t,land:t,name:'at'})):await p.evaluate('window.tricks.map(t=>({off:t.off,best:t.best,land:t.land,rail:t.rail,name:t.name}))');console.log('length',await p.evaluate('window.len'),JSON.stringify(await p.evaluate('window.said')),'fell',await p.evaluate('window.fell||0'));
     for(const [i,t] of T.entries()){console.log(i,t.name,t.rail?'rail':'',t.off.toFixed(1),t.best.toFixed(2),t.land.toFixed(1));for(const cam of job.cams||[job.cam]){await p.evaluate(()=>window.reset());save(`${String(i).padStart(2,'0')}-${cam.replace(':','-')}.jpg`,await p.evaluate(([t,c])=>window.shoot(t,c),[t.best,cam]));}}}
-  else if(job.mix||job.clips){const total=await p.evaluate('window.total'),[a,z]=job.only||[0,total];console.log('said',JSON.stringify(await p.evaluate('window.said')),'fell',await p.evaluate('window.fell||0'));console.log('film',total.toFixed(1),JSON.stringify(await p.evaluate('window.edit.clips.map(c=>[+c.from.toFixed(1),+c.to.toFixed(1),c.angle?.id||c.cam,c.fx||"",(c.hits||[]).map(h=>h.kind).join()])')));
+  else if(job.mix||job.clips||job.pro){const total=await p.evaluate('window.total'),[a,z]=job.only||[0,total];console.log('said',JSON.stringify(await p.evaluate('window.said')),'fell',await p.evaluate('window.fell||0'));if(job.pro)console.log('cuts',JSON.stringify(await p.evaluate('let n=0;window.edit.clips.map(c=>+(n+=EDIT.span(c)).toFixed(3))')));console.log('film',total.toFixed(1),JSON.stringify(await p.evaluate('window.edit.clips.map(c=>[+c.from.toFixed(1),+c.to.toFixed(1),c.angle?.id||c.cam,c.fx||"",(c.hits||[]).map(h=>h.kind).join()])')));
     const n=Math.round((Math.min(z,total)-a)*job.fps),t0=Date.now(),step=job.step||1,marks=[];for(let i=0;i<n;i+=step){save(String(i).padStart(4,'0')+'.jpg',await p.evaluate(([t,d])=>window.frame(t,d),[a+i/job.fps,1/job.fps]));if(job.marks)marks.push({i,...await p.evaluate(t=>window.marks(t),a+i/job.fps)});}if(job.marks)fs.writeFileSync(path.join(out,'marks.json'),JSON.stringify(marks));console.log('sec/frame',((Date.now()-t0)/1000/Math.ceil(n/step)).toFixed(2));
     if(job.sound){const pcm=Buffer.from(await p.evaluate(([a,z])=>window.sound(a,z),[a,Math.min(z,total)]),'base64'),h=Buffer.alloc(44);h.write('RIFF',0);h.writeUInt32LE(36+pcm.length,4);h.write('WAVEfmt ',8);h.writeUInt32LE(16,16);h.writeUInt16LE(1,20);h.writeUInt16LE(2,22);h.writeUInt32LE(48000,24);h.writeUInt32LE(192000,28);h.writeUInt16LE(4,32);h.writeUInt16LE(16,34);h.write('data',36);h.writeUInt32LE(pcm.length,40);fs.writeFileSync(path.join(out,'sound.wav'),Buffer.concat([h,pcm]));}}
   else{const n=Math.round(job.secs*job.fps);const t0=Date.now();for(let i=0;i<n;i++){save(String(i).padStart(4,'0')+'.jpg',await p.evaluate(t=>window.shoot(t),job.from+i/job.fps*job.rate));if(i===5)console.log('sec/frame',((Date.now()-t0)/6000).toFixed(2));}}

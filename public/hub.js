@@ -757,6 +757,7 @@ const STUDIO=makeStudio({mirror:()=>!!S.mirror,
   sheet:(h,closed)=>{openSheet(h);if(closed)sheet.addEventListener('close',closed,{once:true});},
   leave:()=>location.hash='ride', changed:()=>recording(), phones:()=>PHONE,
   keepClip:async file=>{clips.unshift(await CLIPS.add(file,'line','landed',ACCOUNT.owner()));CLOUD.run();},
+  rideLevel:v=>SOUND?.under?.(v),
   // saving to the account: save(file,{poster},tell), room() -> {used,total} or null, projects.all/save/open/remove
   pro:OFFER,
   cloud:{save:CLOUD.save,room:CLOUD.room,projects:CLOUD.projects},
