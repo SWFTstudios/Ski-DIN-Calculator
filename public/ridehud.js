@@ -61,7 +61,14 @@ function makeRideHud(o){
   const seen={};
   // While you ride, moving the mouse brings the bars back for a moment. A held button is a pop or a look around, not that.
   addEventListener('mousemove',e=>{if(state==='go'&&!e.buttons&&Math.hypot(e.movementX,e.movementY)>2){peek=performance.now()+2200;body.classList.add('peek');}});
+  // On a phone a touch on the mountain does the same, and using one of the buttons keeps them there.
+  addEventListener('pointerdown',e=>{if(state!=='go'||e.pointerType==='mouse'||!e.target.closest)return;if(peek?e.target.closest('#rec'):!e.target.closest('button,a,[role=dialog]')){peek=performance.now()+3500;body.classList.add('peek');}},true);
+  let busyTill=0, namedTill=0, calm=false;
   return {
+    /* Nothing to say just now, so the box with your trail and status leaves the picture. It stays a second after the last thing it said,
+       and four when you come onto another trail. Contests, the story and your points keep it there (ridehud.css). */
+    calm(on){const now=performance.now();if(!on)busyTill=now+1000;const v=on&&now>busyTill&&now>namedTill;if(v!==calm){calm=v;body.classList.toggle('calm',v);}},
+    named(){namedTill=performance.now()+4000;},
     // Once a picture while the ride runs. `end` is how far the end of the rail is.
     tick(p,end){
       const now=performance.now(), dt=Math.min(.1,(now-last)/1000);last=now;const go=moving(p,dt);
