@@ -2137,7 +2137,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     skate:carried,footZ:[0,0],lift:[0,0],
     push:sticks?push:0,march,beat,recover:Math.cos(p.phase),lean:.28*tuck*(1-.45*back)+.3*over+.24*high-.02*push+.56*haul-Math.min(.22,Math.abs(snap)*1.1),shift:.07*high-.03*haul,tuck,swing:m.swing,
     // The upper body stays taller than the skis in a turn and counters a wobble on a rail.
-    tilt:rail||tipping?leans*.42*(board?side*Math.sin(p.yaw-p.turn):1):board?lean*.25*side:lean*.62*way-carried*.1-.02*drift, twist:board?p.shoulders:mix(rail?0:(.5*back-p.turn*.45*(1-.25*back)+carried*(sticks?.13:-.16)*(1-back))+.035*drift*(1+back)+p.shoulders,p.shoulders,p.steeled),
+    tilt:rail||tipping?leans*.42*(board?side*Math.sin(p.yaw-p.turn):1):board?lean*.25*side:-carried*.1-.02*drift, twist:board?p.shoulders:mix(rail?0:(.5*back-p.turn*.45*(1-.25*back)+carried*(sticks?.13:-.16)*(1-back))+.035*drift*(1+back)+p.shoulders,p.shoulders,p.steeled),
     look:.09*gaze+(board?side*1.05:rail?-.72*Math.sin(p.yaw-p.turn):Math.cos(p.heading)<0?1.2:clamp(p.rate*.32,-.5,.5)),
     holds:p.holds,rightFirst:p.stagger<0,stick:p.pole?p:null,tweak:m.tweak,bone:p.bone*p.bone*(3-2*p.bone),float:p.reach,reach:over
   };
@@ -2167,7 +2167,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   pose.throw=spin*m.open*free*(board?1:.6);
   /* Just riding along you stand the way people stand: knees soft, chest up over the hips, and only as much fold as keeps you over your feet. Asking for more speed
      you lean into it, hands ready in front, and only when it is really fast does that become a tuck. */
-  {const calm=m.hang*(1-clamp(p.fold*5,0,1))*(1-p.absorb)*(1-clamp((Math.abs(p.edge)-.3)/.5,0,1))*(1-clamp(Math.abs(p.press||0)*4,0,1))*(1-clamp((p.sweep||0)*3,0,1))*(1-clamp(depthOf(p.soft||0)*5,0,1)), fast=ease_(clamp((p.v-11)/7,0,1));pose.crouch-=(board?.1:.13)*calm+.26*tuck*(1-fast);pose.lean-=(board?.1:.01)*calm+.27*tuck*(1-fast)*(1-.45*back);}
+  {const calm=m.hang*(board?1:1-.8*(m.steer||0))*(1-clamp(p.fold*5,0,1))*(1-p.absorb)*(1-clamp((Math.abs(p.edge)-.3)/.5,0,1))*(1-clamp(Math.abs(p.press||0)*4,0,1))*(1-clamp((p.sweep||0)*3,0,1))*(1-clamp(depthOf(p.soft||0)*5,0,1)), fast=ease_(clamp((p.v-11)/7,0,1));pose.crouch-=(board?.1:.13)*calm+.26*tuck*(1-fast);pose.lean-=(board?.1:.01)*calm+.27*tuck*(1-fast)*(1-.45*back);}
   if(!board){
     // A park skier rides with the boots almost touching.
     pose.wide-=.75*m.loose*(1-wedge)*(1-Math.min(1,skate*2));
@@ -2241,7 +2241,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
      down the board, as racers have them, the chest faces the way you go. */
   if(carves>.02&&!air&&!rail&&!p.foot&&!p.tumble){
     const c=carves*Math.min(1,Math.abs(m.roll)*1.25)*clamp((p.v-4)/5,0,1)*(1-across)*(1-tuck)*(1-clamp(Math.abs(p.press)*3,0,1))*(1-.6*p.soft)*(board?1:1-back);
-    pose.crouch+=.2*c;pose.lean+=.12*c;if(!board){pose.wide+=.55*c;pose.tilt-=lean*.2*way*c;}
+    pose.crouch+=.2*c;pose.lean+=.12*c;if(!board)pose.wide+=.55*c;
   }
   {const on=board&&!p.foot&&!p.tumble?r.plank?.turned:null, faced=on?clamp((on[0]+on[1])/2/.9,0,1)*(1-Math.max(0,...Object.values(p.holds))):0;if(faced>.02){pose.twist+=side*.7*faced;pose.look-=side*.6*faced;pose.lean-=.42*faced*clamp(pose.lean*2,0,1);}}
   if(!air&&course){
@@ -2327,10 +2327,10 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     // Backwards, the foot under the shoulder you look over sits back a little, which lets the hips and chest open that way.
     const open=Math.sign(p.neck||1)*back*(1-wedge)*(1-across)*free;
     {const step=(.085+.02*drift)*open*(1-.5*deep);pose.footZ[0]-=step;pose.footZ[1]+=step;}pose.twist+=.2*open;pose.arms+=(.3*deep+.45*wedge)*back;pose.turnBack=late*way;
-    pose.hipX+=.085*edge*way*(1-.3*back);
-    pose.tilt+=.22*lean*way*carve*(1-.45*back);pose.lean-=.14*(1-back)*carve*Math.max(deep*.6,Math.min(1,Math.abs(m.to)));
+    pose.hipX+=.05*edge*way*(1-.3*back);
+    pose.lean-=(.14*Math.max(deep*.6,Math.min(1,Math.abs(m.to)))+.15*change)*(1-back)*carve;
     pose.wide+=.3*deep*(1-.4*back);
-    pose.crouch+=(.1*deep-.1*change)*(1-.5*back)+.18*fold+.055*lock;
+    pose.crouch+=.02*deep*(1-back)+.1*deep*back+.18*fold+.055*lock;
     pose.twist-=.13*(late+(edge-late)*back)*way+.09*fold;
     pose.drape=.4*fold-.54*lateral*lock;
     // Hands: with poles, both out in front and level with the hill. Without, low and loose, the inside one back and the outside one round in front.
@@ -2420,10 +2420,13 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   if(nosed){pose.lean-=p.pitch*.55*nosed;pose.arms+=.25*nosed;pose.float*=1-.45*nosed;}
   if(p.legA||p.legB||p.teeter)footed(p,pose,board,rail);freePose(p,pose);
   const idleRoom=put?0:free*(1-.85*handsUp(p))*(1-clamp(p.stum||0,0,1))*(1-clamp(Math.abs(p.teeter||0)*3,0,1))*(1-sit)*(1-over)*(1-tuck)*(1-push)*(1-clamp(pose.push||0,0,1))*(1-clamp(p.prepare||0,0,1))*(1-.7*across*clamp(p.v/6,0,1))*(1-.15*wedge)*(1-clamp(Math.abs(weight)*3,0,1))*(1-clamp(p.chop*2||0,0,1))*(1-clamp(p.stall||0,0,1))*(1-clamp(p.wallHold||0,0,1))*(1-(pose.wind?.w||0))*(1-Math.max(pose.fling?.[0]?.w||0,pose.fling?.[1]?.w||0))*(1-clamp((p.absorb||0)*1.6,0,1));
-  if(!put)easyArms(p,pose,{free:idleRoom,deep:Math.abs(edge),back,poles:sticks,board,ready:tuck,full:!!(p.pole||r.boom?.on||r.o.extras?.includes('boombox')),seed:(r.o.cm||175)%7*.31},gone>.6||!m.easy?m.easy={}:m.easy,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
+  if(!put)easyArms(p,pose,{free:idleRoom*(board?1:1-.85*m.steer*(1-back)),deep:Math.abs(edge),back,poles:sticks,board,ready:tuck,full:!!(p.pole||r.boom?.on||r.o.extras?.includes('boombox')),seed:(r.o.cm||175)%7*.31},gone>.6||!m.easy?m.easy={}:m.easy,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   habitOnSnow(p,pose,IDLES,idleRoom*(1-Math.min(1,skate+march)),board,gone>.6||!m.habit?m.habit={}:m.habit,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   m.long_||={};if(!put&&!drag&&!nosed)laidOut(p,pose,board,1-over,m.long_,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));else m.long_.w=0;
   fluid(pose,gone>.6||!m.fluid?m.fluid={}:m.fluid,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15)))); // no part of the body starts or stops at full speed
+  /* In a turn on skis the legs lean most, the hips less and the shoulders least: the bend is shared from the hip joints up to the neck, not folded into the waist. The roll it
+     answers is smooth already. Smoothed once more it came late, so the chest fell into the next turn before the legs had left the last one. */
+  if(!board&&!rail&&!tipping){const up=lean*way;pose.tilt+=.56*up;pose.level=.25*up*(air?1-clamp(p.reach||0,0,1):1);}
   shaken(p,pose);if(p.stum&&!air&&!rail)caught(p,pose,board);if(p.saveHand&&!put&&!air&&!rail)put=handDown(p);
   if(drag&&!(p.hands>.001))drag.w*=ease_(p.left*5); // unrolled again by the time the snow comes
   if(drag)pose.float*=1-drag.w;
