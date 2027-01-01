@@ -2,13 +2,14 @@
    change does to the edit is up to studio.js, which lends it `o`:
    clips() [{at, span, name}], total(), now(), go(t), stop(), centre(), pic(i, u) a picture address or '' for a place in clip i,
    marks() [{at, name}], keys() [{at}], hits() [{at, secs, name, ref}], ratio() of the picture,
+   beats() [{at, bar, drop}] of the music, if there is any,
    pull(i, side, seconds) while an end is dragged and pulled(), move(i, to), shift(ref, t), shifted(ref).
    On a touch screen the playhead stays in the middle and the film slides under it, as in phone editors. With a mouse the film stays and
    the playhead moves, as in desktop editors. Zoom is `px`, screen pixels for a second. */
 function makeTimeline(el,o){
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), q=s=>el.querySelector(s);
-  el.innerHTML='<div class="roll"><div class="rule"></div><div class="marks"></div><div class="film"></div><div class="hits"></div><b class="grip" data-grip="from"></b><b class="grip" data-grip="to"></b><u class="drop" hidden></u></div><i class="head"></i>';
-  const roll=q('.roll'), rule=q('.rule'), marks=q('.marks'), strip=q('.film'), hits=q('.hits'), head=q('.head'), drop=q('.drop'), grips=[...el.querySelectorAll('.grip')];
+  el.innerHTML='<div class="roll"><div class="rule"></div><div class="beats"></div><div class="marks"></div><div class="film"></div><div class="hits"></div><b class="grip" data-grip="from"></b><b class="grip" data-grip="to"></b><u class="drop" hidden></u></div><i class="head"></i>';
+  const roll=q('.roll'), rule=q('.rule'), marks=q('.marks'), beats=q('.beats'), strip=q('.film'), hits=q('.hits'), head=q('.head'), drop=q('.drop'), grips=[...el.querySelectorAll('.grip')];
   let px=0, x0=0, fitted=true, on=-1, act=null, ruled='', wide=0;
   const least=()=>Math.min(60,(wide-24)/Math.max(.5,o.total())), most=240, snug=()=>(wide-24)/Math.max(.5,o.total());
   // Where time zero sits, in pixels from the left of the timeline.
@@ -27,6 +28,7 @@ function makeTimeline(el,o){
     const clips=o.clips(), sum=o.total();roll.style.width=sum*px+'px';
     [...strip.children].forEach((s,i)=>{const c=clips[i];if(!c)return;s.style.left=c.at*px+'px';s.style.width=Math.max(3,c.span*px-2)+'px';});
     for(const e of el.querySelectorAll('[data-at]'))e.style.left=e.dataset.at*px+'px';
+    beats.classList.toggle('far',px<26);for(const e of beats.children)e.style.left=e.dataset.b*px+'px';
     for(const e of hits.children)e.style.setProperty('--long',Math.max(0,e.dataset.secs*px)+'px');
     // Flags keep their name only while there is room for it.
     let end=-1e9;for(const m of marks.querySelectorAll('.flag')){const x=m.dataset.at*px, next=m.nextElementSibling?.matches('.flag')?m.nextElementSibling.dataset.at*px:1e9, room=next-x-14;m.classList.toggle('bare',room<44||x<end);m.style.maxWidth=Math.max(12,room)+'px';if(room>=44)end=x+10;}
@@ -50,9 +52,10 @@ function makeTimeline(el,o){
     const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'), clips=o.clips();
     while(strip.children.length>clips.length)strip.lastChild.remove();
     while(strip.children.length<clips.length){const s=document.createElement('span');s.innerHTML='<em></em><b></b>';strip.append(s);}
-    clips.forEach((c,i)=>{const s=strip.children[i];s.lastChild.textContent=c.name;s.dataset.i=i;if(s.dataset.k!==c.key){s.dataset.k=c.key;s.firstChild.replaceChildren();}});
+    clips.forEach((c,i)=>{const s=strip.children[i];s.lastChild.textContent=c.name;s.dataset.i=i;s.classList.toggle('into',!!c.into);if(s.dataset.k!==c.key){s.dataset.k=c.key;s.firstChild.replaceChildren();}});
     marks.innerHTML=o.marks().map(m=>`<i class="flag" data-at="${m.at}">${esc(m.name)}</i>`).join('')+o.keys().map(k=>`<i class="key" data-at="${k.at}"></i>`).join('');
-    hits.replaceChildren(...o.hits().map(h=>{const b=document.createElement('i');b.textContent=h.name;b.title=h.name;b.dataset.at=h.at;b.dataset.secs=h.secs;b.hit=h;return b;}));
+    beats.innerHTML=(o.beats?.()||[]).map(b=>`<i data-b="${b.at.toFixed(3)}" class="${b.drop?'go':b.bar?'bar':''}"></i>`).join('');
+    hits.replaceChildren(...o.hits().map(h=>{const b=document.createElement('i');b.textContent=h.name;b.title=h.name;b.dataset.at=h.at;b.dataset.secs=h.secs;b.hit=h;if(h.words)b.className='words';return b;}));
     on=-1;size();
   }
   function size(){const was=wide;wide=el.clientWidth;if(!wide)return;if(fitted||!px||!was)return whole();px=clamp(px,least(),most);hold();place();}

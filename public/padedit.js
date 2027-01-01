@@ -3,7 +3,8 @@
 window.PADEDIT=(()=>{
   const el=document.getElementById('edit'), clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
   const HITS=[['jolt','Jolt'],['punch','Zoom punch'],['flash','Flash'],['glitch','Glitch'],['whip','Whip'],['rumble','Rumble']],
-    LOOK=[['natural','Natural'],['film','Film'],['dusk','Dusk'],['mono','Mono'],['vhs','VHS'],['fisheye','Fisheye'],['super8','Super 8'],['night','Night vision'],['pixel','8-bit'],['sun','Bluebird'],['shade','In the shade'],['storm','Storm day'],['city','City']],
+    LOOK=[['natural','Natural'],['film','Film'],['dusk','Dusk'],['mono','Mono'],['vhs','VHS'],['fisheye','Fisheye'],['super8','Super 8'],['night','Night vision'],['pixel','8-bit'],['sun','Bluebird'],['shade','In the shade'],['storm','Storm day'],['city','City'],['pop','Crisp'],['cine','Blockbuster'],['faded','Faded']],
+    PRO=[['hype','♪ Full send'],['cinema','♪ Cinematic'],['chill','♪ Good day'],['street','♪ Cold steel'],['night','♪ Night lap']],
     MIX=[['buddy','Follow cam'],['tape','VHS session'],['skate','Fisheye'],['hype','Hype edit'],['movie','Ski movie'],['shift','Night shift'],['park','Park session'],['powder','Backcountry'],['street','Street part'],['moment','Best trick'],['raw','Raw run']];
   let say=()=>{}, now=null, page='hit', built=false, owed=0, sentAt=0, ahead=null;
   const row=(kind,list)=>list.map(([k,n])=>`<button data-a="${kind}" data-v="${k}">${n}</button>`).join('');
@@ -25,7 +26,7 @@ window.PADEDIT=(()=>{
     setInterval(push,70);tools();
   }
   function tools(){
-    document.getElementById('edTools').innerHTML=page==='hit'?`${row('hit',HITS)}<button data-a="unhit" id="edOff" hidden>Remove</button>`:page==='look'?row('look',LOOK):row('mix',MIX);
+    document.getElementById('edTools').innerHTML=page==='hit'?`${row('hit',HITS)}<button data-a="unhit" id="edOff" hidden>Remove</button>`:page==='look'?row('look',LOOK):row('pro',PRO)+row('mix',MIX);
     el.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.page===page));mark();
   }
   function mark(){el.querySelectorAll('[data-a=look]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===now?.look));const off=document.getElementById('edOff');if(off){off.hidden=!now?.lit;}}
