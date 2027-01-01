@@ -57,7 +57,7 @@ body.simple #v-ride #hop>b,body.simple #v-ride:not(.air) #dial::before,body.simp
   /* The glowing pad already shows which thumb, and the card must stay clear of it. */
   #school .acts1:has(.thumb){display:none}#school .tag{white-space:nowrap;font-size:13px;padding:1px 9px}#school .top small{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #school:not([data-phase=end]) .acts{margin-top:7px}#school:not([data-phase=end]) .acts button{font-size:15px;padding:4px 8px}
-  body[data-lesson] #v-ride header{justify-content:flex-end}body[data-lesson] #v-ride #exitRide{visibility:hidden}body[data-lesson] #v-ride .telemetry{left:auto;right:62px;translate:none}
+  body[data-lesson] #v-ride header{justify-content:flex-end}body[data-lesson] #v-ride #exitRide{visibility:hidden}body[data-lesson] #v-ride .telemetry{left:auto;right:106px;translate:none}
   #school[data-phase=end] .acts{grid-template-columns:1fr 1fr}#school[data-phase=end]{padding:14px;max-height:96dvh;overflow:auto;width:min(80vw,560px)}#school[data-phase=end] h2{font-size:22px}#school[data-phase=end] .acts button{min-height:46px}
   #v-start{max-width:560px;border-radius:0;top:0;right:0;left:auto;margin:0;width:56vw}.tryPads button{width:88px;height:88px}
 }
@@ -129,3 +129,18 @@ body[data-lesson=run].keys #v-ride .game{justify-content:flex-start;gap:26px;ins
 :root body #sheet .newsRow p.newsWhen{display:flex;flex-wrap:wrap;gap:4px 12px;margin:14px 20px 0;font-size:15px;color:#c9d2d7}.newsWhen b{color:#ceff29}:root body #sheet .newsRow .newsWhen+h3{margin-top:6px}
 :root body #sheet .newsNote{margin:0;padding:6px 20px 0;font-size:15px;line-height:1.35;color:#c9d2d7}
 @media(orientation:landscape) and (max-height:560px){.newsDeck.live .newsRow article{grid-template-rows:auto auto 1fr}.newsDeck.live .newsRow img{aspect-ratio:auto}:root body #sheet .newsRow p.newsWhen{margin-top:4px}:root body #sheet .newsNote{padding:4px 18px 0;font-size:14px}}
+
+/* A trick run keeps to one thin strip, so you see the rider: the trick, its controls in a line, and slow motion and help behind the three dots. On a touch screen only the name stays while you are in the air. */
+#v-ride #school[data-phase=run]{padding:4px 6px 6px 14px;background:#0b0e0fb3}#school[data-phase=run] .thumb i.hold::before{width:12px;height:12px}#school[data-phase=run] .thumb i.tap::before{width:8px;height:8px}
+#school[data-phase=run] .top{gap:8px}#school[data-phase=run] .top h2{flex:1;min-width:0;margin:0;font-size:22px;line-height:1.05}#school[data-phase=run] .top small{flex:none}
+#school [data-school=more]{flex:none;width:44px;height:44px;min-height:44px;padding:0;border:0;background:none;color:#fff;font:700 22px/1 system-ui}
+#school[data-phase=run] .labKeys{justify-content:flex-start;flex-wrap:wrap;gap:5px 16px;margin:0;padding-right:8px}
+#school[data-phase=run] .labKeys li{flex:none;display:flex;align-items:center;gap:6px;text-align:left}#school[data-phase=run] .labKeys b{order:0;font-size:14px;font-weight:650}#school[data-phase=run] .labKeys span{min-height:28px;flex-wrap:nowrap}
+#school[data-phase=run] .labKeys .thumb{display:flex;gap:5px}#school[data-phase=run] .labKeys .thumb i{width:26px;height:26px;font-size:15px}#school[data-phase=run] .labKeys small{display:inline;font-size:13px;color:#dfe5e9}
+#school[data-phase=run] #labSay{margin:0 0 3px;font-size:15px}#school[data-phase=run] #labSay.seen{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+#school[data-phase=run] .runMore{margin-top:8px;padding-right:8px}#school[data-phase=run] .acts{padding:0 8px 4px 0}
+body:not(.keys) #v-ride.air #school[data-phase=run]:not(:has(.runMore)){background:none;text-shadow:0 1px 5px #000c,0 0 2px #000}
+body:not(.keys) #v-ride.air #school[data-phase=run]:not(:has(.runMore)) :is(.labKeys,[data-school=more]){visibility:hidden}
+body:not(.keys) #v-ride.air #school[data-phase=drill]:not(:has(.moves)){background:none;text-shadow:0 1px 5px #000c,0 0 2px #000}
+body:not(.keys) #v-ride.air #school[data-phase=drill]:not(:has(.moves)) :is(.labKeys,.acts,#labSay){visibility:hidden}
+body[data-lesson=run] :is(#leftHint,#rightHint){display:none!important}
