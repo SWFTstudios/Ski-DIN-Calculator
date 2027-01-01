@@ -1,10 +1,11 @@
 /* The story on screen: its page in the pause menu, one quiet line while you ride, and what the crew says at the bottom. story.js has the story itself.
    app: {esc, world(), saved(), keep(), save(), sport(), no(), run(id), ride(), outside(), scene(lines, button, then, more), hat(), trip(), shut(), page(name), enter(event), over(), earn(), choice(key, label, options, now)}. earn() is whether Free Ride pays XP and rides with your skills too. */
 import {BARS,bar} from './shapes.js';
-import {departure,winter,nextWinterLines,CHAPTERS,HOME,SKILLS,TOP,build,canBuild,career,cost,earn,knack,makeStory,aimOf,nextGoal,overall,rating,stepOf,OPENER,join,fallen,goalsIn,opening,outroOf,replay,waiting} from './story.js';
+import {departure,winter,nextWinterLines,CHAPTERS,HOME,SKILLS,TOP,build,canBuild,career,cost,earn,knack,makeStory,aimOf,nextGoal,overall,rating,stepOf,onlyAct,OPENER,join,fallen,goalsIn,opening,outroOf,replay,waiting} from './story.js';
 import {read,says} from './clock.js';
 export function makeStoryScreen(app){
   const $=id=>document.getElementById(id), {esc}=app;
+  onlyAct(()=>!!app.demo?.on);
   let on=false, sport='', c=null, S=null, said='', till=0, drawn=0, fresh=[], before=null, busy=false, ended=false, note='', looked=0, still=0, was=0, shownTill=0, landed=0, tripped=0, redo=null, earning=false, seen=null, rich=false;
   // One career for skis and one for the board, both kept with the rider.
   // Signing in and saving to the account swap the rider's data for a new copy. The career moves into that copy, or everything from then on is lost.
@@ -36,7 +37,7 @@ export function makeStoryScreen(app){
   let held='';const now_=()=>app.now?.()??null;
   // The one thing to do now, in full while you stand still and short while you ride.
   function status(){
-    const at=soon(app.world().currentRun());if(!at){const w=winter(c);return c.told['ender-end']&&!c.picks.firstDay?[w.title,w.task]:['That’s the story. Now ride with your crew.'];}
+    const at=soon(app.world().currentRun());if(!at&&app.demo?.on)return app.demo.next();if(!at){const w=winter(c);return c.told['ender-end']&&!c.picks.firstDay?[w.title,w.task]:['That’s the story. Now ride with your crew.'];}
     if(at.wait)return [`${at.step.name} · ${when(at.wait)}`,'Ride, help out or rest.'];
     const g=at.goal, far=S.far(g), away=g.run&&g.run!==app.world().currentRun();
     return [`${g.title}${far?' · '+far:''}${away?' · '+HOME[g.run]:''}`,away?`Ride up to ${HOME[g.run]}: pause, then Story.`:g.how];
@@ -154,12 +155,12 @@ export function makeStoryScreen(app){
   const skills=()=>`<dl class="skills">${Object.entries(SKILLS).map(([k,s])=>{const r=rating(c,k), up=before&&r-before[k];return `<div><dt>${s.name}<small>${s.about}</small></dt><dd>${r}${up>0?`<em>+${up}</em>`:''}</dd><i aria-hidden="true" style="--at:${((c.skills[k]-55)/44).toFixed(3)}"></i></div>`;}).join('')}</dl>`;
 
   // For the bar at the bottom of the hill: the goal to do next, and its button if the way there isn't simply another run.
-  function next(){if(!playing()||!c)return null;ended=true;if(fallen(c))return null;const at=soon(app.world().currentRun());if(at?.wait)return {title:`${at.step.name}, ${when(at.wait)}`,label:'Help somebody out',go:()=>app.page('favors')};return at&&{title:at.goal.title,label:label(at.goal,app.world().currentRun()),go:b=>act(at.goal,b)};}
+  function next(){if(!playing()||!c)return null;ended=true;if(fallen(c))return null;const at=soon(app.world().currentRun());if(!at&&app.demo?.on)return {title:app.demo.next()[0],label:'More to try',go:()=>app.page('demo')};if(at?.wait)return {title:`${at.step.name}, ${when(at.wait)}`,label:'Help somebody out',go:()=>app.page('favors')};return at&&{title:at.goal.title,label:label(at.goal,app.world().currentRun()),go:b=>act(at.goal,b)};}
   // The whole card at the bottom, for whoever opens it: what you got done, what the crew says, and what is left. Drawn again when the recording is ready, so `fresh` stays until you ride off.
   function finish(){
     if(!playing()||!c)return '';ended=true;
     const at=soon(app.world().currentRun()), last=CHAPTERS.filter(x=>x.steps&&x.steps.every(s=>goalsIn(s,c).every(g=>c.done[g.id]))).pop()||CHAPTERS[0], to=at&&label(at.goal,app.world().currentRun());
-    const todo=at?.wait?`<p><b>${esc(at.step.name)}</b>, ${when(at.wait)}. Until then: ride, help somebody out, or rest in your bunk.</p>`:at?`${quote(at.step)}<ul class="goals">${at.left.map(g=>goal(g,at.goal)).join('')}</ul>${to?`<button data-next>${esc(to)}</button>`:''}`:`${quote(last.end)}<p>That’s the whole story. The rest is up to you and your crew.</p>`;
+    const todo=at?.wait?`<p><b>${esc(at.step.name)}</b>, ${when(at.wait)}. Until then: ride, help somebody out, or rest in your bunk.</p>`:at?`${quote(at.step)}<ul class="goals">${at.left.map(g=>goal(g,at.goal)).join('')}</ul>${to?`<button data-next>${esc(to)}</button>`:''}`:app.demo?.on?'<p>That was act one. The other six are in the full game.</p>':`${quote(last.end)}<p>That’s the whole story. The rest is up to you and your crew.</p>`;
     return `<div class="storyEnd"><p class="evName">${esc(at?at.step.name:last.name)} · Rating ${overall(c)}</p>${fresh.length?`<p class="got"><b>Done</b> ${fresh.map(g=>esc(g.title)).join(', ')}</p>`:''}${todo}</div>`;
   }
   function wire(el){el.querySelector('.storyEnd')?.addEventListener('click',e=>{const b=e.target.closest('[data-next]');if(b){e.stopPropagation();next()?.go(b);}});}
@@ -180,10 +181,10 @@ export function makeStoryScreen(app){
       const route=winter(c), parts=at?.chapter.steps||[], i=parts.indexOf(at?.step);
       return `${started?`<div class="rated"><b>${overall(c)}</b><span>${sport==='board'?'Snowboarder':'Skier'}<small>${c.over?'One of the crew':opening(c)?'Nobody knows you here':'The one with the busted phone'}</small></span></div>`:'<p>Ride around, have fun, learn your tricks. Then somebody at the bottom has a question for you.</p>'}
         ${at?.wait?`<section class="upNext"><p>Coming up</p><h3>${esc(at.step.name)}</h3><p>It’s ${when(at.wait)}. Until then the mountain is yours: ride, help somebody out, or just hang around.</p><button class="main" data-act>Ride</button><button data-help>Help somebody out</button>${app.clock?.()?'<button data-rest>Rest until then</button>':''}</section>`:at?`<section class="upNext"><p>${started?'Do this next':'First'}<span>${at.n} of ${at.of}</span></p><i aria-hidden="true" style="--at:${((at.n-1)/at.of).toFixed(3)}"></i><h3>${esc(at.goal.title)}</h3><p>${esc(at.goal.how)}</p>${S.far(at.goal)?`<em>${esc(S.far(at.goal))}</em>`:''}
-        <button class="main" data-act>${!started?'Start the story':label(at.goal,on?here:'')||'Ride'}</button></section>`:`<section class="upNext"><h3>${esc(route.title)}</h3><p>${esc(route.what)}</p>${c.told['ender-end']?c.picks.firstDay?'<p>First day complete</p>':`<p>${esc(route.task)}</p><button data-winter>First day · ${esc(HOME[route.run])}</button>`:''}<p>Now make your own crew: ride together, film together, battle each other. The story is there to ride again on ${sport==='board'?'skis':'a snowboard'}, with skills of its own.</p><button class="main" data-crew>Make your crew</button><button data-act>Ride</button></section>`}
+        <button class="main" data-act>${!started?'Start the story':label(at.goal,on?here:'')||'Ride'}</button></section>`:app.demo?.on?`<section class="upNext"><h3>That was act one</h3><p>The other six acts are in the full game. Your story carries on from here.</p><button class="main" data-more>More to try</button><button data-act>Ride</button></section>`:`<section class="upNext"><h3>${esc(route.title)}</h3><p>${esc(route.what)}</p>${c.told['ender-end']?c.picks.firstDay?'<p>First day complete</p>':`<p>${esc(route.task)}</p><button data-winter>First day · ${esc(HOME[route.run])}</button>`:''}<p>Now make your own crew: ride together, film together, battle each other. The story is there to ride again on ${sport==='board'?'skis':'a snowboard'}, with skills of its own.</p><button class="main" data-crew>Make your crew</button><button data-act>Ride</button></section>`}
         <p class="msg" role="alert">${esc(note)}</p>${on?'<button data-quit>Leave the story</button>':''}${opening(c)?'':'<button data-replay>Play act one</button>'}
         ${at?`<h3>${esc(at.chapter.name)}</h3><p class="soft">${esc(at.step.name)}, part ${i+1} of ${parts.length}</p>${quote(at.step)}<ul class="goals">${goalsIn(at.step,c).map(g=>goal(g,at.goal)).join('')}</ul>`:''}
-        <h3>Your way up</h3><ol class="chapters">${CHAPTERS.map((x,k)=>`<li class="${k<now?'ok':k===now&&at?'now':''}"><b>${esc(x.name)}</b><small>${k<now?'Done':esc(x.about)}</small></li>`).join('')}</ol>
+        <h3>Your way up</h3><ol class="chapters">${CHAPTERS.map((x,k)=>`<li class="${k<now?'ok':k===now&&at?'now':''}"><b>${esc(x.name)}</b><small>${app.demo?.on&&!x.opener?'In the full game':k<now||app.demo?.on&&!at?'Done':esc(x.about)}</small></li>`).join('')}</ol>
         <h3>Your skills</h3>${skills()}<button data-skills>${canBuild(c)?'Build a skill':'How skills work'} · ${c.xp} XP</button>`;
     },
     wire(el,redraw){
@@ -191,6 +192,7 @@ export function makeStoryScreen(app){
         const b=e.target.closest('button');if(!b)return;if('quit' in b.dataset){leave();redraw();return;}
         if('help' in b.dataset){app.page('favors');return;}if('rest' in b.dataset){const t=soon()?.wait;app.shut();setTimeout(()=>app.rest(t));return;}
         if('winter' in b.dataset){note=await go(winter(c).run,b);if(note&&el.isConnected)redraw();return;}
+        if('more' in b.dataset){app.page('demo');return;}
         if('crew' in b.dataset){app.page('online');return;}if('skills' in b.dataset){app.page('skills');return;}
         if('replay' in b.dataset){replay(c);app.save();landed=0;redo=null;note=await go('laps',b);if(note&&el.isConnected)redraw();return;}
         if(!('act' in b.dataset))return;el.setAttribute('aria-busy','true');const why=await act(nextGoal(c,on?app.world().currentRun():'')?.goal,b);el.removeAttribute('aria-busy');if(why&&el.isConnected){note=why;redraw();}
@@ -213,5 +215,5 @@ export function makeStoryScreen(app){
     wire(el,redraw){el.onclick=e=>{const b=e.target.closest('[data-build]');if(!b)return;const k=b.dataset.build;if(!build(c,k))return;rich=canBuild(c);app.save();redraw();const again=el.querySelector(`[data-build="${k}"]:not(:disabled)`)||el.querySelector('[data-build]:not(:disabled)');again?.focus();};}
   };
   // How good you are just now, for the crew to keep up with: your rating where skills count, or the top of the scale.
-  return {page,refresh,get level(){if(!on&&!earning)return TOP;return overall(c);},menu,tick,next,finish,wire,leave,go,get on(){return on;},get opening(){return on&&!!c&&opening(c);},get early(){return fresh_();}};
+  return {page,refresh,get level(){if(!on&&!earning)return TOP;return overall(c);},menu,tick,next,finish,wire,leave,go,get on(){return on;},get opening(){return on&&!!c&&opening(c);},get early(){return fresh_();},get told(){load();return !opening(c);}};
 }
