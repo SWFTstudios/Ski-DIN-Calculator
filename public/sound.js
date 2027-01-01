@@ -359,7 +359,7 @@ export function makeDesk(ctx,out=ctx.destination){
    the sound fades and the phone's audio is given back. Browsers only allow sound after a tap or a key, which is `wake`. */
 export function makeSound({volume='mid',snow='auto'}={}){
   const Ctx=globalThis.AudioContext||globalThis.webkitAudioContext, session=globalThis.navigator?.audioSession;
-  let ctx=null, desk=null, was=null, sat=null, timer=0, last=0, up=false, tried=0;
+  let ctx=null, desk=null, was=null, sat=null, timer=0, last=0, up=false, tried=0, under=1; // `under`: how much of the ride is left beneath music
   // "ambient" plays along with music from other apps. It is only claimed while you ride, so clips you watch are not changed.
   const claim=on=>{const to=on?'ambient':'auto';if(session&&session.type!==to)try{session.type=to;}catch{}};
   function rest(now=false){
@@ -376,13 +376,14 @@ export function makeSound({volume='mid',snow='auto'}={}){
   function resume(){tried=performance.now();claim(true);ctx.resume().catch(()=>{});}
   return {
     wake, rest, get on(){return !!LOUD[volume];}, get state(){return ctx?ctx.state:'none';},
-    set(o){if(o.volume in LOUD)volume=o.volume;if(KINDS.includes(o.snow))snow=o.snow;if(!LOUD[volume])rest();else if(up)desk.level(LOUD[volume],ctx.currentTime);},
+    set(o){if(o.volume in LOUD)volume=o.volume;if(KINDS.includes(o.snow))snow=o.snow;if(!LOUD[volume])rest();else if(up)desk.level(LOUD[volume]*under,ctx.currentTime);},
+    under(v){if(v===under)return;under=v;if(up)desk.level(LOUD[volume]*under,ctx.currentTime);},
     hear(p,env){
       if(!ctx||!LOUD[volume])return;
       clearTimeout(timer);timer=setTimeout(rest,320);
       if(ctx.state!=='running'){up=false;was=null;if(performance.now()-tried>700)resume();return;} // a phone call or an alarm can stop it
       const t=ctx.currentTime, e={...env,snow};
-      if(!up){up=true;last=t;desk.level(LOUD[volume],t,.12);}
+      if(!up){up=true;last=t;desk.level(LOUD[volume]*under,t,.12);}
       desk.set(mix(p,e),t,clamp(t-last,0,.1),env.rate);last=t;
       if(env.cut)was=null;
       if(e.lifts)for(let i=0;i<e.lifts.knocks;i++)desk.hit('knock',Math.min(1,e.lifts.wheels*1.2)*(e.seat?.inside?.6:1),null,t+.005+i*e.lifts.every);
@@ -407,18 +408,21 @@ export function makeFilmSound(snow='auto'){
       was=keep(p);
       if(t-last>.03||t<last||env.cut){steps.push([t,mix(p,e),env.rate]);last=t;}
     },
-    async make(seconds,more,talk=[],over=seconds){
+    async make(seconds,more,talk=[],over=seconds,under=1){
       const Off=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext, ctx=new Off(2,Math.ceil(seconds*48000),48000);
       await load(ctx); // or a video made before the first ride has the plain sounds
       const desk=makeDesk(ctx);
-      desk.level(LOUD.mid,0,.02);
+      const loud=LOUD.mid*under;desk.level(loud,0,.02);
       // The slope steps back while somebody talks, so the words come through the snow.
-      talk.forEach(([from,to],i)=>{desk.level(LOUD.mid*.32,Math.max(.03,from-.12),.05);if(!(talk[i+1]?.[0]-to<.5))desk.level(LOUD.mid,to+.05,.12);});
+      talk.forEach(([from,to],i)=>{desk.level(loud*.32,Math.max(.03,from-.12),.05);if(!(talk[i+1]?.[0]-to<.5))desk.level(loud,to+.05,.12);});
       desk.level(0,Math.max(0,over-.12),.04);
       let before=0;for(const [t,m,rate] of steps){desk.set(m,t,clamp(t-before,0,.1),rate);before=t;}
       for(const [t,name,k,s] of hits)desk.hit(name,k,s,t+.005);
-      more?.(ctx,ctx.destination);
-      return ctx.startRendering();
+      more?.(ctx,ctx.destination);const b=await ctx.startRendering();
+      // Ride, voice and music together can be too much for a file. Then all of it comes down a little.
+      let top=0;for(let c=0;c<b.numberOfChannels;c++)for(const v of b.getChannelData(c))if(v>top)top=v;else if(-v>top)top=-v;
+      if(top>.97)for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]*=.97/top;}
+      return b;
     }
   };
 }

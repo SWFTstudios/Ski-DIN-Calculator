@@ -60,11 +60,15 @@ button:disabled:is(#v-replay *){opacity:.4;cursor:default}
 #stLine .grip{position:absolute;z-index:3;top:20px;height:var(--clip);width:30px;margin-left:-15px;cursor:ew-resize}
 #stLine .grip::before{content:"";position:absolute;inset:0 9px;border-radius:4px;background:var(--ink)}#stLine .grip::after{content:"";position:absolute;inset:16px 14px;border-radius:1px;background:var(--bg)}
 #stLine.pulling :is(.marks,.head,.hits){visibility:hidden}
+/* The beats of the music, and words, on the timeline */
+#stLine .beats{position:absolute;top:20px;left:0;height:var(--clip);z-index:2;pointer-events:none}#stLine .beats i{position:absolute;bottom:0;width:1px;height:7px;background:#ffffffa6}#stLine .beats .bar{height:13px;width:2px;margin-left:-.5px}#stLine .beats.far i:not(.bar,.go){display:none}
+#stLine .beats .go{height:100%;width:3px;margin-left:-1.5px;background:var(--key)}#stLine .beats .go::after{content:"DROP";position:absolute;left:3px;top:0;padding:0 4px;background:var(--key);color:var(--onkey);font-size:10px;font-weight:800;line-height:14px}
+#stLine .hits .words{background:#fff;color:#14181b}#stLine .film .into::before{content:"";position:absolute;z-index:1;left:0;top:50%;width:9px;height:18px;margin-top:-9px;background:var(--key);clip-path:polygon(0 0,100% 50%,0 100%)}
 /* One tool at a time */
 .tray{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
 [data-tray=lib]>.desk>#stIns,[data-tray=ins]>.desk>#stLib{display:none}
 .tray section{display:none;gap:8px;align-content:start}
-#v-replay[data-tab=tricks] [data-tab=tricks],#v-replay[data-tab=camera] [data-tab=camera],#v-replay[data-tab=selfie] [data-tab=selfie],#v-replay[data-tab=clip] [data-tab=clip],#v-replay[data-tab=look] [data-tab=look],#v-replay[data-tab=fx] [data-tab=fx],#v-replay[data-tab=text] [data-tab=text],#v-replay[data-tab=video] [data-tab=video]{display:grid}
+#v-replay[data-tab=tricks] [data-tab=tricks],#v-replay[data-tab=music] [data-tab=music],#v-replay[data-tab=camera] [data-tab=camera],#v-replay[data-tab=selfie] [data-tab=selfie],#v-replay[data-tab=clip] [data-tab=clip],#v-replay[data-tab=look] [data-tab=look],#v-replay[data-tab=fx] [data-tab=fx],#v-replay[data-tab=text] [data-tab=text],#v-replay[data-tab=video] [data-tab=video]{display:grid}
 .tray :is(h3){display:none}
 .stRowOf{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;min-width:0}.stRowOf>span{flex:none;color:var(--soft)}.stRowOf input{flex:1;min-width:0}
 .stChips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:12px;align-items:center;min-width:0}.stRowOf .stChips{flex:1}
@@ -74,6 +78,9 @@ button:disabled:is(#v-replay *){opacity:.4;cursor:default}
 .stChips p{margin:0;font-size:14px;color:var(--soft)}.stChips.extra{min-height:44px}[data-tab=camera] .extra:not(:has(button,p)){display:none}
 .stChips .setup{max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stChips .says{flex:none;font-size:14px;color:var(--soft)}.stChips .says b{color:var(--ink)}
 .stChips .ratio{display:inline-block;height:16px;margin-right:7px;vertical-align:-3px;border:2px solid currentColor;border-radius:2px}
+.card.reel::before{content:"♪";position:absolute;z-index:1;right:5px;top:5px;padding:1px 5px;border-radius:3px;background:var(--key);color:var(--onkey);font-size:14px;font-weight:800;line-height:18px}
+.tuneRow .stRowOf{flex:none}.tuneRow .stChips{margin:0;padding:0}.tray section:not(.tuning) .tuner{display:none}.wordy{flex:1}
+@media(max-width:899px){.wideOnly{display:none}.tuning .cards{display:none}}
 .tray .hint{margin:0;font-size:14px;line-height:1.35;color:var(--soft)}
 /* Your own trick, on every edit and look */
 .cards{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:12px}
