@@ -508,6 +508,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     gaze.step(dt,P,view==='eye'||view==='action'&&fromInside(action));if(dt&&life.aim!==null)gaze.follow(life.aim,dt,view==='eye'||view==='action'&&fromInside(action),P.foot);P.view=gaze.a;
     fit(P,me);
     const was=P.surface;P.others=[...bots.filter(b=>b.shown).map(b=>b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)];
+    P.eyed=view==='eye'||view==='action'&&fromInside(action)?1:0;{const a=sked();P.chilly=a.time==='night'||/snow|storm|cold/.test(a.sky||'')?1:0;} // habits.js: in first person nothing moves your head for you
     advance(P,course,dt,me.board,me.o.poles);
     if(P.done&&P.onward&&!P.foot&&!course.open)keepOut(villageOf(course)?.walls,P); // on skis you glide along a lodge, not through it
     P.twoTap=P.surface==='air'&&P.held?doubleTap(P):'';
