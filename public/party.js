@@ -24,9 +24,9 @@ function makeParty(o){
     q.sport=more.sport||own?.sport||'ski';const given=own?.name||more.name;Object.defineProperty(q,'name',{get:()=>given||'Player '+(seats.indexOf(q)+1)}); // no name? then the number of your pane
     if(!own)q.pick=KITS.indexOf(FIRST[seats.length]);
     if(mine&&VIEWS[o.camera()])q.view=o.camera();
-    q.act={};for(const k of ['drive','load','thumb','release','look','turn','centre','cancel'])q.act[k]=(...a)=>{const i=seats.indexOf(q);if(i>=0)W().split.hands(i)[k](...a);};
+    q.act={};for(const k of ['drive','load','thumb','release','look','turn','back','centre','cancel'])q.act[k]=(...a)=>{const i=seats.indexOf(q);if(i>=0)W().split.hands(i)[k](...a);};
     if(kind!=='phone'){q.keys=makeKeys(q.act);q.keys.feel(o.keyFeel?.());if(kind==='pad')q.play=makePadPlay(q.keys);}
-    else{q.link.seat=q;q.link.thumbs=LINK.hands(q.act);q.link.turns=LINK.swipes(q.act.turn);q.link.mouse||=o.cursor.hand(q.link);}
+    else{q.link.seat=q;q.link.thumbs=LINK.hands(q.act);q.link.turns=LINK.swipes(q.act.turn,q.act.back);q.link.mouse||=o.cursor.hand(q.link);}
     q.mate={key:q.key,me:()=>({...card(q),run:W().currentRun()}),stats:()=>W().split.stats(seats.indexOf(q)),tell:away=>W().tellSeat(seats.indexOf(q),away)};
     q.sense=RUMBLE.makeFeel();if(kind==='pad')q.shake=RUMBLE.makeShake();
     seats.push(q);return q;
@@ -82,6 +82,7 @@ function makeParty(o){
     const i=seats.indexOf(q), all=Object.keys(VIEWS);
     if(a==='pause')pause();
     else if(a==='restart'){if(!counting)W().split.again(i);}
+    else if(a==='back'){q.back=true;q.act.back(true);}
     else if(a==='camera'||VIEWS[a]){q.view=a==='camera'?all[(all.indexOf(q.view)+1)%all.length]:a;W().split.view(i,q.view);W().split.stats(i).msg=VIEWS[q.view]+' camera';W().split.stats(i).ttl=1.2;tellPhones();}
   }
   // In the panel a stick is a set of arrow keys: once per push, then again if you hold it.
@@ -97,7 +98,7 @@ function makeParty(o){
       const read=r.read(p,info.setup,q?W().split.stats(i):{},o.steering());
       if(!q){if(state!=='ride'&&read.pressed.length&&add('pad',{pad:p,index:p.index}))lobby();else if(state==='ride'&&read.pressed.includes('pause'))pause();continue;}
       q.pad=p;q.lost=false;
-      if(state==='ride'){for(const a of read.pressed)shortcut(q,a);if(state==='ride')q.play.step(info.setup,read);continue;}
+      if(state==='ride'){for(const a of read.pressed)if(a==='back'&&!read.down.includes(a))q.act.back('flip');else shortcut(q,a);if(q.back&&!read.down.includes('back')){q.back=false;q.act.back(false);}if(state==='ride')q.play.step(info.setup,read);continue;}
       if(state==='lobby')nudge(q,read.body);
       if(read.pressed.includes('pause')||state==='over'&&read.pressed.includes('pop'))go();
       else if(state==='lobby'&&read.pressed.includes('camera')&&!q.mine)remove(q);
@@ -109,7 +110,7 @@ function makeParty(o){
   function press(e,down){
     if(!state)return false;
     const q=seats.find(q=>q.kind==='keys'), a=o.keyFor(e.code), play=a&&SETUPS.DO[a][1], typing=e.target.closest?.('input,select,textarea'), button=e.target.closest?.('button,a');
-    if(!down){if(q&&play)q.keys.lift(play);return true;}
+    if(!down){if(q&&play)q.keys.lift(play);else if(q&&a==='back')q.act.back(false);return true;}
     if(e.code==='Escape'&&state!=='lobby'){pause();return true;}
     if(typing||button&&['Space','Enter','Tab'].includes(e.code)&&state!=='ride'||e.code==='Tab'&&a!=='pause')return false;
     if(e.repeat)return !!a;
