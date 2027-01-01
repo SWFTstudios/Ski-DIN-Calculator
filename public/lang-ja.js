@@ -465,7 +465,7 @@ const JA = {
   'To show a clip, open it on the Me tab and tick “Show to my friends”.': 'クリップを見せるには、マイページで開いて「フレンドに見せる」にチェックを入れます。', 'Show to my friends': 'フレンドに見せる', 'Your friends': 'あなたのフレンド', 'Nobody yet. Send your link to a friend.': 'まだいません。友だちにリンクを送りましょう。',
   'Not friends any more': 'フレンドをやめる', 'Tap again to be sure': 'もう一度タップで確定', 'Waiting for a yes': '承認待ち', 'Take back': '取り消す',
   'Send my friend link': 'フレンドリンクを送る', 'Send it only to people you know. They ask, and you say yes.': '知っている人だけに送ってください。申請が来たら、あなたが承認します。', 'Stop the old link and make a new one': '古いリンクを止めて新しく作る', 'The old link stopped working. Send the new one.': '古いリンクは使えなくなりました。新しいリンクを送ってください。',
-  'Be my friend on STEEZ! and see my clips.': 'STEEZ!でフレンドになって、クリップを見てね。', 'Link copied. Send it to a friend.': 'リンクをコピーしました。友だちに送りましょう。', 'You’re friends now.': 'フレンドになりました。', 'Sent. You’re friends once they say yes.': '送信しました。承認されるとフレンドになります。',
+  'Be my friend on SWFT SNOW and see my clips.': 'SWFT SNOWでフレンドになって、クリップを見てね。', 'Link copied. Send it to a friend.': 'リンクをコピーしました。友だちに送りましょう。', 'You’re friends now.': 'フレンドになりました。', 'Sent. You’re friends once they say yes.': '送信しました。承認されるとフレンドになります。',
   'No cheers yet.': 'リアクションはまだありません。', 'Report this clip': 'このクリップを報告', 'Blocked. They won’t be told. You can undo it on the Me tab.': 'ブロックしました。相手には通知されません。マイページで解除できます。', 'That link doesn’t work any more. Ask your friend for a new one.': 'このリンクはもう使えません。新しいリンクをもらってください。',
   'That’s your own link. Send it to a friend.': 'これは自分のリンクです。友だちに送りましょう。', 'Your friends can see it now.': 'フレンドに見えるようになりました。', 'Your friends no longer see it.': 'フレンドには見えなくなりました。', 'Uploading. Your friends see it when that’s done.': 'アップロード中です。終わるとフレンドに見えます。',
   // Sharing, reviews and beta testers (sharing.js)

@@ -44,7 +44,7 @@ const makePals = app => {
   const told = t => { msg = t; if ($('palMsg')) $('palMsg').textContent = t; };
   async function send(fresh) {
     if (!list.code || fresh) { list.code = (await get('POST', 'friends/link', { fresh: !!fresh })).code; if (fresh) return told('The old link stopped working. Send the new one.'); }
-    const data = { title: 'STEEZ!', text: LANG.t('Be my friend on STEEZ! and see my clips.'), url: link() };
+    const data = { title: 'SWFT SNOW', text: LANG.t('Be my friend on SWFT SNOW and see my clips.'), url: link() };
     if (navigator.share && matchMedia('(pointer:coarse)').matches) try { return await navigator.share(data); } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(`${data.text} ${data.url}`); told('Link copied. Send it to a friend.'); } catch { told(link()); }
   }
