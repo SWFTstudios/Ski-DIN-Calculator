@@ -1021,7 +1021,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       else if(f&&CREW.includes(view)){
         const c=reel.crew.shot(view,f.src,{look:f.look,size:f.size,tall,much,filmer:f.filmer,angle:f.angle,spot:f.spot});
         if(c.post!==reel.post)snap=true;reel.post=c.post;gaze.track=null;roll=0;
-        cam.position.set(...c.eye);cam.lookAt(...c.at);cam.rotateZ(c.roll);focal=c.far;
+        cam.position.set(...c.eye);
+        // A glove that comes at the lens pulls the picture part of the way over to it.
+        if(P.lens&&view==='angle'){let near=null,d=1.5;for(const h of me.hands){const at=h.getWorldPosition(new THREE.Vector3()), q=at.distanceTo(cam.position);if(q<d){d=q;near=at;}}const k=.55*Math.min(1,(1.5-d)/.7);if(near)c.at=c.at.map((v,i)=>v+(near.getComponent(i)-v)*k);}
+        cam.lookAt(...c.at);cam.rotateZ(c.roll);focal=c.far;
         fov=c.fov;if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
       }
       else{if(snap){follower.reset();hand.reset();}follower.step(real,P,x);

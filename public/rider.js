@@ -537,7 +537,7 @@ export function makeRider(o) {
   function bearIt(k, c, at) {
     const t = ease(clamp(k)), T = c ? c.gripT ?? 1 : 1, [a, b] = holdsIt, ga = withSide(c?.gripA || 0), gb = withSide(c?.gripB || 0), m = ease(T), low = c?.fix && c.fix.time < 1;
     holdFor(gb, at, b); if (T < 1 && ga !== gb) holdFor(ga, at, a);
-    const from = T < 1 && ga !== gb ? a : b, round = WAYS[wayOf(ga)].round || WAYS[wayOf(gb)].round, out = Math.sin(Math.PI * m) * (from === b ? 0 : 1);
+    const from = T < 1 && ga !== gb ? a : b, round = WAYS[wayOf(ga)].round || WAYS[wayOf(gb)].round, out = Math.sin(Math.PI * m) * (from === b ? 0 : 1), nosed_ = isBoard && (WAYS[wayOf(ga)].nose || WAYS[wayOf(gb)].nose);
     middle.copy(from.at).lerp(b.at, m); carryQ.copy(from.q).slerp(b.q, m); // it passes in front of you, or round your side to get behind your back
     const tall_ = !round && WAYS[wayOf(ga)].at[1] > -.25 && WAYS[wayOf(gb)].at[1] > -.25; // from shoulder to shoulder or arm to arm it stands up as it crosses, clear of your face
     if (round) middle.x += sideOf(gb) * .13 * H * out; else middle.addScaledVector(swingD.set(0, tall_ ? isBoard ? .1 : -.21 : .02, tall_ ? .27 : .15).applyQuaternion(torso.quaternion), H * out);
@@ -552,7 +552,10 @@ export function makeRider(o) {
     packs.forEach((x, n) => { const w = isBoard || one ? s : n ? -1 : 1; x.position.copy(middle).add(swingD.set(w * (isBoard || one ? 0 : apart), 0, 0).applyQuaternion(carryQ)); x.quaternion.setFromAxisAngle(swingD.set(0, 0, 1), -w * turned_ * edge).premultiply(carryQ); });
     // Each hand holds on to the thing itself, so it stays on it all the way across. The new one takes it before the old one lets go.
     [0, 1].forEach(i => { const wa = from.has[i] * (from === b ? 1 : 1 - ease((T - .5) / .35)), wb = b.has[i] * (from === b ? 1 : ease((T - .08) / .34)), sum = wa + wb; gripK[i] = Math.min(1, Math.max(wa, wb)) * ease(k * 5);
-      if (sum > 0) grips[i].copy(from.off[i]).multiplyScalar(from.has[i] ? wa / sum : 0).addScaledVector(b.off[i], b.has[i] ? wb / sum : 0).multiply(swingD.set(1, 1, 1 - .75 * upright)).applyQuaternion(carryQ).add(middle); });
+      if (sum > 0) grips[i].copy(from.off[i]).multiplyScalar(from.has[i] ? wa / sum : 0).addScaledVector(b.off[i], b.has[i] ? wb / sum : 0).multiply(swingD.set(1, 1, 1 - .75 * upright));
+      // On to or off a board's nose the glove slides up the edge, never through the middle.
+      if (sum > 0 && from !== b && wa && wb && nosed_) { const z_ = (WAYS[wayOf(gb)].nose ? wa : wb) / sum, edge_ = ease(Math.min((1 - z_) * 4, z_ * 9)), turn_ = mix(from.roll, b.roll, m) * Math.PI / 2; grips[i].x = mix(grips[i].x, -s * Math.cos(turn_) * .105 * H, edge_); grips[i].y = mix(grips[i].y, Math.sin(turn_) * .105 * H, edge_); }
+      if (sum > 0) grips[i].applyQuaternion(carryQ).add(middle); });
   }
   /* Two poles in one hand, while `main` has a camera or a boombox. They lie side by side in the fist and fan out a little towards the tips.
      With a time step each one swings, touches the snow and drags by itself. */
