@@ -43,11 +43,11 @@ const makeCloud = app => {
       await parts(c.id, data, s, me, p => say(`Backing up ${name}, ${Math.round(p * 100)}%. Keep SWFT SNOW open.`));
       if (c.thumb) await put(`clips/${c.id}/thumb`, await blobOf(c.thumb)).catch(() => {});
       const now = app.clips().find(x => x.id === c.id); if (!now || user() !== me) { if (!now) await app.call('DELETE', 'clips/' + c.id); throw err('user'); }
-      await ask('POST', `clips/${c.id}/done`, { shown: !!now.show });
-    } else if (c.show) await ask('PUT', 'clips/' + c.id, { shown: true });
-    await app.patch(c.id, { cloud: true, show: false });
+      await ask('POST', `clips/${c.id}/done`, { shown: !!now.show, pals: !!now.pals });
+    } else { if (c.show) await ask('PUT', 'clips/' + c.id, { shown: true }); if (c.pals) await ask('PUT', 'clips/' + c.id, { pals: true }); }
+    await app.patch(c.id, { cloud: true, show: false, pals: false });
   }
-  const next = me => app.clips().find(c => c.owner === me && !find(c.id) && !failed.has(c.id) && (c.show || (app.backup() && !c.cloud)));
+  const next = me => app.clips().find(c => c.owner === me && !find(c.id) && !failed.has(c.id) && (c.show || c.pals || (app.backup() && !c.cloud)));
   async function run() {
     clearTimeout(timer); if (running) { again = true; return; } const me = user(); if (!me || !list) return; running = true; let wait = 0;
     try { for (let c; user() === me && (c = next(me));) {
@@ -57,6 +57,7 @@ const makeCloud = app => {
   async function refresh() { const me = user(); if (me !== uid) { uid = me; list = null; saved = []; failed.clear(); text = ''; } if (!me) return; try { const l = await load(); if (user() !== me) return; list = l; app.redraw(); run(); } catch { timer = setTimeout(refresh, 30000); } }
   return { save, projects, room: () => user() && list ? { used: total, total: max } : null, refresh, run, find, status, all: () => list || [], problem: id => failed.get(id) || '', retry: id => { failed.delete(id); run(); },
     show: async (id, on) => { const r = find(id); if (r) { await ask('PUT', 'clips/' + id, { shown: on }); r.shown = on ? 1 : 0; } else { await app.patch(id, { show: on }); failed.delete(id); run(); } },
+    pals: async (id, on) => { const r = find(id); if (r) { await ask('PUT', 'clips/' + id, { pals: on }); r.pals = on ? 1 : 0; } else { await app.patch(id, { pals: on }); failed.delete(id); run(); } }, // shown to friends (pals.js)
     // the account copy goes first, so a clip never vanishes here while others can still see it
     remove: async id => { if (user() && (find(id) || running)) { const r = await app.call('DELETE', 'clips/' + id); if (!r.ok && r.status !== 404) throw new Error('server'); list = list?.filter(c => { if (c.id === id) total -= c.size; return c.id !== id; }); } else if (!list && user()) throw new Error('offline'); } };
 };

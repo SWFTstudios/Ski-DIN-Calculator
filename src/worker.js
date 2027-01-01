@@ -291,6 +291,8 @@ import contestView from '../public/contestview.js';
 import contestUi from '../public/contestui.js';
 import contestCss from '../public/contest.css';
 import online from '../public/online.js';
+import palsJs from '../public/pals.js';
+import palsCss from '../public/pals.css';
 import sharingJs from '../public/sharing.js';
 import sharingCss from '../public/sharing.css';
 import onlineCss from '../public/online.css';
@@ -503,7 +505,7 @@ const FILES = {
   '/howto.js': [howto, JS],
   '/trickrun.js': [trickrun, JS], '/trickrunui.js': [trickrunui, JS],
   '/lang.js': [langJs, JS],
-  '/stats.js': [statsJs, JS],
+  '/pals.js': [palsJs, JS], '/pals.css': [palsCss, CSS], '/stats.js': [statsJs, JS],
   '/sharing.js': [sharingJs, JS], '/sharing.css': [sharingCss, CSS],
   '/lang-fr.js': [langFr, JS],
   '/lang-de.js': [langDe, JS],

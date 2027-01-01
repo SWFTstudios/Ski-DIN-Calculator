@@ -24,6 +24,6 @@ The check in the page keeps honest people out, no more: the game's files are pub
 
 1. A pretend purchase and a refund on the test copy, steez-pro-test.
 2. A lawyer's look at the terms, the refund wording and sales tax.
-3. Migrations 0006 and 0012 on the live database.
+3. Migrations 0006 and 0013 on the live database.
 4. A live webhook to `/api/pay/hook` for the same five events as the test one, and the live key and hook as secrets.
 5. `PAY=live` with the price, and Elombe's clear yes.
