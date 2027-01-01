@@ -1,6 +1,7 @@
 """Real recorded motion as plain joints. Every source ends up the same: `J`, an array of frames x 13 joints x (x, y up, z) in body heights, and `fps`.
    Joints, left then right: hips 0 1, shoulders 2 3, elbows 4 5, wrists 6 7, knees 8 9, ankles 10 11, and the head 12. With `more`, the tips of the feet too, 13 14.
    A .bvh file is read here. A video becomes a .npz of the same thing with watch.py."""
+import json
 import numpy as np
 
 CMU = ['lfemur', 'rfemur', 'lhumerus', 'rhumerus', 'lradius', 'rradius', 'lwrist', 'rwrist', 'ltibia', 'rtibia', 'lfoot', 'rfoot', 'head']
@@ -35,7 +36,34 @@ def bvh(path, more=0):
     tall = np.percentile(P[:, f('Head_end' if plain else 'head_end'), 1] - P[:, [f(t) for t in toes], 1].min(1), 98) * 1.02
     return P[int(plain):, [f(s) for s in (PLAIN if plain else CMU) + toes * more]] / tall, 1 / dt
 
+def glb(path, more=0):
+    """The same recordings as single .glb files of bare bones (huggingface.co/datasets/codepawl/cmu-mocap-glb, folder skeleton), for when mocap.cs.cmu.edu can't be reached."""
+    raw = open(path, 'rb').read(); n = int.from_bytes(raw[12:16], 'little'); D = json.loads(raw[20:20 + n]); body = raw[28 + n:]
+    def read(i):
+        a = D['accessors'][i]; v = D['bufferViews'][a['bufferView']]; w = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}[a['type']]
+        return np.frombuffer(body, '<f4', a['count'] * w, v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, w).astype(float)
+    A = D['animations'][0]; end = max(read(s['input'])[-1, 0] for s in A['samplers']); fps = 60; t = np.arange(0, end, 1 / fps); move = {}
+    for c in A['channels']:
+        s = A['samplers'][c['sampler']]; at, v = read(s['input'])[:, 0], read(s['output']).copy()
+        if v.shape[1] == 4:
+            for i in range(1, len(v)): v[i] *= 1 if v[i] @ v[i - 1] >= 0 else -1
+        move[c['target']['node'], c['target']['path']] = np.stack([np.interp(t, at, x) for x in v.T], 1)
+    N = D['nodes']; up = {k: i for i, b in enumerate(N) for k in b.get('children', [])}; P, R = {}, {}
+    def turn(q):
+        x, y, z, w = (q / np.linalg.norm(q, axis=1, keepdims=True)).T
+        return np.moveaxis(np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]), 2, 0)
+    def place(i):
+        if i in P: return
+        b = N[i]; at = move.get((i, 'translation'), np.tile(b.get('translation', [0, 0, 0]), (len(t), 1))); q = turn(move.get((i, 'rotation'), np.tile(b.get('rotation', [0, 0, 0, 1]), (len(t), 1)).astype(float)))
+        if i not in up: P[i], R[i] = at, q; return
+        k = up[i]; place(k); P[i] = P[k] + np.einsum('nij,nj->ni', R[k], at); R[i] = R[k] @ q
+    for i in range(len(N)): place(i)
+    names = [b.get('name') for b in N]; f = lambda s: P[names.index(s)]; low = np.minimum(f('ltoes')[:, 1], f('rtoes')[:, 1])
+    tall = np.percentile(f('head_end')[:, 1] - low, 98) * 1.02
+    return np.stack([f(s) for s in CMU + ['ltoes', 'rtoes'] * more], 1) / tall, fps
+
 def load(path):
+    if path.endswith('.glb'): return glb(path)
     if path.endswith('.bvh'): return bvh(path)
     d = np.load(path); return d['J'], float(d['fps'])
 

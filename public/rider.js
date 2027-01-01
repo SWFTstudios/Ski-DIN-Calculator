@@ -916,8 +916,9 @@ export function makeRider(o) {
         to.z += H * (.083 * bias + .055 * sweep);
         to.x += s * H * (.042 * Math.abs(bias) + .034 * Math.abs(sweep));
       }
+      const sticks_ = !board && o.poles; // you stand tall, so the hands that carry poles ride a touch lower: that keeps the tips on the snow
       // Hands in a carve, measured from the shoulder. `ready` carries poles in front, `loose` has none to carry, `glide` is a snowboarder's.
-      const tiltS = Math.sin(p.slope || 0), tiltC = Math.cos(p.slope || 0), carving = (n, x, y, z) => { if (n > .001) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set((s * x * tiltC - y * tiltS) * H, (y * tiltC + s * x * tiltS) * H, z * H)), n); }, inside = s * (p.turnSide || 0);
+      const tiltS = Math.sin(p.slope || 0), tiltC = Math.cos(p.slope || 0), carving = (n, x, y, z) => { if (n > .001) to.lerp(at(s * R.sh * 1.12, L.sho - (sticks_ ? .03 : .012) * H, 0).add(swingD.set((s * x * tiltC - y * tiltS) * H, (y * tiltC + s * x * tiltS) * H, z * H)), n); }, inside = s * (p.turnSide || 0);
       carving(p.ready || 0, .18 - .01 * inside, -.15 + .03 * inside, .17 + .01 * inside); // the hand on the inside is higher and further ahead, the outside one low over its ski
       carving(p.loose || 0, .16 - .02 * inside, -.19 + .03 * inside, .13 + .01 * inside);
       if (board && p.glide) lead > 0 ? carving(p.glide, .19, -.14, .06) : toe > 0 ? carving(p.glide, .11, -.2, .1) : carving(p.glide, .19, -.13, -.02);
