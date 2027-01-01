@@ -4,7 +4,7 @@ const JA = {
   /* everywhere */
   'Mountain': 'ゲレンデ', 'Tricks': 'トリック', 'Gear': 'ギア', 'Me': '自分', 'Colors': 'カラー', 'Full screen': '全画面', 'Leave full screen': '全画面を終了', 'Leave full screen (Esc)': '全画面を終了（Esc）',
   'Close': '閉じる', 'Done': '完了', 'Back': '戻る', 'Next': '次へ', 'Got it': 'OK', 'Edit': '編集', 'Clear': '消去', 'Filter': '絞り込み', 'Off': 'オフ', 'On': 'オン', 'Automatic': '自動', 'Any': '指定なし', 'None': 'なし', 'Undo': '元に戻す', 'Restart': 'やり直す', 'Reset': 'リセット',
-  'Ski': 'スキー', 'Skis': 'スキー板', 'Snowboard': 'スノーボード', 'Board': 'ボード', 'Sport': '種目', 'Language': '言語', 'Language · {0}': '言語 · {0}', 'App': 'アプリ', 'STEEZ! home': 'STEEZ!のホーム', 'Loading…': '読み込み中…',
+  'Ski': 'スキー', 'Skis': 'スキー板', 'Snowboard': 'スノーボード', 'Board': 'ボード', 'Sport': '種目', 'Language': '言語', 'Language · {0}': '言語 · {0}', 'App': 'アプリ', 'SWFT SNOW home': 'SWFT SNOWのホーム', 'Loading…': '読み込み中…',
   'New version ready. Update': '新バージョンあり。更新する', '✓ Offline ready': '✓ オフラインOK',
   'Couldn’t load that language. Check your signal and try again.': 'その言語を読み込めませんでした。電波を確認して、もう一度試してください。',
   'Trick names stay in English, the way riders say them everywhere. So does anything that isn’t translated yet.': 'トリック名は、世界中のライダーが呼ぶとおり英語のままです。まだ翻訳していない部分も英語で表示されます。',
@@ -464,11 +464,11 @@ const JA = {
   'Not for me': '好みじゃない', 'Needs work': 'もう少し', 'It’s okay': 'まあまあ',
   'Really good': 'とてもいい', 'Love it': '最高', 'What do you like, and what should we change?': '好きなところと、変えてほしいところは？',
   'We read these without your name. Please leave out anything private.': '名前なしで読みます。個人的なことは書かないでください。', 'Send review': 'レビューを送る', 'Update my review': 'レビューを更新する',
-  'Thank you! We read every one.': 'ありがとう！すべて読んでいます。', 'Beta testers': 'ベータテスター', 'Get early versions by email, and news about STEEZ! and SWFT Studios. You can leave at any time.': '先行バージョンと、STEEZ!やSWFT Studiosのお知らせをメールで受け取れます。いつでもやめられます。',
+  'Thank you! We read every one.': 'ありがとう！すべて読んでいます。', 'Beta testers': 'ベータテスター', 'Get early versions by email, and news about SWFT SNOW and SWFT Studios. You can leave at any time.': '先行バージョンと、SWFT SNOWやSWFT Studiosのお知らせをメールで受け取れます。いつでもやめられます。',
   'Sign in with email and join': 'メールでサインインして参加', 'Join the beta testers': 'ベータテスターになる', '<1>You’re a beta tester.</1> We’ll email you when there is something new to try.': '<1>ベータテスターです。</1>新しいものができたらメールでお知らせします。',
-  'Leave the list': 'リストから抜ける', 'Made by SWFT Studios': '制作：SWFT Studios', 'We’re the studio behind STEEZ!. We also make websites, apps, photos and videos for other people. Got something you want built?': 'STEEZ!を作っているスタジオです。ウェブサイト、アプリ、写真、動画の制作も受けています。作りたいものはありますか？',
-  'Work with us': '仕事を依頼する', 'See what we do': '私たちの仕事を見る', 'Come ride STEEZ! It’s free and opens in your browser.': 'STEEZ!で一緒に滑ろう！無料で、ブラウザで開けます。',
-  'Beta tester: email me early versions and news about STEEZ! and SWFT Studios': 'ベータテスター：先行バージョンと、STEEZ!やSWFT Studiosのお知らせをメールで受け取る', 'You’re on the list.': 'リストに登録しました。', 'You’re off the list.': 'リストから外しました。',
+  'Leave the list': 'リストから抜ける', 'Made by SWFT Studios': '制作：SWFT Studios', 'We’re the studio behind SWFT SNOW. We also make websites, apps, photos and videos for other people. Got something you want built?': 'SWFT SNOWを作っているスタジオです。ウェブサイト、アプリ、写真、動画の制作も受けています。作りたいものはありますか？',
+  'Work with us': '仕事を依頼する', 'See what we do': '私たちの仕事を見る', 'Come ride SWFT SNOW It’s free and opens in your browser.': 'SWFT SNOWで一緒に滑ろう！無料で、ブラウザで開けます。',
+  'Beta tester: email me early versions and news about SWFT SNOW and SWFT Studios': 'ベータテスター：先行バージョンと、SWFT SNOWやSWFT Studiosのお知らせをメールで受け取る', 'You’re on the list.': 'リストに登録しました。', 'You’re off the list.': 'リストから外しました。',
   'Merch': 'グッズ', 'Your picks': 'お気に入り', 'Add to my picks': 'お気に入りに追加', 'In your picks': 'お気に入りに追加済み', 'Coming soon': '近日発売', 'The shop opens soon': 'ショップはまもなくオープン', 'On sale now': '発売中',
 };
 // Japanese letters are twice as wide as the narrow letters the titles are set in, and a line must not break in the middle of a word.
