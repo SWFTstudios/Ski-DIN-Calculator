@@ -60,3 +60,7 @@ test('there is a most to friends', async () => {
   for (let i = 0; i < MOST; i++) { add.run('u' + i); tie.run('u' + i, ana.id); } const { code } = await ana.go('POST', 'friends/link', {}); await ben.go('POST', 'friends', { code, ask: true });
   assert.equal((await ana.go('PUT', 'friends/' + (await ana.go('GET', 'friends')).asks[0].id, {})).error, 'full');
 });
+test('A friend link opens its page for someone who has never played', async () => {
+  const hub = (await import('node:fs')).readFileSync(new URL('../public/hub.js', import.meta.url), 'utf8'), open = hub.match(/function openPals\(\).*/)[0];
+  assert.ok(!open.includes('S.intro'), 'the welcome comes later, so the link must not wait for it');
+});

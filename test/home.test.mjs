@@ -31,6 +31,12 @@ test('What the page says matches the game',()=>{
   const {runs,table}=jump;runs.slice(1).forEach((r,i)=>{assert.ok(r.v>runs[i].v&&r.far>runs[i].far,'faster goes further');});
   assert.ok(runs[0].far<table&&runs.at(-1).flat&&runs.some(r=>r.far>table&&r.fall<2),'the slider has a short, a good and a long landing');
 });
+test('The jump seen both ways has its films, and its numbers make sense',()=>{
+  const S=vm.runInNewContext(read('public/homesame.js')+';HOMESAME');
+  for(const q of ['ski','board']){const d=S[q];for(const f of [`same-${q}.mp4`,`same-${q}.webp`])assert.ok(existsSync(new URL('../site/media/'+f,import.meta.url)),f);
+    assert.ok(Math.abs(d.rows.length/d.fps-d.secs)<.1,'a row for every moment of the film');assert.ok(d.at.length===5&&d.at.every((v,i)=>!i||v>d.at[i-1]),'run-in, pop, grab, landing in sight, landing');
+    for(const r of d.rows)assert.equal(r.length,35);const [off,land]=[d.at[1],d.at[4]];assert.equal(d.rows[off-2][31],0);assert.equal(d.rows.at(-1)[31],0);assert.ok(Math.max(...d.rows.map(r=>r[31]))>200,'the rider leaves the snow');assert.ok(Math.abs(d.rows[land][32]-540)<20,'and turns the 540 the page names');}
+});
 test('The training part has every picture it asks for, and its numbers are the rider\'s',()=>{
   const K=vm.runInNewContext(read('public/homecoach.js')+';HOMECOACH');
   for(const f of ['coach-model','coach-athlete','fit-ski','fit-board',...[145,160,175,190,205].map(cm=>'eyes-'+cm)])assert.ok(existsSync(new URL(`../site/media/${f}.webp`,import.meta.url)),f);
