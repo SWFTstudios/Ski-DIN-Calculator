@@ -2,6 +2,7 @@
 import { clips, isRaw, publicClips, removeAll, serve } from './clips.js';
 import { all, beta, isTester, join, review } from './feedback.js';
 import { gallery } from './gallery.js';
+import { pals } from './pals.js';
 import { hook, isPro, pay, selling } from './pay.js';
 import { strangers } from './room.js';
 import { SEEN, appeal, blocks, claimOwner, moderate, queue, report } from './safety.js';
@@ -134,6 +135,7 @@ export async function api(req, env) {
   if (path === 'gallery' || path.startsWith('gallery/')) return gallery(req, env, path, user, body, now, url);
   if (!user) return fail('signed_out', 401);
   if (path === 'clips' || path === 'projects' || path.startsWith('clips/')) return clips(req, env, path, user, body, now);
+  if (path === 'friends' || path.startsWith('friends/')) return pals(env, req.method, path, user, body, now, url.origin);
   if (path === 'blocks' || path.startsWith('blocks/')) return blocks(env, req.method, path, user, body, now);
   if (path === 'review') { if (user.role !== 'owner') return fail('missing', 404); return get ? queue(env) : req.method === 'POST' ? moderate(env, user, body, now) : fail('missing', 404); }
   if (get && path === 'feedback') return user.role === 'owner' ? all(env) : fail('missing', 404);
