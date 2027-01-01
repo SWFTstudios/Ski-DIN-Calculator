@@ -41,3 +41,12 @@ test('camber shows in the air and is flat under a standing rider, and set back m
   const r = makeRider({ sport: 'board', cm: 178, ride: { ...DEFAULT.board, len: 156, setback: 3 } }), y = () => { const a = r.deck.children[0].geometry.attributes.position; return Array.from({ length: a.count }, (_, i) => a.getY(i)); };
   r.pose({ crouch: .4 }); const down = y(); r.pose({ crouch: .4, hung: 1 }); const up = y(), most = Math.max(...up.map((v, i) => Math.abs(v - down[i]))); assert.ok(most > .003 && most < .02, String(most)); r.pose({ crouch: .4 }); assert.ok(y().every((v, i) => Math.abs(v - down[i]) < 1e-6)); assert.ok(Math.abs(r.plank.ahead - .03) < 1e-9); r.dispose();
 });
+
+test('Every way to stand is one the board page takes, and the page knows it again',async()=>{
+  const {STANCES,stanced,stanceOf,clean,build}=await import('../public/shapes.js');
+  for(const id of Object.keys(STANCES))for(const tall of [1.1,1.5,1.75,2.05]){
+    const o=stanced(id,tall);assert.deepEqual(clean(o,true),o,`${id} ${tall}`);assert.equal(stanceOf(o),id);assert.ok(o.front>o.back);
+    const b=build({profile:'camber',shape:'twin',...o},true,1.55);assert.ok(Math.abs(b.turned[0]-o.front*Math.PI/180)<1e-9);
+  }
+  assert.ok(stanced('park').stance>stanced('powder').stance);assert.ok(stanced('powder').setback>0);assert.equal(stanceOf({front:12,back:-3}),'');
+});

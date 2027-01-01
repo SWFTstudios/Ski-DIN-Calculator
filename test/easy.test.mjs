@@ -10,12 +10,13 @@ function ride({sport='ski',poles=false,secs=3,v=11,on=hill,act}){
   return {r,p,j,H:r.H,fast,bend:[angle(0),angle(1)],out:[0,1].map(i=>Math.abs(j.hands[i].x-j.shoulders[i].x)/r.H)};
 }
 const letGo=p=>{p.gas=0;p.move=0;};
-test('Without poles the hands rest on the thighs, elbows loose, nothing sticks out',()=>{
-  const {j,H,bend,out}=ride({});
+test('Leaning in for speed without poles the hands are ready in front at the waist, elbows by the ribs, chest up',()=>{
+  const {j,H,bend,out}=ride({}), lean=Math.atan2(j.neck.z-j.hip.z,j.neck.y-j.hip.y)*180/Math.PI;
   for(const i of [0,1]){
-    const a=j.hips[i], b=j.knees[i], t=Math.max(0,Math.min(1,j.hands[i].clone().sub(a).dot(b.clone().sub(a))/b.distanceToSquared(a)));
-    assert.ok(j.hands[i].distanceTo(a.clone().lerp(b,t))<.13*H,'the hand lies on the leg');assert.ok(bend[i]>115,`elbow ${bend[i]}`);assert.ok(out[i]<.09,`hand ${out[i]} out`);
+    assert.ok(bend[i]>95&&bend[i]<140,`elbow ${bend[i]}`);assert.ok(out[i]<.09,`hand ${out[i]} out`);assert.ok(j.hands[i].z-j.hip.z>.08*H,'in front');
+    assert.ok(Math.abs(j.hands[i].y-j.hip.y)<.08*H,'at the waist');assert.ok(Math.abs(j.elbows[i].x-j.shoulders[i].x)<.09*H,'elbow in');
   }
+  assert.ok(lean>8&&lean<28,`a bit forward, not hunched: ${lean}`);
 });
 test('With poles the elbows stay by the ribs, bent about square, hands in front',()=>{
   const {j,H,bend,out}=ride({poles:true});

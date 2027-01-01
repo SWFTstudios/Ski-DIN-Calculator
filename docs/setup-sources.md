@@ -66,6 +66,21 @@ Read on 2026-12-28 for `public/models.js`. Camber and shape in the game are our 
 | Yes Basic | 2027 | CamRock, True Twin | hybridcamber, twin | https://www.evo.com/products/284283-yes-basic-snowboard-2027 |
 | Yes Greats | 2027 | CamRock, True Twin | hybridcamber, asym | https://www.evo.com/products/284293-yes-greats-snowboard-2027 |
 
+### Binding angles to start from
+
+`STANCES` in `shapes.js`. Angles are front / back, a minus points the foot back.
+
+| Stance | Here | Sources say |
+| --- | --- | --- |
+| First days | +15 / 0 | +15 / 0 to +3 |
+| Park | +15 / -15 | duck, +15 / -15, also +18 / -12 and +15 / -9 |
+| All over | +18 / -6 | +15 to +18 / -3 to -6 |
+| Powder | +21 / +3 | +18 to +21 / +3 to +6, set back |
+| Carving | +27 / +9 | both forward; a Jones carving rider uses +23 to +29 / 0 to +3, ours is the one the Carving board already had |
+| Racing | +60 / +57 | the one the Slalom board already had |
+
+Park a little wider, powder and carving a little closer together: the direction is from the sources, the centimeters are ours. From [Snowboarding Profiles](https://snowboardingprofiles.com/what-snowboard-binding-angles-should-i-use), [Burton](https://www.burton.com/discover/s/article/snowboard-stance-angles), [Jones](https://www.jonessnowboards.com/pages/how-to-set-up-your-snowboard-stance-like-the-jones-team-and-ambassador) and [Red Bull](https://redbull.com/us-en/snowboard-stance-setup-guide).
+
 ## Skis
 
 | Model | Year | The page says | In the game | Page |
