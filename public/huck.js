@@ -5,6 +5,7 @@
      skim     0 to 1   that end is scraping
      hands    0 to 1   laid back with a hand on the snow on skis, both hands down in front on a board
      handSide -1 to 1   which hand, + the left (0 on a board is both)
+     tips     0 to 1    thrown back to one side on skis: both tips stood up, the tails on the snow, one arm high
      handFront -1 to 1  reaching in front or thrown back, on both hands on skis
      cork    -1 to 1    tipped off to the inside of a butter that is turning
      pike     0 to 1    folded over the end you just drove into the snow, legs still long
@@ -12,7 +13,7 @@
    These are plain numbers, so replays, ghosts and friends' screens draw the same thing. `huck` keeps the tally until you land. */
 import { hard } from './help.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), follow=(x,to,rate,dt)=>x+(to-x)*(1-Math.exp(-rate*dt));
-export const HUCK={over:false,crest:null,trail:0,skim:0,hands:0,handSide:0,handFront:0,cork:0,thrown:null,face:1,furl:0,pike:0,huck:null,lastHuck:null};
+export const HUCK={over:false,crest:null,trail:0,skim:0,hands:0,handSide:0,handFront:0,tips:0,cork:0,thrown:null,face:1,furl:0,pike:0,huck:null,lastHuck:null};
 export const SOFT=.72;     // share of a full pop used here: legs only, no ramp to push against
 export const LOW=1.15;     // metres over the snow a hand can still get down from
 const STEEP=.6, GRAZE=.07; // most an end tips down, in radians, and how near the snow counts as touching
@@ -41,6 +42,7 @@ export function floatOver(p,clear,dt){
   // The left stick says which hand, and whether it goes down in front of you or behind. Where the stick was as you reached is what counts.
   if(down&&(p.hands<.75||Math.abs(p.gas)>.4&&!h.butter)){
     const out=Math.hypot(p.move,p.gas)>.35, front=out&&Math.abs(p.gas)>.35?Math.sign(p.gas):0, side=out&&Math.abs(p.move)>.35?Math.sign(p.move):p.board&&front>=0?0:Math.sign(p.handSide)||1;
+    const up=!p.board&&front<0&&Math.abs(p.move)>.35?1:0;p.tips=p.hands<.05?up:follow(p.tips,up,12,dt);
     if(p.hands<.05){p.handSide=side;p.handFront=front;}else{p.handSide=follow(p.handSide,side,12,dt);p.handFront=follow(p.handFront,front,12,dt);}
   }
   // A butter that keeps turning rolls a little off axis to the inside, and comes back up to land.
@@ -99,7 +101,7 @@ export function goOver(p,dt,able=1){
   p.pike=follow(p.pike,done<.34&&p.airTime<.45?1:0,p.airTime<.2?16:9,dt);
   p.furl=follow(p.furl,done<.2||p.left<.1?0:p.left>.3&&rem>1.1?(rate>7?1:.8):.42,done>.6?8:11,dt);
 }
-const handName=p=>p.board?p.handFront<-.5?'Layback':Math.abs(p.handSide)>.5?'One-hand drag':'Tripod':p.handFront>.5?'Front hand drag':p.handFront<-.5?'Two-hand drag':'Hand drag';
+const handName=p=>p.tips>.5?'Tips up':p.board?p.handFront<-.5?'Layback':Math.abs(p.handSide)>.5?'One-hand drag':'Tripod':p.handFront>.5?'Front hand drag':p.handFront<-.5?'Two-hand drag':'Hand drag';
 /* How far off straight you can come down and still ride it out, in radians. Low and gentle, the edges just slide round under you. */
 export const FORGIVE=1.5;
 export const kindly=(p,hit)=>p.over&&hit<3.6&&(!p.huck||p.huck.high<1.3);
@@ -135,12 +137,15 @@ const FRONT={...base,hip:[0,.45,-.04],lean:.62,nod:-.4,lay:.8,hands:[[.2,.5,.44]
 const ONE={...TRIPOD,twist:.35,tilt:.15,look:.3,hands:[[.16,.54,.42],[-.46,.98,-.12]]};
 // Board: sat back off the heels, laid out over the snow on one hand like a surfer.
 const LAYBACK={...base,hip:[0,.46,-.04],lean:.08,twist:.35,tilt:.12,look:.5,nod:.05,lay:-1.12,hands:[[.32,.62,-.34],[-.3,.86,.3]],feet:[[0,.13,.13,.5,0,0],[0,.13,.13,.5,0,0]],reach:.26,most:.52};
+/* Skis: both tips stood up side by side with the tails on the snow, sat back against them with the legs out ahead. One pole trails low, the other
+   hand goes high. The knees are a little apart, the way no two legs are ever the same. */
+const TIPS={...base,hip:[.03,.46,-.03],lean:.72,twist:.28,tilt:.34,look:-.1,nod:.2,lay:-.92,hands:[[.4,.5,-.16],[-.3,.98,.5]],feet:[[.045,.15,.2,-.4,0,0],[-.045,.17,.18,-.4,0,0]],reach:0,most:.5,tails:1};
 const flip=k=>({...k,twist:-k.twist,tilt:-k.tilt,look:-k.look,hip:[-k.hip[0],k.hip[1],k.hip[2]],hands:[k.hands[1],k.hands[0]].map(([x,y,z])=>[-x,y,z]),feet:[k.feet[1],k.feet[0]].map(([x,y,z,a,b,c])=>[-x,y,z,a,-b,-c])});
 const mix=(a,b,t)=>typeof a==='number'?a+(b-a)*t:Array.isArray(a)?a.map((v,i)=>mix(v,b[i],t)):Object.fromEntries(Object.keys(a).map(k=>[k,mix(a[k],b[k],t)]));
-const LAID_R=flip(LAID), ONE_R=flip(ONE), LAYBACK_R=flip(LAYBACK);
+const LAID_R=flip(LAID), TIPS_R=flip(TIPS), ONE_R=flip(ONE), LAYBACK_R=flip(LAYBACK);
 function handsDown(p){
   const s=clamp(p.handSide||0,-1,1), f=clamp(p.handFront||0,-1,1);
-  if(!p.board){const k=s>.99?LAID:mix(LAID_R,LAID,(s+1)/2);return f?mix(k,f>0?FRONT:BOTH,Math.abs(f)):k;}
+  if(!p.board){const k=s>.99?LAID:mix(LAID_R,LAID,(s+1)/2), g=f?mix(k,f>0?FRONT:BOTH,Math.abs(f)):k, t=clamp(p.tips||0,0,1);return t?{...mix({...g,tails:0},s>.99?TIPS:mix(TIPS_R,TIPS,(s+1)/2),t)}:g;}
   const k=s?mix(TRIPOD,s>0?ONE:ONE_R,Math.abs(s)):TRIPOD;return f<0?mix(k,mix(LAYBACK_R,LAYBACK,(s+1)/2),-f):k;
 }
 // `clear` is how far the feet are over the snow. The body comes down until the hands are on it, as far as a deep crouch goes.
@@ -148,6 +153,11 @@ export function dragging(p,clear,H,pivot){
   if(!(p.hands>.001))return null;
   // One thing after another, never all at once: the body folds first, the arm reaches as it comes down, and the hand is the last to arrive.
   const h=p.hands, k=handsDown(p), w=h*h*h*(h*(h*6-15)+10), late=clamp((h-.22)/.78,0,1), r=late*late*(3-2*late), by=[[.27,.5,.16],[-.27,.5,.16]];
+  if(k.tails){ // the tails are what stands on the snow: as steep as there is room for, and the body no lower than that
+    const c=Math.cos(k.lay), n=-Math.sin(k.lay), pv=pivot/H, half=(p.skiHalf||.85)/H, f=k.feet[0], boots=clear/H+pv+(f[1]-pv)*c+f[2]*n, sit=Math.max(-k.most,Math.min(0,half*.98-boots)), up=Math.asin(clamp((boots+sit-.01)/half,0,.97)), to=-(up+k.lay);
+    const low={...k,feet:k.feet.map((v,i)=>v.map((q,j)=>j===3?q+(to-q)*k.tails:q)),w};low.sink=-Math.min(k.most,Math.max(0,(clear+pivot)/H-k.reach))*(1-k.tails)+sit*k.tails;
+    low.hands=k.hands.map((v,i)=>v.map((q,j)=>by[i][j]+(q-by[i][j])*r));return low;
+  }
   return {...k,hands:k.hands.map((v,i)=>v[1]>.8?v:v.map((q,j)=>by[i][j]+(q-by[i][j])*r)),w,sink:-Math.min(k.most,Math.max(0,(clear+pivot)/H-k.reach))};
 }
 /* Going over, seen from the side in film: chest flat along the thighs with the legs still long and the hands down by the snow, then knees to

@@ -192,7 +192,8 @@ function stride(p,course,H){
   const arms=[0,1].map(i=>{const side=i?-1:1, s=-side*late*go, big=mix(.27,.4,clamp((p.v-.8)/1.2));return {up:mix(mix(.02+.02*side*idle,-.03+big*s+.02*wob,go),-.42+(.5+.2*fast)*s,jog*(1-spread*.6)),out:mix(.11,.2,jog)+(p.haul&&!p.board&&freeHand(p)===side?.1:0)+spread*.75+breath+Math.max(0,side*bank)*.3,bend:mix(.2+.1*go+.3*Math.max(0,s)*go+.03*side,1.62+.16*s-.25*Math.max(0,-s),Math.max(jog,spread*.8)),in_:mix(.14,.42,Math.max(jog,.55*Math.max(0,s)*go))*(1-spread)};});
   // Your eyes stay on where you are going: the head gives back what the shoulders do, and looks into a bend before the rest of you gets there.
   const swing=human*(1-spread)*(1-clamp((p.duck||0)*2)), reach=swing>0?[0,1].map(i=>{const o=9+3*i, s=i?-1:1;return [s*(.03*H+.012*H)+M[o]*H+s*Math.max(0,s*bank)*.1,M[o+1]*H*mix(1.05,1,much),(M[o+2]*much*(p.board?1:.9)+.012)*H];}):null;
-  return {reach,swing,hip,lean:lean+breath*.5+M[5]*.8*much*human,twist,tilt,hips,drop,look:-.85*twist*go+idle*.3*Math.sin(p.sway*.31)*(1-puff)+p.glance*(.5+.5*go)+clamp(bank*1.3,-.45,.45),nod:on*.22+(p.run?0:.02)+.06*human+M[8]*.6*much*human+idle*(.05+.05*Math.sin(p.sway*.17))+puff*idle*.15,arms,feet};
+  const after=p.glance-clamp(p.glance,-.45,.45); // you turn your head first, and the shoulders only come when it can't go further
+  return {reach,swing,hip,lean:lean+breath*.5+M[5]*.8*much*human,twist:twist+after*.55*(1-idle*.5),tilt,hips,drop,look:-.85*twist*go+idle*.3*Math.sin(p.sway*.31)*(1-puff)+p.glance*(.5+.5*go)+clamp(bank*1.3,-.45,.45),nod:on*.22+(p.run?0:.02)+.06*human+M[8]*.6*much*human+idle*(.05+.05*Math.sin(p.sway*.17))+puff*idle*.15,arms,feet};
 }
 // The ankle of a boot rolled over its heel or toe.
 function ankle(f){const c=Math.cos(f.tip), n=Math.sin(f.tip);const [oy,oz]=rolled(f);return [f.x,f.y+oy+.245*c+.035*n,f.z+oz+.245*n-.035*c];}
@@ -235,6 +236,8 @@ function acting(p,H,walk){
     const out=-h*track(u,[[0,.06],[.3,.3],[.5,.42],[.7,.26],[.88,.06],[1,.06]])*k;
     F(lo,[out,track(u,[[0,from+.22],[.16,from+.5],[.32,top+.1],[.5,top+.13],[.66,Math.max(top-.05,to+.3)],[.86,to],[1,to]]),track(u,[[0,-.25],[.16,.22],[.34,.42],[.55,.42],[.72,.42],[.86,.2],[1,-.16]])],track(u,[[0,.5],[.2,.1],[.5,-.1],[.86,-.1],[.92,0],[1,.05]]),.12);
     F(hi,[-h*track(u,[[0,-.05],[.35,.02],[.55,.2],[.75,.05],[1,-.05]])*k,track(u,[[0,from],[.08,from],[.3,from+.62],[.45,top+.06],[.58,top+.1],[.72,top+.06],[.88,to+.32],[1,to+.12]]),track(u,[[0,.02],[.08,-.12],[.3,-.52],[.48,-.34],[.62,.05],[.8,.2],[1,.42]])],track(u,[[0,0],[.12,.7],[.35,.9],[.55,.35],[.8,.2],[1,-.1]]),.1);
+    // With gear in the other hand there is nothing to fold a leg through: both knees come up and pass together on the one side.
+    if(p.haul){const f=b.feet[hi], g=b.feet[lo], m=track(u,[[0,0],[.08,0],[.42,1],[.6,1],[.94,0],[1,0]]), q=(a,c)=>mix(a,c,m);f.x=q(f.x,g.x+h*.12*k);f.y=q(f.y,g.y+.07);f.z=q(f.z,g.z-.0);f.tip=q(f.tip,g.tip+.25);}
     // Starting close to it, the leading boot comes up on this side and only then goes across.
     {const f=b.feet[lo], on=e-.13;if(e>0&&f.z>on)f.z=mix(on,f.z,ease((f.y-top+.12)/.26));}
     b.hands[hi]=hold(hi,(u-.06)/.16,(u-.6)/.14,h*.33*k,e+W/2);

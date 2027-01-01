@@ -114,7 +114,7 @@ export function sculpt(H, g, L, R, cutOf, legsOf) {
 
 /* What the clothes are made of. Everything is worked out per pixel from the sculpting pose, so folds, seams and prints stay put when the rider moves.
    The numbers behind each cut, pair of pants and print are below. `air` is the wind in the cloth: how hard it flaps, which way it trails, and the time. */
-const CUTS = { shell: 0, hoodie: 1, puffer: 2, knit: 3, anorak: 4, flannel: 5, sherpa: 6 }, LEGS = { cargo: 0, camo: 1, stripe: 2, denim: 3, work: 4, bibs: 5, sherpa: 6, plain: 7 }, PRINTS = { none: 0, dye: 1, bones: 2, cow: 3, block: 4, crew: 5, peaks: 6, aurora: 7, leopard: 8, ice: 9 };
+const CUTS = { shell: 0, hoodie: 1, puffer: 2, knit: 3, anorak: 4, flannel: 5, sherpa: 6 }, LEGS = { cargo: 0, camo: 1, stripe: 2, denim: 3, work: 4, bibs: 5, sherpa: 6, plain: 7 }, PRINTS = { none: 0, dye: 1, bones: 2, cow: 3, block: 4, crew: 5, peaks: 6, aurora: 7, leopard: 8, ice: 9, camo: 10 };
 const CLOTH = `#define HOODED (.29+max(0.,abs(vRest.x)-.09)*.3)
 uniform vec3 jacket,pants,second;uniform float cut,legs,print,tall,within,hem,bibbed;uniform sampler2D mark;uniform vec4 under;varying float vCloth;varying vec3 vWear,vRest;
 #define CUT(n) (abs(cut-n)<.5)
@@ -233,7 +233,7 @@ vec3 marked(vec3 c){ float f=step(0.,vRest.z);
 vec3 topOf(){ vec3 c=jacket;float y=vRest.y;bool arm_=sleeve()>.5;float brk=-1.;if(CUT(2.))brk=DRAPED_&&arm_?.62-vWear.x:y-.2;if(CUT(4.)&&!PRINT(4.)&&!PRINT(9.))brk=DRAPED_?(arm_?.92-vWear.x:y-(vRest.z>0.?.192+abs(vRest.x)*.12:.215-abs(vRest.x)*.1)):y-.178;
   if(CUT(2.)||CUT(4.))c=mix(c,second,past(brk))*seam(brk,arm_&&DRAPED_?.009:.0012);
   if(CUT(5.))c=plaid(c);if(CUT(6.)&&!DRAPED_&&sleeve()<.4&&vRest.z>0.&&box(vec2(vRest.x-.052,y-.15),vec2(.03,.034),.004)<0.)c=mix(c*.42,second,.25);
-  if(PRINT(1.))c=dye(jacket,second);if(PRINT(2.))c=bones(c);if(PRINT(3.))c=cow(c);if(PRINT(4.))c=block(jacket,second);if(PRINT(5.))c=crew(c);if(PRINT(6.))c=peaks(jacket,second);if(PRINT(7.))c=aurora(jacket);if(PRINT(8.))c=leopard(jacket,second);if(PRINT(9.))c=ice(jacket,second);
+  if(PRINT(1.))c=dye(jacket,second);if(PRINT(2.))c=bones(c);if(PRINT(3.))c=cow(c);if(PRINT(4.))c=block(jacket,second);if(PRINT(5.))c=crew(c);if(PRINT(6.))c=peaks(jacket,second);if(PRINT(7.))c=aurora(jacket);if(PRINT(8.))c=leopard(jacket,second);if(PRINT(9.))c=ice(jacket,second);if(PRINT(10.))c=woodland(c);
   c=marked(c);
   if(under.a>.5){ if(sleeve()>.4){ if(vWear.x>.62)c=second;if(vWear.x>.68){ if(under.a>1.5)discard;c=under.rgb; } }else if(y>HOODED){ if(under.a>1.5)discard;c=under.rgb; } } // a tee: the sleeves and hood it was cut with are left off, and the arms and neck under it are real (or, before the body has loaded, a hoodie's)
   return mix(c,pants,smoothstep(.4,.6,bib())); }

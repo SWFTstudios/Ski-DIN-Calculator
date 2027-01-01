@@ -365,6 +365,12 @@ import wildJs from '../public/wild.js';
 import beamsJs from '../public/beams.js';
 import lightingJs from '../public/lighting.js';
 import artworkJs from '../public/artwork.js';
+import artCometSki from '../public/art/comet-ski.webp';
+import artCometBoard from '../public/art/comet-board.webp';
+import artTideSki from '../public/art/tide-ski.webp';
+import artTideBoard from '../public/art/tide-board.webp';
+import artSpraySki from '../public/art/spray-ski.webp';
+import artSprayBoard from '../public/art/spray-board.webp';
 import artKoiSki from '../public/art/koi-ski.webp';
 import artKoiBoard from '../public/art/koi-board.webp';
 import artSerpentSki from '../public/art/serpent-ski.webp';
@@ -558,7 +564,7 @@ const FILES = {
   '/art/dawn.webp': [texturedawn, 'image/webp'],
   '/art/snowgrain.webp': [texturesnowgrain, 'image/webp'],
   '/art/brushed.webp': [texturebrushed, 'image/webp'],
-  '/artwork.js': [artworkJs, JS], '/art/koi-ski.webp': [artKoiSki, 'image/webp'], '/art/koi-board.webp': [artKoiBoard, 'image/webp'], '/art/serpent-ski.webp': [artSerpentSki, 'image/webp'], '/art/serpent-board.webp': [artSerpentBoard, 'image/webp'], '/art/moth-ski.webp': [artMothSki, 'image/webp'], '/art/moth-board.webp': [artMothBoard, 'image/webp'], '/art/ridge-ski.webp': [artRidgeSki, 'image/webp'], '/art/ridge-board.webp': [artRidgeBoard, 'image/webp'], '/art/bloom-ski.webp': [artBloomSki, 'image/webp'], '/art/bloom-board.webp': [artBloomBoard, 'image/webp'], '/art/xray-ski.webp': [artXraySki, 'image/webp'], '/art/xray-board.webp': [artXrayBoard, 'image/webp'], '/art/chrome-ski.webp': [artChromeSki, 'image/webp'], '/art/chrome-board.webp': [artChromeBoard, 'image/webp'], '/art/kiosk-ski.webp': [artKioskSki, 'image/webp'], '/art/kiosk-board.webp': [artKioskBoard, 'image/webp'], '/art/park.webp': [artPark, 'image/webp'],
+  '/artwork.js': [artworkJs, JS], '/art/comet-ski.webp': [artCometSki, 'image/webp'], '/art/comet-board.webp': [artCometBoard, 'image/webp'], '/art/tide-ski.webp': [artTideSki, 'image/webp'], '/art/tide-board.webp': [artTideBoard, 'image/webp'], '/art/spray-ski.webp': [artSpraySki, 'image/webp'], '/art/spray-board.webp': [artSprayBoard, 'image/webp'], '/art/koi-ski.webp': [artKoiSki, 'image/webp'], '/art/koi-board.webp': [artKoiBoard, 'image/webp'], '/art/serpent-ski.webp': [artSerpentSki, 'image/webp'], '/art/serpent-board.webp': [artSerpentBoard, 'image/webp'], '/art/moth-ski.webp': [artMothSki, 'image/webp'], '/art/moth-board.webp': [artMothBoard, 'image/webp'], '/art/ridge-ski.webp': [artRidgeSki, 'image/webp'], '/art/ridge-board.webp': [artRidgeBoard, 'image/webp'], '/art/bloom-ski.webp': [artBloomSki, 'image/webp'], '/art/bloom-board.webp': [artBloomBoard, 'image/webp'], '/art/xray-ski.webp': [artXraySki, 'image/webp'], '/art/xray-board.webp': [artXrayBoard, 'image/webp'], '/art/chrome-ski.webp': [artChromeSki, 'image/webp'], '/art/chrome-board.webp': [artChromeBoard, 'image/webp'], '/art/kiosk-ski.webp': [artKioskSki, 'image/webp'], '/art/kiosk-board.webp': [artKioskBoard, 'image/webp'], '/art/park.webp': [artPark, 'image/webp'],
   '/vista.js': [vistaJs, JS], '/ranges/bigbear.webp': [bigbearView, 'image/webp'], '/ranges/breckenridge.webp': [breckenridgeView, 'image/webp'], '/ranges/buttermilk.webp': [buttermilkView, 'image/webp'], '/ranges/copper.webp': [copperView, 'image/webp'], '/ranges/keystone.webp': [keystoneView, 'image/webp'], '/ranges/mammoth.webp': [mammothView, 'image/webp'], '/ranges/parkcity.webp': [parkcityView, 'image/webp'], '/ranges/ruka.webp': [rukaView, 'image/webp'], '/ranges/tremblant.webp': [tremblantView, 'image/webp'],
   '/manifest.webmanifest': [manifest, 'application/manifest+json'], '/icon.png': [icon, 'image/png'], '/icon-mask.png': [iconMask, 'image/png'], '/favicon.png': [favicon, 'image/png'], '/favicon.ico': [favicon, 'image/png'], '/wardrobe.webp': [racks, 'image/webp'], '/fabrics.webp': [fabricScans, 'image/webp'], '/scans.webp': [scansWebp, 'image/webp'], '/relief.webp': [reliefWebp, 'image/webp'], '/rooms.webp': [roomsWebp, 'image/webp'], '/firs.webp': [firsWebp, 'image/webp'], '/bough.webp': [boughWebp, 'image/webp'], '/spruces.bin': [spruces, 'application/octet-stream'], '/aspens.webp': [aspensWebp, 'image/webp'], '/grass.webp': [grassWebp, 'image/webp'],
   ...RELIEFS,

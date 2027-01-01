@@ -103,6 +103,11 @@ const ground=make;
 // On the snow for `secs` seconds. `act(p, t)` moves the stick: p.move is sideways (+ is the rider's left), p.gas is forward and back.
 const snow=(sport,name,note,{deg=9,soft=0,v=10,secs=4,lead=1,act,start,...more})=>make('turns',sport,name,note,{hill:()=>slope(deg,soft),start:()=>({v,soft,...start}),
   act:(p,c,t,mem)=>act?.(p,t-lead,c,mem),from:(p,t)=>t>lead,to:(p,t)=>t>=secs,...more});
+/* Up one wall of a halfpipe. `v` is the speed at the bottom of it. Held all the way over the lip, a hold puts the hand down there. */
+const pipeHill=()=>keep('pipe',()=>plainSlope(18,[{kind:'pipe',name:'Superpipe',s:20,x:0,long:200}]));
+const wallUp=(sport,name,note,{v=12.6,hold=true,...more})=>make('air',sport,name,note,{hill:pipeHill,start:()=>({s:80,x:-4,v,turn:1.2,yaw:1.2}),
+  act(p,c,t,mem){p.move=p.surface==='air'?0:mem.up?-.2:1;p.gas=0;if(p.surface==='air')mem.up=true;if(hold&&p.pipe&&!mem.up&&p.toLip!=null&&p.toLip<.5&&!p.held)loadPad(p,0,0,c);if(mem.up&&p.held&&p.plantT>.3)release(p,c);if(mem.up&&p.surface==='snow')mem.landed??=t;},
+  from:p=>p.surface==='air'||p.toLip!=null&&p.toLip<.9,to:(p,t,mem)=>mem.landed!==undefined,tail:.7,...more});
 /* Over a knuckle. `press` loads the nose (1) or tail (-1) on the way up and `turn` pushes it round, `drag` puts a hand down once in the air, and
    `keep` holds the stick that way to leave the end trailing on the snow. `stop` is how long before touching down the stick lets go.
    `over` is where the stick is pushed as you pop, to go over the end you pressed, and `push` how long it stays there in the air. */
@@ -264,6 +269,7 @@ export const MOVES=[
   huck(SKI,'Tail butter 360','Sat back over the tails on the way up, then the same slow turn.',{key:'knuckle-tail-butter',press:-1,turn:-1,stop:.5,says:/Tail butter 360/}),
   huck(SKI,'Hand drag','Hips up, laid back almost flat, one hand on the snow behind the shoulder. The push stands you up again.',{key:'hand-drag',drag:true,says:/Hand drag/}),
   huck(SKI,'Two-hand drag','Stick back as you reach: thrown right back on both hands, chest to the sky.',{key:'two-hand-drag',drag:true,hand:[0,-.9],says:/Two-hand drag/}),
+  huck(SKI,'Tips up','Stick back and out to one side as you reach: both tips stand up together, tails on the snow, one pole trailing and the other hand high.',{key:'tips-up',v:13,drag:true,hand:[.75,-.75],says:/Tips up/}),
   huck(SKI,'Front hand drag','Stick forward as you reach: folded over the tips, both hands down in front, tails coming up behind.',{key:'front-hand-drag',drag:true,hand:[0,.9],says:/Front hand drag/}),
   huck(SKI,'Hand drag 180','The hand on the inside goes down and you turn slowly round it.',{key:'hand-drag-180',v:13,drag:true,hand:[-.9,0],says:/180.*Hand drag/}),
   huck(SKI,'Nose butter to hand drag','Off the noses, round, and a hand down on the way.',{key:'nose-butter-hand-drag',v:13,press:1,turn:1,stop:.75,drag:true,hand:[.9,0],says:/Nose butter \d+°.*Hand drag/}),
@@ -277,6 +283,7 @@ export const MOVES=[
   huck(BOARD,'Tripod','Off the toes with both hands down in front, the board floating over behind.',{key:'tripod',drag:true,says:/Tripod/}),
   huck(BOARD,'One-hand drag 180','One hand down off the toes, the other arm up and back, the board swinging round.',{key:'one-hand-drag',v:13,drag:true,hand:[.9,0],says:/One-hand drag/}),
   huck(BOARD,'Layback','Sat back off the heels and laid out over the snow on one hand, like a surfer.',{key:'layback',drag:true,hand:[0,-.9],says:/Layback/}),
+  wallUp(BOARD,'Hand on the lip','Up the wall with just enough speed. The back hand goes flat on the lip, the arm goes straight and the board swings over your head. It turns round the palm and drops back in.',{key:'handplant',says:/Handplant/}),
   huck(BOARD,'Nose butter 360','Over the front foot, tail swinging round low over the edge.',{key:'knuckle-nose-butter',press:1,turn:1,stop:.62,says:/Nose butter 360/}),
   huck(BOARD,'Tamedog','Pressed over the nose, then a front flip straight over it.',{key:'tamedog',v:15,press:1,over:[0,1],says:/Tamedog/}),
   huck(BOARD,'Wildcat','Sat over the tail, then straight back over it like a cartwheel seen from the side.',{key:'wildcat',v:15,press:-1,over:[0,-1],says:/Wildcat/}),
@@ -548,6 +555,7 @@ export const MOVES=[
   over('carry',BOARD,'Vault with a board','Board under one arm, over on the other hand.',{key:'carry-vault',says:/Vault/,fast:true,away:4.4,start:{haul:true},secs:2.2}),
   boots('carry',BOARD,'Picking up the board','Bend, lift, and under the arm.',{key:'pick-up',secs:2,act:(p,t,c,mem)=>{if(t>.3)once(mem,'lift',()=>haul(p,c));}}),
   boots('carry',BOARD,'Board low in one hand','Arm long, board by the leg.',{key:'carry-low',start:{haul:true,grip:2},secs:3.2,act:p=>{p.gas=1;}}),
+  boots('carry',BOARD,'Walk back up','Board low on a long arm, its nose up and its tail clear of the legs. The head turns to look back down first, and the shoulders come after it.',{key:'carry-up',deg:-12,start:{haul:true,grip:2,sway:-3},secs:4,act:p=>{p.gas=1;}}),
   boots('carry',BOARD,'Board behind the back','Both hands under it, for a long walk up.',{key:'carry-back',deg:-10,start:{haul:true,grip:4},secs:3.2,act:p=>{p.gas=1;}}),
   boots('carry',BOARD,'Board to the other arm','Across the front, hand to hand.',{key:'carry-swap',start:{haul:true},secs:3,act:(p,t,c,mem)=>{p.gas=1;if(t>.5)once(mem,'swap',()=>{p.grip=1;});}}),
   boots('carry',BOARD,'Waiting with a board','Stood on its tail, a hand on the nose.',{key:'carry-wait',start:{haul:true,waits:2.8},secs:3.6,lead:.2,act:p=>{p.idleAt=9;}}),

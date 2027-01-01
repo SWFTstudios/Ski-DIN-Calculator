@@ -48,7 +48,7 @@ import { FEET as GROUND, WIDE as LEDGE, feel, meet, rescued, lost as overGone, h
 import { SPIN, rate, freeing, leaveFree, throwStyle, freeSpin, comeRound, landFree, freePose } from './freespin.js';
 import { touching } from './roam.js';
 import { TIGHT, STEEP, choppy, chopping, tighten, plunged, surfacing, calm, tightBody, chopAngle } from './chop.js';
-import { pipeAt, enter, leave, ride, fly, takeoff, airName } from './pipe.js';
+import { pipeAt, enter, leave, ride, fly, takeoff, airName, PLANT, plantable, plant, planted, overHand } from './pipe.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const follow=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
 const pi=Math.PI, deg=180/pi;
@@ -104,7 +104,7 @@ export function spawn(course,s=0,x=0){
     own:false,rooms:false,behind:0, // own: a person is steering, so nothing else may. rooms: the lodge doors work (inside.js). behind: which way their camera looks, measured from the trail
     base:0,swing:0,woods:0,on:-1, // free roam: which way the camera looks, how fast that turns, metres ridden through trees, and which trail you are on
     move:0,gas:0,weight:0,hand:0,held:false,grabbed:'',bank:0,tip:0,tipV:0,wob:0,missed:null,
-    pipe:0,wall:0,u:0,goS:0,goX:0,goY:0,push:1,poling:false,pinL:-9,pinR:-9,...POLE.HARD,bite:0,offLip:0,heldTurn:0,toLip:null,
+    pipe:0,wall:0,u:0,goS:0,goX:0,goY:0,push:1,poling:false,pinL:-9,pinR:-9,...POLE.HARD,bite:0,offLip:0,heldTurn:0,toLip:null,...PLANT,
     axis:0,lean:0,stretch:0,tweaked:false,loose:false,foot:false,kit:null,haul:false,jog:false,fix:null,run:false,view:0,stride:0,spinReady:true,flipReady:true,gasReady:true,gasWait:0,settling:false,left:1,tickN:0,popped:true,slip:false,windup:null,
     grip:null,holds:{},grabs:[],bone:0,boned:[],sector:null,again:false,liftAt:-9,restFor:0,spent:false,carry:false,slide:0,
     low:false,lowTime:0,crouch:0,way:0,combo:0,noseReady:true,resume:false,from:[0,0],
@@ -730,12 +730,15 @@ const face=(p,course)=>{const hit=course.kicker?.(p.s,p.x);return hit?hit.left<h
 function offPipe(p,course,f,impulse,lip){
   const w=p.windup, held=p.held&&!p.spent, spin=p.pivotRate;
   if(w)impulse=w.impulse;
+  const hand=lip&&!w&&plantable(p,f);
   p.grade=0;launch(p,impulse);p.windup=null;takeoff(p,course,f,impulse,lip);
+  if(hand){plant(p,course,f);p.carry=p.resume=false;p.spin=0;p.stats.plants=(p.stats.plants||0)+1;p.spinReady=p.flipReady=false;announce(p,'Hand on the lip');}
   // The stick was pointing you up the wall. It has to come back to the middle before it can ask for a spin.
   if(lip){p.spinReady=Math.abs(p.move)<.2;p.spin=Math.abs(spin)>1?spin:0;p.toLip=null;}
   if(w){p.carry=held;if(w.perfect)p.bank+=50;announce(p,w.perfect?'Perfect pop':'Good pop');}
 }
 function pipeAir(p,course,f,dt){
+  if(p.planting){if(!planted(p,course,f,dt)){p.bank+=260;p.chain.push('Handplant');}return;}
   const met=fly(p,course,f,dt,drag(p,.35));
   if(!met)return;
   if(met.deck){contact(p,course,null);return;}
@@ -1089,7 +1092,7 @@ function contact(p,course,rail,rideOn=false,tube=null,twin=null){
       let turned=Math.abs(rotation), spun=pressed?Math.abs(low.turned):turned;
       if(low){if(low.butter&&flips)p.chain.push(overName(p.board,low,flips,sw)||trickName(low.turned-low.first,flips,p.lean,sw,p.shoulder));else if(!pressed&&(rotation||flips))p.chain.push(trickName(rotation,flips,p.lean,sw,p.shoulder));p.chain.push(...low.parts.slice(low.butter&&flips?1:0));p.bank+=low.points;}
       else if(tube&&!p.fromRail){
-        if(p.airTime>.4){
+        if(p.airTime>.4&&p.chain.at(-1)!=='Handplant'){ // a hand on the lip has its own name already
           const a=airName(rotation,tube.side,flips,p.board,p.goofy,sw);
           p.chain.push(a.name||(a.alley?'Alley-oop ':'')+trickName(a.total,flips,p.lean,sw,p.shoulder));
           spun=Math.abs(a.total||0);turned=Math.round(p.airTime*120)+(a.name?0:Math.abs(a.total));
@@ -1713,7 +1716,7 @@ function tick(p,course,dt,board,poles){
   else if(p.surface==='air'){
     if(p.popped&&!p.airTime&&!board){const k=strain.pop(Math.max(0,p.vy),p.spin), f=letGo(p,[k,k*.96]);if(f){shed(p,course,f,motionOf(p,course));announce(p,popped(f,p));}}
     p.airTime+=dt;
-    if(p.pipe){if(p.fresh)carryOver(p);if(!p.slip)rotate(p,dt);grab(p,dt);p.edge=follow(p.edge,0,6,dt);p.brake=follow(p.brake,0,8,dt);pipeAir(p,course,tube,dt);}
+    if(p.pipe){if(p.fresh)carryOver(p);if(!p.slip&&!p.planting)rotate(p,dt);if(!p.planting)grab(p,dt);p.edge=follow(p.edge,0,6,dt);p.brake=follow(p.brake,0,8,dt);pipeAir(p,course,tube,dt);}
     else{
     if(p.tickN++%4===0){const l=landing(p,course);p.left=l.left;p.lieTo=-Math.atan(l.grade);}else p.left=Math.max(0,p.left-dt);
     if(p.over||p.hands){p.clear=Math.max(0,p.y-course.height(p.s,p.x));floatOver(p,p.clear,dt);}
@@ -2049,6 +2052,15 @@ export function animateRide(p,r,course){r.spin.position.set(0,r.pivot,0);
   Object.defineProperty(p,'placed',{value:at,writable:true,configurable:true});
 }
 const bendOf=p=>p.foot&&p.fix.time<1&&p.fix.what!=='bindings'?.16:1; // how far down you go for it: hardly at all for skis stood in the snow
+/* A film angle that asks for it gets a glove at the lens: the nearer free hand goes straight for the glass and your eyes go with it, once you are up
+   and until the snow comes. Only the picture changes, never the ride. */
+function forLens(p,r,pose,board,course){
+  const b=course.turned(p.s)+(course.open?0:p.base||0);lay(r,b,p.lie,p.turn,0,0,p.wall||0);const q=r.root.quaternion.clone();orient(r,p.yaw+squareYaw(p),p.pitch,p.axis);q.multiply(r.spin.quaternion);orient(r,front(p,board),0);q.multiply(r.spin.quaternion);
+  const l=r.spin.position.clone().set(p.lens[0]-p.x-course.centre(p.s),p.lens[1]-p.y,p.lens[2]-p.s).applyQuaternion(q.invert()), far=l.length(), H=r.H, w=.95*ease_((p.airTime-.08)/.35)*ease_((p.left-.08)/.35)*clamp((3.2-far)/.8,0,1);if(w<.003)return;
+  const busy=Object.values(p.holds).some(v=>v>.1); // the one with the grab stays on the board
+  pose.glove=[1,-1].map((s,k)=>{if(!busy&&(l.x>0?0:1)!==k)return null;const to=[l.x+s*.1*H,l.y-.64*H,l.z], n=Math.hypot(...to)||1;return {x:s*to[0]/n*.33,y:to[1]/n*.33,z:to[2]/n*.33,w};});
+  pose.look=mix(pose.look||0,clamp(Math.atan2(l.x,l.z)-(pose.twist||0),-1.2,1.2),w);pose.nod=(pose.nod||0)+.25*w;pose.lean=(pose.lean||0)+.22*w;
+}
 const FLOW={crouch:5,lean:4,tilt:4,twist:8}; // most a second, on and around steel
 function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, unless they flew off
   course?.at?.(p);
@@ -2285,7 +2297,9 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     }
   }
   // In deep snow the feet stay close, so they float as one. What the legs do there is in surfaces.js.
-  if(!rail&&!p.foot){const d=clamp(p.sink/.14,0,1)*(1-across);pose.wide-=.3*d*(board?.2:1);pose.arms+=.12*d;}
+  if(!rail&&!p.foot){const d=clamp(p.sink/.14,0,1)*(1-across);pose.wide-=.3*d*(board?.2:1);pose.arms+=.12*d;
+    // Leaned into a deep turn, the arm on the outside trails wide and high, clear of the snow.
+    const w=board||p.tumble||air?0:.7*d*ease_(clamp((Math.abs(p.edge)-.25)/.5,0,1))*clamp((p.v-4)/5,0,1)*(1-back);if(w>.002&&!pose.fling)pose.fling=[0,1].map(i=>i===(p.edge>0?1:0)?{x:.29,y:-.02,z:-.04,w}:null);}
   const bend=course?course.turned(p.s)+(course.open?0:p.base||0):0;
   // Let the legs carry the turn. The hands follow the change of edge a
   // little later. Use the existing turn, flex and reach signals so scrubbing
@@ -2414,7 +2428,14 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   {const g=1-(put?.w||0);pose.lean+=p.giveF*g;pose.tilt-=p.giveS*g;pose.twist+=p.giveT*g;pose.arms=Math.max(0,pose.arms+(Math.abs(p.giveF)*.5+Math.abs(p.giveS)*.8+p.giveA)*g);pose.nod=(pose.nod||0)+p.giveF*.35*g;}
   guarded(p,pose,1-(put?.w||0));
   // Low over a knuckle the loaded end hangs to the snow and the chest stays up over it. A hand drag takes over the whole body.
-  const nosed=air?Math.min(1,Math.abs(p.trail)*3):0, drag=air&&p.hands>.001?dragging(p,course?Math.max(0,p.y-course.height(p.s,p.x)):.4,r.H,r.pivot):air&&p.furl+p.pike>.001?balled(p):null;
+  if(air&&p.lens)forLens(p,r,pose,board,course);
+  const nosed=air?Math.min(1,Math.abs(p.trail)*3):0;let drag=air&&p.hands>.001?dragging(p,course?Math.max(0,p.y-course.height(p.s,p.x)):.4,r.H,r.pivot):air&&p.furl+p.pike>.001?balled(p):null;
+  if(air&&p.plant>.001&&course){ // where the palm is, seen from the body
+    const b=course.turned(p.s)+(course.open?0:p.base||0);r.spin.quaternion.identity();lay(r,b,p.lie,p.turn,0,0,p.wall);const q=r.root.quaternion.clone();orient(r,p.yaw+front(p,board),0);
+    q.multiply(r.spin.quaternion).invert();
+    drag=overHand(p,r.spin.position.clone().set(p.plantX+course.centre(p.plantS)-p.x-course.centre(p.s),p.plantY-p.y,p.plantS-p.s).applyQuaternion(q).toArray().map(v=>v/r.H));
+    drag.flat={down:r.spin.position.clone().set(0,-1,0).applyQuaternion(q),out:r.spin.position.clone().set(Math.sign(p.wall)||1,0,0).applyQuaternion(q)}; // the palm lies on the snow, fingers out over the deck
+  }
   if(nosed){pose.lean-=p.pitch*.55*nosed;pose.arms+=.25*nosed;pose.float*=1-.45*nosed;}
   if(p.legA||p.legB||p.teeter)footed(p,pose,board,rail);freePose(p,pose);
   const idleRoom=put?0:free*(1-.85*handsUp(p))*(1-clamp(p.stum||0,0,1))*(1-clamp(Math.abs(p.teeter||0)*3,0,1))*(1-sit)*(1-over)*(1-tuck)*(1-push)*(1-clamp(pose.push||0,0,1))*(1-clamp(p.prepare||0,0,1))*(1-.7*across*clamp(p.v/6,0,1))*(1-.15*wedge)*(1-clamp(Math.abs(weight)*3,0,1))*(1-clamp(p.chop*2||0,0,1))*(1-clamp(p.stall||0,0,1))*(1-clamp(p.wallHold||0,0,1))*(1-(pose.wind?.w||0))*(1-Math.max(pose.fling?.[0]?.w||0,pose.fling?.[1]?.w||0))*(1-clamp((p.absorb||0)*1.6,0,1));
@@ -2426,7 +2447,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
      answers is smooth already. Smoothed once more it came late, so the chest fell into the next turn before the legs had left the last one. */
   if(!board&&!rail&&!tipping){const up=lean*way;pose.tilt+=.56*up;pose.level=.25*up*(air?1-clamp(p.reach||0,0,1):1);}
   shaken(p,pose);if(p.stum&&!air&&!rail)caught(p,pose,board);if(p.saveHand&&!put&&!air&&!rail)put=handDown(p);
-  if(drag&&!(p.hands>.001))drag.w*=ease_(p.left*5); // unrolled again by the time the snow comes
+  if(drag&&!(p.hands>.001)&&!(p.plant>.001))drag.w*=ease_(p.left*5); // unrolled again by the time the snow comes
   if(drag)pose.float*=1-drag.w;
   // Coming down out of one of those, the body unfolds; only the boots are on the snow at once.
   if(!put&&!drag&&!air&&p.sweep>.002)put=swept(p,side,r.H);
@@ -2437,7 +2458,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   const over_=clamp(follow_(m.laidOver||={on:1,x:0,m:0,v:0},air&&board&&!drag?(p.holds.method||0)*(.85+.15*ease_(p.bone))*(1-clamp(Math.abs(p.flip)-.6,0,1))*clamp((p.left-.12)*3.6,0,1):0,air?11:14,dt_),0,1);
   if(air){orient(r,p.yaw+squareYaw(p),p.pitch,p.axis);if(drag)tipped(r,front(p,board),drag.lay*drag.w);if(p.cork)corked(r,p.turn,-.42*p.cork);if(over_>.002)tipped(r,front(p,board),LAYOVER*over_);}else if(board&&!rail&&Math.abs(p.settlePitch||0)>.002)orient(r,p.yaw+stop+(p.settleYaw||0),p.settlePitch,0);else r.spin.rotation.set(0,p.yaw+stop+(p.settleYaw||0),0);
   const swung_=p.sweep>.002&&!air&&!rail&&!p.wall?ease_(p.sweep):0;
-  lay(r,bend,p.lie,p.turn,(rail||tipping?-leans*.34:-lean*(1-swung_))-1.15*sit*p.downSide,dig*(1-swung_),(p.wall||0)+p.sweepWall*swung_);
+  lay(r,bend,p.lie,p.turn,(rail||tipping?-leans*.34:-lean*(1-swung_)*(1-(p.plant||0)))-1.15*sit*p.downSide,dig*(1-swung_)*(1-(p.plant||0)),(p.wall||0)+p.sweepWall*swung_);
   // On the ground the whole body turns: `lay` onto the back or front, `roll` onto a side, `over` head over heels the way you were going.
   if(put)laid(r,p.yaw,front(p,board),p.turn,put);
   // Slide the equipment under the hips toward the contact patch as it loads.

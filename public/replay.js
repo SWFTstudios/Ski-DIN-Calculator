@@ -2,7 +2,7 @@
    Played back, the same rider rides the same line, so a replay can be filmed from any camera at any speed.
    A minute takes about 2 MB. New fields in freeride.js are picked up by themselves as long as they are plain values, or a small object of plain values. */
 import {NAMED} from './handling.js';
-const SKIP=new Set(['onWall','wallGone','wallPush','capture','goes','help','turning','runners','holds','rail','stats','approach','missed','nextRail','railFlight','takeoff','grabs','boned','chain','windup','swap','others','sim','far','knew','sale','sold','path','soaked','soakBy','pushing','leap','touches','folk','walls','toPast','lookAt','waits','still','idleAt','idlePick','pocketFor','habitual','habitAt','eyed','lately','strolls','slowly','chilly']);
+const SKIP=new Set(['onWall','wallGone','wallPush','capture','goes','help','turning','runners','holds','rail','stats','approach','missed','nextRail','railFlight','takeoff','grabs','boned','chain','windup','swap','others','sim','far','knew','sale','sold','path','soaked','soakBy','pushing','leap','touches','folk','walls','toPast','lookAt','waits','still','idleAt','idlePick','pocketFor','habitual','habitAt','eyed','lately','strolls','slowly','chilly','planting','plantFrom','plantT']);
 const small=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const MOST=300; // seconds in one take
 
