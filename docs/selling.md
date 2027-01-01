@@ -9,7 +9,7 @@ One payment on Stripe's own page unlocks the full game for one account: everythi
 | `PAY` | `test` or `live`. Nothing is sold without it. |
 | `STRIPE_KEY`, `STRIPE_HOOK` | Secrets. The key must match `PAY`, so a real key does nothing in test mode. |
 | `GAME_CENTS` | The price, such as `1999`. No price, no game sale. |
-| `GAME_PRO` | `1` puts STEEZ! Pro in the game, and then Pro isn't sold alone. |
+| `GAME_PRO` | `1` puts SWFT SNOW Pro in the game, and then Pro isn't sold alone. |
 
 ## For other parts of the game
 

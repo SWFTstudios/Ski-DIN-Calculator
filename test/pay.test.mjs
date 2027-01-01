@@ -32,7 +32,7 @@ test('a player asks, an adult pays, and Stripe’s message turns Pro on once', a
   assert.deepEqual(await w.go('pay/look', { token }), { status: 200, who: 'k•••@b.co', item: 'pro', cents: 1999, test: true, paid: false });
   assert.equal((await w.go('pay/start', { token })).error, 'adult'); assert.equal((await w.go('pay/start', { token: 'no', adult: true })).error, 'expired');
   const a = await w.go('pay/start', { token, adult: true }), b = await w.go('pay/start', { token, adult: true }); assert.equal(a.url, b.url); assert.equal(w.pages.size, 1);
-  const sent = w.asked.find(x => x[1] === '')[2].body; assert.ok(!sent.includes('kai')); assert.ok(sent.includes('STEEZ+PRO')); assert.ok(!sent.includes('payment_method_types'));
+  const sent = w.asked.find(x => x[1] === '')[2].body; assert.ok(!sent.includes('kai')); assert.ok(sent.includes('SWFT+SNOW')); assert.ok(!sent.includes('payment_method_types'));
   await w.tell('checkout.session.completed', { ...w.pages.get('cs_0') }); assert.equal(await isPro(w.env, 'me'), false, 'not paid yet');
   w.paid('cs_0'); for (let i = 0; i < 2; i++) assert.equal(await w.tell('checkout.session.completed', w.pages.get('cs_0')), 200);
   assert.equal(await isPro(w.env, 'me'), true); assert.equal(await isPro(w.env, 'you'), false); assert.equal(w.lite.prepare('SELECT COUNT(*) n FROM purchases').get().n, 1);
@@ -66,7 +66,7 @@ test('the game is only for sale once it has a price', async () => {
 test('the full game with Pro in it is one purchase, and a refund takes both back', async () => {
   const w = world(GAME), { token } = await w.go('pay/ask', { item: 'pro' }, 'me'); assert.equal((await w.go('pay/look', { token })).item, 'all', 'Pro alone is not sold');
   const { id } = await buy(w); assert.equal(await hasGame(w.env, 'me'), true); assert.equal(await isPro(w.env, 'me'), true); assert.equal(await hasGame(w.env, 'you'), false);
-  assert.equal((await w.go('pay/ask', { item: 'game' }, 'me')).error, 'have'); assert.ok(w.asked.find(x => x[1] === '')[2].body.includes('STEEZ+GAME'));
+  assert.equal((await w.go('pay/ask', { item: 'game' }, 'me')).error, 'have'); assert.ok(w.asked.find(x => x[1] === '')[2].body.includes('full+game'));
   await w.tell('charge.refunded', { payment_intent: 'pi_' + id, refunded: true }); assert.equal(await hasGame(w.env, 'me'), false); assert.equal(await isPro(w.env, 'me'), false);
 });
 test('sold apart, the game and Pro do not unlock each other', async () => {

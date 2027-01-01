@@ -1,4 +1,4 @@
-/* The full game and STEEZ! Pro inside the game: what each one gives, and the link to the page where a grown-up pays. */
+/* The full game and SWFT SNOW Pro inside the game: what each one gives, and the link to the page where a grown-up pays. */
 const makeOffer = app => {
   const LATER = 'steez-offer', wait = v => { try { v ? localStorage.setItem(LATER, JSON.stringify({ item: v, at: Date.now() })) : localStorage.removeItem(LATER); } catch {} };
   const usd = c => `$${(c / 100).toFixed(2)}`;
@@ -7,9 +7,9 @@ const makeOffer = app => {
     if (game && app.full()) return app.sheet('<h2>The full game is yours</h2><p>Every mountain and mode is open. On a Mac or Windows computer you can also <a href="/get.html" target="_blank">get the download</a>.</p><div class="row"><button class="main" data-shut>Ride</button></div>');
     // Inside the iPhone and Android apps the stores have their own rules about paying, so those only open what somebody already owns.
     if (window.STEEZ_APP === 'ios' || window.STEEZ_APP === 'android') return app.user() ? app.sheet('<h2>This is in the full game</h2><p>This account has the free demo.</p><div class="row"><button class="main" data-shut>Keep riding</button></div>') : app.signIn('Already have the full game? Sign in and it opens here too.');
-    const PRICE = usd(game ? sale.cents : 1999), NAME = game ? 'the STEEZ! full game' : 'STEEZ! Pro';
+    const PRICE = usd(game ? sale.cents : 1999), NAME = game ? 'the SWFT SNOW full game' : 'SWFT SNOW Pro';
     if (!app.user()) { wait(want); return app.signIn(game ? 'The full game goes with your account, so sign in first.' : 'Pro goes with your account, so sign in first.'); }
-    app.sheet(`<div id="offer"><h2>${game ? 'Get the full game' : 'STEEZ! Pro'}</h2><p><b>${PRICE}, one time.</b> It’s not a subscription.</p><ul>${game ? '<li>Every mountain and mode, here in the browser.</li><li>The Mac and Windows downloads, as each one comes out.</li>' : ''}${!game || sale.pro ? '<li>Every film you save comes out clean, with no STEEZ! mark or end card.</li>' : ''}<li>It goes with your account, so it works on every device you sign in on.</li></ul><p class="soft">Only someone 18 or older can pay. If that’s not you, send a parent the link.</p><p class="msg" id="offerMsg" role="status">Getting your link…</p><div class="row" style="flex-wrap:wrap" id="offerGo"></div><div class="row"><button data-shut>Not now</button></div></div>`);
+    app.sheet(`<div id="offer"><h2>${game ? 'Get the full game' : 'SWFT SNOW Pro'}</h2><p><b>${PRICE}, one time.</b> It’s not a subscription.</p><ul>${game ? '<li>Every mountain and mode, here in the browser.</li><li>The Mac and Windows downloads, as each one comes out.</li>' : ''}${!game || sale.pro ? '<li>Every film you save comes out clean, with no SWFT SNOW mark or end card.</li>' : ''}<li>It goes with your account, so it works on every device you sign in on.</li></ul><p class="soft">Only someone 18 or older can pay. If that’s not you, send a parent the link.</p><p class="msg" id="offerMsg" role="status">Getting your link…</p><div class="row" style="flex-wrap:wrap" id="offerGo"></div><div class="row"><button data-shut>Not now</button></div></div>`);
     let r; try { r = await app.call('POST', 'pay/ask', { item: game ? 'game' : 'pro' }); } catch { r = {}; }
     const msg = document.getElementById('offerMsg'), go = document.getElementById('offerGo'); if (!msg) return;
     if (r.error === 'have') { msg.textContent = 'You already have this.'; return app.fresh(); }
@@ -17,7 +17,7 @@ const makeOffer = app => {
     const link = `${location.origin}/pro.html#${r.token}`; msg.textContent = '';
     go.innerHTML = `<a class="btn main" href="${link}" target="_blank" rel="noopener">I’m 18 or older</a><button id="offerAsk">Ask a parent</button>`;
     document.getElementById('offerAsk').onclick = async () => {
-      try { if (navigator.share) await navigator.share({ title: 'STEEZ!', text: `Can I get ${NAME}? It’s ${PRICE} once, not a subscription.`, url: link }); else { await navigator.clipboard.writeText(link); msg.textContent = 'Link copied. Send it to your parent. It works for 7 days.'; } }
+      try { if (navigator.share) await navigator.share({ title: 'SWFT SNOW', text: `Can I get ${NAME}? It’s ${PRICE} once, not a subscription.`, url: link }); else { await navigator.clipboard.writeText(link); msg.textContent = 'Link copied. Send it to your parent. It works for 7 days.'; } }
       catch (x) { if (x.name !== 'AbortError') prompt('Copy this link for your parent', link); }
     };
   }

@@ -1,8 +1,8 @@
-/* Buying the full game or STEEZ! Pro through Stripe's own payment page. The card never touches the game.
+/* Buying the full game or SWFT SNOW Pro through Stripe's own payment page. The card never touches the game.
    The full game is only for sale once GAME_CENTS has its price; GAME_PRO '1' puts Pro in it, and then Pro isn't sold alone. Until then everybody has the full game.
    Selling is off unless PAY is 'test' or 'live' and STRIPE_KEY and STRIPE_HOOK are set, and a real key only works when PAY is 'live'. */
-export const PRO = { cents: 1999, currency: 'usd', name: 'STEEZ! Pro' };
-const ABOUT = { pro: 'One payment, no subscription. Films save without the STEEZ! mark.', game: 'One payment, no subscription. Every mountain and mode in the browser, and the Mac and Windows downloads.', all: 'One payment, no subscription. Every mountain and mode in the browser, the Mac and Windows downloads, and films without the STEEZ! mark.' };
+export const PRO = { cents: 1999, currency: 'usd', name: 'SWFT SNOW Pro' };
+const ABOUT = { pro: 'One payment, no subscription. Films save without the SWFT SNOW mark.', game: 'One payment, no subscription. Every mountain and mode in the browser, and the Mac and Windows downloads.', all: 'One payment, no subscription. Every mountain and mode in the browser, the Mac and Windows downloads, and films without the SWFT SNOW mark.' };
 const VERSION = '2026-12-16.endive', TAG = 'steez-pro-qzvmtkwa', ASK_LIFE = 7 * 864e5, LATE = 300;
 const HEAD = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: HEAD }), fail = (error, status = 400) => json({ error }, status);
@@ -20,7 +20,7 @@ export function gameSale(env) {
 }
 // What a player asking for Pro or the game would really buy: { item, cents, name }, or nothing if it isn't for sale.
 function sold(env, want) {
-  const g = gameSale(env); if (g && (want !== 'pro' || g.pro)) return { item: g.pro ? 'all' : 'game', cents: g.cents, name: 'STEEZ! full game' };
+  const g = gameSale(env); if (g && (want !== 'pro' || g.pro)) return { item: g.pro ? 'all' : 'game', cents: g.cents, name: 'SWFT SNOW full game' };
   return want === 'pro' ? { item: 'pro', cents: PRO.cents, name: PRO.name } : null;
 }
 async function has(env, id, one) {
@@ -101,8 +101,8 @@ export async function pay(req, env, path, user, body, now, origin) {
       mode: 'payment', 'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': PRO.currency, 'line_items[0][price_data][unit_amount]': String(it.cents),
       'line_items[0][price_data][product_data][name]': it.name, 'line_items[0][price_data][product_data][description]': ABOUT[it.item],
       'metadata[sells]': it.item, 'metadata[cents]': String(it.cents), 'metadata[user]': ask.user_id, client_reference_id: ask.user_id, integration_identifier: TAG,
-      // The Stripe account has its own business name, so the page and the card statement say STEEZ too. Banks allow 22 letters in all.
-      'branding_settings[display_name]': 'STEEZ!', 'payment_intent_data[statement_descriptor_suffix]': it.item === 'pro' ? 'STEEZ PRO' : 'STEEZ GAME',
+      // The Stripe account has its own business name, so the page and the card statement say SWFT SNOW too. Banks allow 22 letters in all.
+      'branding_settings[display_name]': 'SWFT SNOW', 'payment_intent_data[statement_descriptor_suffix]': 'SWFT SNOW',
       success_url: `${back}?paid=1#${body.token}`, cancel_url: `${back}#${body.token}` }, `${hash.slice(0, 40)}-${was ? was.id.slice(-20) : 'first'}`);
     await db.prepare('UPDATE asks SET session = ? WHERE hash = ?').bind(s.id, hash).run();
     return json({ url: s.url });
