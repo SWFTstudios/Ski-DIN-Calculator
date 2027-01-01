@@ -53,3 +53,14 @@ test('The flight has all its pictures, in both sizes, and the page asks for as m
     assert.deepEqual(ids.sort((a,b)=>a-b),[...Array(night+day).keys()],kind);assert.ok(existsSync(new URL(`../site/media/lens-${kind}.webp`,import.meta.url)));
   }
 });
+test('The opening jump has all its films, and its numbers match them',()=>{
+  const js=read('public/homedrop.js'), has=f=>assert.ok(existsSync(new URL('../site/media/'+f,import.meta.url)),f+' is missing');
+  for(const k of ['wide','tall']){has(`drop-${k}.webp`);for(const q of ['run','roll','spin','grab','flip'])has(`drop-${k}-${q}.mp4`);}
+  for(const [,w] of html.matchAll(/data-world="(\w+)"/g)){has(`world-${w}.webp`);has(`world-${w}.mp4`);}
+  const D=vm.runInNewContext('('+js.match(/const D=(\{.*?\});/)[1]+')'), lip=+js.match(/LIP=([\d.]+)/)[1], land=+js.match(/LAND=([\d.]+)/)[1];
+  assert.ok(Math.abs(D.run.length/10-lip)<.11,'a speed for every moment up to the lip');
+  for(const q of ['roll','spin','grab','flip']){assert.ok(D[q][Math.floor(land*10)-1][1]>0,q+' is still in the air');assert.equal(D[q][Math.ceil(land*10)+1][1],0,q+' has landed');}
+});
+test('The page only names a price when the server says it can be bought',()=>{
+  assert.ok(!/\$\d/.test(html),'no price is written into the page');assert.match(html,/id="price" hidden/);assert.match(read('public/home.js'),/if\(!me\?\.sale/);
+});

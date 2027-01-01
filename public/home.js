@@ -15,6 +15,24 @@ if(!still)for(const [id,file] of [['nightsFilm',upright?'trailer-tall':'trailer-
 const hears=[...document.querySelectorAll('.hear')];
 if(!still)for(const b of hears){b.hidden=false;b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';document.querySelectorAll('.crew video,.loud video').forEach(v=>v.muted=!on);hears.forEach(o=>{o.setAttribute('aria-pressed',on);o.textContent=on?'Sound on':'Sound off';});const v=b.closest('.crew,.loud').querySelector('video');if(on)v.currentTime=0;v.play().catch(()=>{});};}
 
+/* The worlds: seven doors, one of them open. The open one plays a look through the goggles, filmed in the game. */
+{const doors=[...$('doors').children], film=document.createElement('video');let open=0, near=false;
+  Object.assign(film,{muted:true,loop:true,playsInline:true});film.setAttribute('playsinline','');film.setAttribute('muted','');film.onplaying=()=>film.classList.add('on');
+  const play=()=>{const b=doors[open], src=`/media/world-${b.dataset.world}.mp4`;if(film.parentElement!==b){film.classList.remove('on');b.insertBefore(film,b.lastElementChild);film.src=src;}if(near&&!still)film.play().catch(()=>{});};
+  const show=i=>{if(i===open&&film.parentElement)return;open=i;doors.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));play();};
+  doors.forEach((b,i)=>{b.onclick=()=>show(i);if(matchMedia('(hover:hover)').matches)b.onpointerenter=()=>show(i);});
+  new IntersectionObserver(([e])=>{near=e.isIntersecting;if(near)play();else film.pause();},{threshold:.2}).observe($('doors'));
+  // On a phone you swipe through them, and the one in the middle plays.
+  if(upright){let wait=0;$('doors').addEventListener('scroll',()=>{clearTimeout(wait);wait=setTimeout(()=>{const mid=innerWidth/2;show(doors.reduce((a,b,i)=>Math.abs(b.getBoundingClientRect().left+b.offsetWidth/2-mid)<Math.abs(doors[a].getBoundingClientRect().left+doors[a].offsetWidth/2-mid)?i:a,0));},120);},{passive:true});}
+}
+
+{const go=document.querySelector('header .btn'), full=new Set();const io=new IntersectionObserver(es=>{for(const e of es)full[e.isIntersecting?'add':'delete'](e.target);go.classList.toggle('away',full.size>0);});for(const id of ['full','go'])io.observe($(id));}
+/* The full game. The server only names a price while it can really be bought (docs/selling.md). Until then everything is open, and the page says so. */
+fetch('/api/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(me=>{
+  if(!me?.sale||me.user?.game)return;const at='$'+(me.sale.cents/100).toFixed(2);
+  $('price').hidden=false;$('price').firstElementChild.textContent=at;$('fullNote').textContent='Try it free first';$('fullGo').href='/play#get';$('fullGo').firstElementChild.textContent='Get the full game';$('costs').textContent='The demo is free. One payment opens the full game, with no subscription.';$('fullSmall').textContent='The demo is free and needs no account.';
+}).catch(()=>{});
+
 /* One jump, two ways to see it. The film and what the game measured in every picture of it come from tools/landing/twoways.sh.
    Left of the line is the trick, right of it the rider's joints and numbers. */
 {const view=$('sameView'), v=$('sameFilm'), marks=$('sameMarks'), m=marks.getContext('2d'), divide=$('divide'), slide=$('sameAt'), outs=[...$('reads').querySelectorAll('dd')], tabs=[...document.querySelectorAll('[data-same]')];
