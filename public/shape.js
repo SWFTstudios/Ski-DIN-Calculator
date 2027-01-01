@@ -13,9 +13,10 @@ export function figure(cm, kg, body) {
 }
 /* The clothes are cut on a simple set of bones, so every rider's own skeleton is worked out from those. These are measured human ones, as parts of body height
    (de Leva 1996, joint centre to joint centre; shoulder height and neck from standing body measurements): a longer thigh and shin, a shorter upper arm and longer
-   forearm, and shoulders that sit higher on the ribs than the cutting body's do. */
-export const HUMAN = { thigh: .2425, shin: .249, torso: .31, sho: .268, up: .162, fore: .154 }, CUT = { thigh: .235, shin: .245, torso: .3, sho: .264, up: .175, fore: .145 };
-export const NARROW = .97; // and the shoulder joints sit a little closer in
+   forearm, and shoulders that sit higher on the ribs than the cutting body's do. In recordings of people walking the shoulder joints are 29 to 34 parts in a hundred
+   over the hips and 21 to 27 apart; ours hung at 26 and 20, which made a long neck, sloping shoulders and arms that seemed to grow out of the back. */
+export const HUMAN = { thigh: .2425, shin: .249, torso: .31, sho: .28, up: .162, fore: .154 }, CUT = { thigh: .235, shin: .245, torso: .3, sho: .264, up: .175, fore: .145 };
+export const NARROW = 1.02; // and the shoulder joints sit a little further out
 export const SKULL = .084; // from the root of the neck to the middle of the head
 /* How far real joints fold, in degrees from straight: until the calf is pressed against the thigh, as when a hand pulls the boot in, and the forearm the upper arm. Neither goes past straight.
    Every pose and grab is checked against these in test/shape.test.mjs. */
@@ -54,10 +55,24 @@ export function garmentFit(fig, top, strapped, amount, padded = false, open = fa
   return regular;
 }
 
+/* Where the back turns into the arm. Cloth over the shoulder blade and the big muscle under it lies on the ribs and stays there when the arm hangs down, and the
+   fold is in the armpit. Shared half and half, as it was cut, the arm dragged the back in with it and left a deep groove from the collar to the waist. */
+const yoked = (geo, H) => {
+  const P = geo.attributes.position.array, B = geo.attributes.skinIndex.array, W = Float32Array.from(geo.attributes.skinWeight.array, geo.attributes.skinWeight.normalized ? v => v / (2 ** (geo.attributes.skinWeight.array.BYTES_PER_ELEMENT * 8) - 1) : v => v), out = new THREE.BufferGeometry();
+  for (let i = 0; i < W.length / 4; i++) {
+    const x = Math.abs(P[i * 3]) / H, y = P[i * 3 + 1] / H; if (x > .135 || y < .02) continue;
+    let a = 0; for (let j = i * 4; j < i * 4 + 4; j++) if (B[j] > 5 && B[j] < 10) a += W[j]; if (a < .004 || a > .996) continue;
+    const k = mix(ease(.072, .132, x), 1, ease(.225, .275, y)), b = 1 + a * (1 - k) / (1 - a);
+    for (let j = i * 4; j < i * 4 + 4; j++) W[j] *= B[j] > 5 && B[j] < 10 ? k : b;
+  }
+  for (const k in geo.attributes) out.setAttribute(k, geo.attributes[k]); out.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); out.setIndex(geo.index); geo.groups.forEach(g => out.addGroup(g.start, g.count, g.materialIndex)); return out;
+};
+
 /* Moves every point of a garment, or of the body under it, from the cutting body to the rider's own. A point follows the same bones it hangs on, so where two
    parts meet the change is shared and no seam opens. Sleeves and legs go back to their usual width at the cuff, where the gloves and boots are.
    `A` and `B` are the two sets of bones, `from` and `to` their bind poses. */
 export function reshape(geo, { H, s }, A, B, from, to) {
+  geo = yoked(geo, H);
   const out = new THREE.BufferGeometry(), at = geo.attributes, n = at.position.count, si = at.skinIndex.array, sw = at.skinWeight.array, per = at.skinWeight.normalized ? 1 / (2 ** (sw.BYTES_PER_ELEMENT * 8) - 1) : 1;
   for (const k in at) out.setAttribute(k, new THREE.BufferAttribute(at[k].array, at[k].itemSize, at[k].normalized)); out.setIndex(new THREE.BufferAttribute(geo.index.array, 1)); geo.groups.forEach(x => out.addGroup(x.start, x.count, x.materialIndex));
   // Every bind pose is only a turn about z and a place, so each bone is four numbers a side.
