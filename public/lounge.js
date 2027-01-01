@@ -24,7 +24,7 @@ export function chair(p){
   const k=ease(p.hangK), w=S(p.sway*.4), seat=(p.hangH||.45)/TALL+.07, hip=mix(.42,seat,k), lean=mix(.62,.1+.03*w,k)+.14*(p.item===TOAST?p.itemIn:0);
   const hands=[[.1,seat+.1,.17],[-.1,seat+.1,.17]], n=handFor(p), side=n?-1:1, g=greeting(p);
   if(p.item){const held=p.item===TOAST?[side*.1,seat+.27,.3]:one([side*.11,seat+.19,.21],[side*.045,seat+.42,.15],ease(p.sip));hands[n]=one(hands[n],held,ease(p.itemIn));}
-  const o=acting(p.gest,p.gestT);if(o){const m=p.item&&!p.haul?1-n:n;for(const j of [m,1-m]){const at=j===m?o.a:o.b;if(!at||j!==m&&(p.item||p.haul))continue;hands[j]=one(hands[j],[(j?-1:1)*(.103+at[0]),Math.max(seat+.06,seat+.268+at[1]),.03+at[2]],o.w);}}
+  const o=acting(p.gest,p.gestT);if(o){const m=p.item&&!p.haul?1-n:n;for(const j of [m,1-m]){const at=j===m?o.a:o.b;if(!at||j!==m&&(p.item||p.haul))continue;hands[j]=one(hands[j],[(j?-1:1)*(.109+at[0]),Math.max(seat+.06,seat+.28+at[1]),.03+at[2]],o.w);}}
   if(g){const m=p.item?1-n:n, s=m?-1:1;hands[m]=one(hands[m],p.gest===FIVE?[s*.12,seat+.52,.25]:[s*(.24+.04*S(p.gestT*30)),seat+.56,.1],g);}
   return {hip:[.004*w,hip,mix(-.05,0,k)],lean,hands,feet:[[.075,0,.25,0,.12,0],[-.08,0,.27,0,-.1,0]],twist:.05*w+.6*(o?.twist||0)*(o?.w||0),tilt:.6*(o?.tilt||0)*(o?.w||0),look:.3*S(p.sway*.21)*k*(o?1-o.w:1)+(o?.look||0)*(o?.w||0),nod:.02-.16*p.sip+(o?.nod||0)*(o?.w||0),cock:(o?.cock||0)*(o?.w||0),...(o?{fold:folded(o,p),palm:palms(o,p)}:{}),lay:0,roll:0,sink:0,knee:0,w:k};
 }
@@ -75,7 +75,7 @@ export function lounging(p,b){
     out.hip[0]+=s*(o.hip?.[0]||0)*w_;out.hip[1]+=(o.up||0)*w_-.17*low*still;out.hip[2]+=(o.hip?.[1]||0)*w_-.05*low*still;out.lean+=q(o.lean)+.12*low;out.tilt+=s*q(o.tilt);out.twist=mix(out.twist,s*(o.twist||0),w);out.look=mix(out.look,s*(o.look||0),w);out.nod+=q(o.nod);out.cock=(out.cock||0)+s*q(o.cock);out.fold=folded(o,p);out.palm=palms(o,p);
     for(const j of [0,1]){out.feet[j][1]+=(o.up||0)*w_;if(o.feet)stepping(out.feet[j],j,o.feet[j===i?0:1],w_);}
   }
-  const c=Math.cos(out.twist), t=S(out.twist), up=.268*Math.cos(out.lean), fore=.268*S(out.lean);
-  out.hands=b.hands.map((was,i)=>{const h=hands[i], s=i?-1:1, x=s*(.103+h.x), z=fore+h.z, moved=was.map((v,j)=>v+out.hip[j]-b.hip[j]);return h.w>0?one(moved,[out.hip[0]+x*c+z*t,out.hip[1]+up+h.y,out.hip[2]+z*c-x*t],h.w):moved;});
+  const c=Math.cos(out.twist), t=S(out.twist), up=.28*Math.cos(out.lean), fore=.28*S(out.lean);
+  out.hands=b.hands.map((was,i)=>{const h=hands[i], s=i?-1:1, x=s*(.109+h.x), z=fore+h.z, moved=was.map((v,j)=>v+out.hip[j]-b.hip[j]);return h.w>0?one(moved,[out.hip[0]+x*c+z*t,out.hip[1]+up+h.y,out.hip[2]+z*c-x*t],h.w):moved;});
   return out;
 }

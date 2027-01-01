@@ -95,7 +95,7 @@ export function strides(v,o={}){
 /* When each boot touches: the angles of `p.stride` at which the LEFT heel lands, the left sole is flat and the left boot leaves. The right boot is half a
    round (pi) later. sound.js plays the heel and the toe from these. */
 heard.falls=footfalls;
-const CLEAR=.055, HEEL=-.1, TOE=.14; // m: how far a boot passes over what is below it, and where it rolls: over the heel as it lands, over the toe as it leaves
+const CLEAR=.055, HEEL=-.1, TOE=.14, RISE=1.05; // m: how far a boot passes over what is below it, and where it rolls: over the heel as it lands, over the toe as it leaves
 const legLong=H=>(.2425+.82*.249)*H-.012;
 /* Where a boot that comes down at s, x really goes: the middle of a tread, and never on top of a thin rail. Gives how far to move it, along s and x. */
 function settle(course,s,x,y,way){
@@ -136,27 +136,28 @@ export function footfalls(p){const G=strides(Math.max(p.v||0,.2),{...p,way:p.yaw
    Every boot stands on its own bit of ground. The hips ride as high as the straight standing leg lets them. */
 function stride(p,course,H){
   const G=strides(Math.max(p.v,.2),{...p,way:p.yaw}), go=ease(p.v/.5), run=G.run, k=H/1.75, way=p.yaw+(p.base||0), c=Math.cos(way), n=Math.sin(way), long=legLong(H), half=(1-G.share)*pi, on=Math.abs(p.stepping), up=Math.max(0,p.stepping), dn=Math.max(0,-p.stepping);
-  const world=(z,x)=>[p.s+z*c-x*n,p.x+z*n+x*c], body=(ds,dx)=>[dx*c-ds*n,ds*c+dx*n], time=2*pi/G.beat, back=(mix(.035,.14,run)-.1*Math.max(0,-p.haste))*(1-on); // boots land nearer than they leave
+  const world=(z,x)=>[p.s+z*c-x*n,p.x+z*n+x*c], body=(ds,dx)=>[dx*c-ds*n,ds*c+dx*n], time=2*pi/G.beat, back=(mix(.055,.14,run)-.1*Math.max(0,-p.haste))*(1-on); // boots land nearer than they leave
   const pitchAt=(s,x)=>treadAt(course,s,x)?0:Math.atan(clamp((footing(course,s+.12*c,x+.12*n,p.y)-footing(course,s-.12*c,x-.12*n,p.y))/.24,-.7,.7));
-  const off=mix(.74,.5,on), wide=mix(mix(.088,.045,run),.07,on)*k, load=[0,0], caps=[];
+  // A ski boot hardly lets the ankle move, so the heel leaves late and low. A snowboard boot gives a little more.
+  const off=mix(p.board?.3:.22,.5,on), wide=(mix(mix(.088,.045,run),.07,on)+.055*clamp((p.duck||0)*3))*k, load=[0,0], caps=[];
   const feet=[0,1].map(i=>{
     const side=i?-1:1, a=wrap(p.stride+i*pi), x=side*mix(.11*k,wide,go);
     let z,y,tip,X=x;
     const plant=zz=>{const [s,q]=world(zz,x), by=settle(course,s,q,p.y,way), [bx,bz]=body(...by);return {z:zz+bz,x:x+bx,y:clamp(footing(course,s+by[0],q+by[1],p.y)-p.y,-.34,.6),slope:pitchAt(s+by[0],q+by[1])};};
     if(Math.abs(a)<half){ // through the air, from where it stood to where it will stand
-      const u=(a/half+1)/2, T=time*(1-G.share), from=plant(-G.reach-back-p.v*T*u), to=plant(G.reach-back+p.v*T*(1-u)), q0=u**mix(1.3,1,Math.max(run,on)), m=ease(mix(q0,ease(q0),.55)); // a strolling foot stays behind at first and swings through late
+      const u=(a/half+1)/2, T=time*(1-G.share), from=plant(-G.reach-back-p.v*T*u), to=plant(G.reach-back+p.v*T*(1-u)), q0=u**mix(1.3,1,Math.max(run,on)), m=mix(ease(u**1.15),ease(mix(q0,ease(q0),.55)),Math.max(run,on)); // in the recordings a strolling foot leaves and lands just as gently
       // Off the toe the heel comes up behind you: a little when you walk, up towards your seat when you run.
       z=mix(from.z,to.z,m);X=mix(from.x,to.x,m);
       const climb=to.y-from.y, h=mix(from.y,to.y,climb>.05?ease(u*1.7):climb<-.05?ease((u-.35)/.65):mix(m,u,Math.max(run,on))), [s,q]=world(z,X), arc=Math.sin(pi*u**mix(.7,1,Math.max(run,on)))**.9; // walking, the boot is highest just after it leaves and skims in low
       y=Math.max(h,(clearing(course,s,q,p.y)-p.y)*Math.min(1,arc*2.5)+h*(1-Math.min(1,arc*2.5)))+arc*mix(CLEAR,.1,run)*k+run*.24*k*Math.sin(pi*u**.72)*(1-.4*on);
-      const kick=mix(mix(.92,.55,on),1.15,run), land=mix(mix(-.3,-.1,run),up?.02:.32,on);
-      tip=u<.3?mix(mix(off,.75,run),kick,ease(u/.3)):mix(kick,land,ease((u-.3)/.6));
+      const kick=mix(mix(p.board?.68:.6,.55,on),1.15,run), land=mix(mix(-.3,-.1,run),up?.02:.32,on);
+      const top=mix(mix(.33,.3,on),.3,run);tip=u<top?mix(mix(off,.75,run),kick,ease(u/top)):mix(kick,land,ease((u-top)/.6));
       if(up>.5)tip=mix(tip,mix(.5,-.12,ease(u*2.2)),up);
       load[i]=0;tip+=mix(from.slope,to.slope,u)*-1;
       const near=Math.min(u,1-u);caps.push(limit({x:X,y,z,tip},i,.02+ease(near*5)*.4));
     }else{
       const t=((a<0?a+2*pi:a)-half)/(2*pi*G.share), f=plant(G.reach*(1-2*t)-back);z=f.z;X=f.x;y=f.y;
-      tip=mix(mix(-.3,-.1,run),up?.02:.32,on)*(1-ease(t/mix(.17,.12,run)))+mix(off,.75,run)*ease((t-mix(.6,.5,run))/mix(.4,.5,run))-f.slope;
+      tip=mix(mix(-.3,-.1,run),up?.02:.32,on)*(1-ease(t/mix(.17,.12,run)))+mix(off,.75,run)*ease((t-mix(mix(.75,.6,on),.5,run))/mix(mix(.25,.4,on),.5,run))-f.slope;
       load[i]=ease(t/.2)*ease((1-t)/.15);caps.push(limit({x:X,y,z,tip},i,run*.03));
     }
     {const [s,q]=world(z,X), by=near_(course,p,s,q);if(by){const [bx,bz]=body(...by);z+=bz;X+=bx;}}
@@ -164,9 +165,9 @@ function stride(p,course,H){
     return {x:X,y,z,tip,out:mix(mix(.16,.05,run),.2,1-go)};
   });
   // How high the hips can be over a boot before that leg is straight.
-  function limit(f,i,slack){const [,ay,az]=ankle(f), dx=f.x-(i?-1:1)*.052*H;return ay+Math.sqrt(Math.max(.04,(long*.99)**2-(az-hipZ())**2-dx*dx))+slack;}
+  function limit(f,i,slack){if(f.z<-.06)f={...f,tip:f.tip+Math.max(0,RISE-f.tip)*(1-run)*(1-on)*go*ease((-.06-f.z)/.3)};const [,ay,az]=ankle(f), dx=f.x-(i?-1:1)*.052*H;return ay+Math.sqrt(Math.max(.04,(long*.99)**2-(az-hipZ())**2-dx*dx))+slack;}
   function hipZ(){return mix(0,.02,run);}
-  const phase=Math.cos(2*p.stride), stand=.2+long, tall=mix(stand-.012,stand-.075-.03*phase,run), low=Math.min(...feet.map(f=>f.y));
+  const phase=Math.cos(2*p.stride), stand=(p.board?.24:.235)+long, tall=mix(stand-.012,long+.125-.03*phase,run), low=Math.min(...feet.map(f=>f.y));
   let cap=Math.min(...caps);{const q=.011*go*(1-run)+1e-4;cap-=q*Math.log(caps.reduce((n,c)=>n+Math.exp((cap-c)/q),0));} // the knee gives a little as the weight goes over, so the hips never turn a corner
   if(go<1)cap=mix(low+stand-.015,cap,go);
   /* Walking, the body is a recorded one: it rolls over the standing leg, sinks as a boot takes your weight and lets the arms go late. The leg you stand
@@ -177,12 +178,21 @@ function stride(p,course,H){
   const rest=idle*Math.tanh(3.2*Math.sin(p.sway*.23+.8)), bank=(p.bank||0)*go;
   /* On a hill one boot is always lower than the other, and the hips may only go as high as the leg that reaches down to it. They stay about that low for the
      whole step, with soft knees, and rise and sink a few centimeters. Without this the body drops 15 cm at every step down a slope. */
-  const hill=clamp(p.grade||0,-.6,.6), F=G.reach-back, R=G.reach+back, over=(y,z)=>y+Math.sqrt(Math.max(.04,long*long-z*z)), reached=Math.min(over(.244+hill*F,F-.07),over(.276-hill*R,R-.136)), calmly=human>0?Math.min(tall-soft,reached+(.03-.1*Math.abs(hill))*k):0;
-  const high=mix(tall+(on?mix(0,.02,up):0),calmly+M[1]*H*much*.8,human), lowest=Math.min(cap,high), melted=human>0?lowest-.012*human*Math.log(Math.exp((lowest-cap)/(.012*human))+Math.exp((lowest-high)/(.012*human))):lowest;
+  const hill=clamp(p.grade||0,-.6,.6), F=G.reach-back, R=G.reach+back, most=(y,z,tip)=>{const [,ay,az]=ankle({x:0,y,z,tip:tip-Math.atan(hill)});return ay+Math.sqrt(Math.max(.04,(long*.985)**2-az*az));}, reached=Math.min(most(hill*F,F,-.3),most(-hill*R,-R,RISE+Math.atan(hill))-.02*k), rise=Math.min(.052*k,Math.max(0,tall-soft-reached));
+  /* Lowest just after a heel lands, when both boots are out, highest over the standing leg, like the people in the recordings: about 5 cm, as one soft wave. */
+  const calmly=human>0?reached+rise*(.5-.5*Math.cos(2*(p.stride-half)-.55)):0;
+  const high=mix(tall+(on?mix(0,.02,up):0),calmly,human), lowest=Math.min(cap,high), melted=human>0?lowest-.012*human*Math.log(Math.exp((lowest-cap)/(.012*human))+Math.exp((lowest-high)/(.012*human))):lowest;
   const hip=[mix(-.024*c1*go*(1-run*.7)*k,M[0]*H*1.15*stiff,human)+(.05*rest+bank*.34)*k,melted-.006*Math.abs(rest),hipZ()+M[2]*H*human];
-  const lean=mix(mix(.025,.055,go),.15+.05*clamp((p.v-3.4)/2),run)+.32*Math.max(0,p.haste)*(1-on*.5)-.24*Math.max(0,-p.haste)*go+up*mix(.12,.24,p.run?1:0)-dn*.05+clamp(p.grade*.45,-.08,.3)*(1-on)+puff*mix(.1,.05,go);
+  /* The leg behind you is as long as it is, so the heel comes up just as much as it takes to let the hips ride on level. That is what a heel is for: without
+     it the body sank into every step and popped up again as the boot left. */
+  for(const [i,f] of feet.entries())if(human>0&&f.z<-.06&&f.tip<RISE){
+    const far=tip=>{const [,ay,az]=ankle({...f,tip});return Math.hypot(hip[1]-ay,az-hip[2],f.x-hip[0]-(i?-1:1)*.052*H);}, max=long*.985;if(far(f.tip)<=max)continue;
+    let lo=f.tip, hi=RISE;for(let n=0;n<9;n++){const mid=(lo+hi)/2;if(far(mid)>max)lo=mid;else hi=mid;}
+    f.tip=mix(f.tip,hi,human);
+  }
+  const lean=mix(mix(.025,.055,go),.15+.05*clamp((p.v-3.4)/2),run)+.32*Math.max(0,p.haste)*(1-on*.5)-.24*Math.max(0,-p.haste)*go+up*mix(.06,.2,p.run?1:0)-dn*.05+clamp(p.grade*.45,-.08,.3)*(1-on)+puff*mix(.1,.05,go);
   const jog=Math.max(run,on*(p.run?.85:0)), breath=(.012+.03*puff)*Math.sin(p.sway*(1+puff)), calm=carry?.45:1;
-  const twist=mix((mix(.115,.17,run)+.015*wob)*beat*go*calm,M[7]*1.5*much*mix(.7,1,calm),human)+idle*.07*Math.sin(p.sway*.4), tilt=mix(.03*c1*go*(1-run*.5),M[6]*much,human)+.045*rest-bank*.62;
+  const twist=mix((mix(.115,.17,run)+.015*wob)*beat*go*calm*(1-.45*on*(p.run?0:1)),M[7]*.9*much*mix(.7,1,calm),human)+idle*.07*Math.sin(p.sway*.4), tilt=mix(.03*c1*go*(1-run*.5),M[6]*much,human)+.045*rest-bank*.62;
   // The pelvis goes the other way: ahead with the leg that swings, and down on that side.
   const hips=mix(-(mix(.1,.13,run)*beat*go)*(1-on*.4),M[3]*much,human)+idle*.04*Math.sin(p.sway*.4+1), drop=mix(mix(.075,.05,run)*c1*go*(1-on*.5),M[4]*much*stiff,human)-.075*rest;
   const spread=dn*(p.run?.55:.12)+up*(p.run?.15:0);
@@ -202,7 +212,7 @@ function rolled(f){const at=f.tip>0?TOE:HEEL, c=Math.cos(f.tip), n=Math.sin(f.ti
 /* ---------- from joints to a pose ---------- */
 // x left, y up, z ahead, turned the way the trunk is: twist about y, then lean about x, then tilt about z.
 function trunk(b,x,y,z){const cz=Math.cos(b.tilt), sz=Math.sin(b.tilt), cx=Math.cos(b.lean), sx=Math.sin(b.lean), cy=Math.cos(b.twist), sy=Math.sin(b.twist);[x,y]=[x*cz-y*sz,x*sz+y*cz];[y,z]=[y*cx-z*sx,y*sx+z*cx];return [x*cy+z*sy,y,z*cy-x*sy];}
-const shoulder=(b,i,H)=>{const v=trunk(b,(i?-1:1)*.103*H,.268*H,0);return v.map((q,k)=>q+b.hip[k]);};
+const shoulder=(b,i,H)=>{const v=trunk(b,(i?-1:1)*.109*H,.28*H,0);return v.map((q,k)=>q+b.hip[k]);};
 // The hand at the end of an arm: `up` is the swing of the upper arm ahead of straight down, `out` away from the ribs, `bend` the elbow, `in_` the forearm towards the middle.
 function handOf(b,i,a,H){
   const s=i?-1:1, sh=shoulder(b,i,H), cy=Math.cos(b.twist), sy=Math.sin(b.twist), u=a.up, f=u+a.bend;
