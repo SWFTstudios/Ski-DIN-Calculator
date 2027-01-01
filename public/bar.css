@@ -18,7 +18,7 @@ app-bar{display:contents}
   .dock a{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 15px;border:0;border-radius:4px;color:#fff;font-size:20px}
   .dock svg{width:19px;height:19px}
   .dock :is(a,button):hover{background:#2c3439;color:#fff}.dock a[aria-current]{background:var(--acc);color:var(--onacc)}
-  .dock .home{display:flex;padding:0 10px 0 8px}.dock .home svg{width:97px;height:25px}
+  .dock .home{display:flex;padding:0 10px 0 8px}.dock .home svg{width:128px;height:24px}
   .dock .tool{display:grid;place-items:center;width:44px;min-height:44px;padding:0;border:0;background:none;color:#fff;cursor:pointer;border-radius:4px}
   .dock .tool i{width:21px;height:21px;border-radius:50%;border:2px solid #fff;background:linear-gradient(115deg,var(--acc) 50%,var(--alt) 50%)}
 }

@@ -20,8 +20,8 @@ test('Everything the landing page names is served',()=>{
   const media=[...(both+['home','homeflight','train'].map(f=>read(`public/${f}.js`)).join('')).matchAll(/\/media\/([\w.-]+\.\w+)/g)].map(m=>m[1]).concat(data.tricks.map(t=>t.id+'.webp'));
   for(const f of media)assert.ok(existsSync(new URL('../site/media/'+f,import.meta.url)),f+' is missing');
 });
-test('The icons and the shared picture carry the STEEZ! name and are served',()=>{
-  const worker=read('src/worker.js'),m=JSON.parse(read('public/manifest.webmanifest'));assert.equal(m.short_name,'STEEZ!');assert.equal(m.id,'/','the same id keeps apps already on a home screen');
+test('The icons and the shared picture carry the SWFT SNOW name and are served',()=>{
+  const worker=read('src/worker.js'),m=JSON.parse(read('public/manifest.webmanifest'));assert.equal(m.short_name,'SWFT SNOW');assert.equal(m.id,'/','the same id keeps apps already on a home screen');
   for(const f of [...m.icons.map(i=>i.src),'/favicon.png']){assert.ok(existsSync(new URL('../public'+f,import.meta.url)),f);assert.ok(worker.includes(`'${f}': [`),f);}
   for(const f of ['home','index']){const pic=read(`public/${f}.html`).match(/og:image" content="[^"]*\/media\/([\w.]+)/)[1];assert.ok(existsSync(new URL('../site/media/'+pic,import.meta.url)),pic);}
 });

@@ -7,7 +7,7 @@ const makeSharing = app => {
   let stars = 0, note = '';
   const way = (k, pic, title, line) => `<button ${k} class="shareWay">${icon(pic)}<span><b>${title}</b><small>${line}</small></span></button>`;
   const tester = () => { const u = app.user(); return u?.beta ? '<p><b>You’re a beta tester.</b> We’ll email you when there is something new to try.</p><button data-beta="off">Leave the list</button>'
-    : `<p>Get early versions by email, and news about STEEZ! and SWFT Studios. You can leave at any time.</p><button data-beta="on">${u ? 'Join the beta testers' : 'Sign in with email and join'}</button>`; };
+    : `<p>Get early versions by email, and news about SWFT SNOW and SWFT Studios. You can leave at any time.</p><button data-beta="on">${u ? 'Join the beta testers' : 'Sign in with email and join'}</button>`; };
   const html = () => { const was = read(); if (!stars) { stars = was.stars || 0; note = was.note || ''; }
     return `<div id="sharePage">
     <section class="setBox shareAll"><h3>Play with a friend</h3><div class="shareWays">
@@ -20,9 +20,9 @@ const makeSharing = app => {
       <label>What do you like, and what should we change?<textarea id="starNote" rows="3" maxlength="600"></textarea></label><small>We read these without your name. Please leave out anything private.</small>
       <button class="main" id="starSend" ${stars ? '' : 'disabled'}>${was.stars ? 'Update my review' : 'Send review'}</button><p class="msg" id="starMsg" role="status"></p></section>
     <section class="setBox"><h3>Beta testers</h3><div id="testerBox">${tester()}</div><p class="msg" id="betaMsg" role="status"></p></section>
-    <section class="setBox shareAll studio"><h3>Made by SWFT Studios</h3><p>We’re the studio behind STEEZ!. We also make websites, apps, photos and videos for other people. Got something you want built?</p><div class="row"><a class="btn main" href="${STUDIO}contact.html" target="_blank" rel="noopener">Work with us</a><a class="btn" href="${STUDIO}" target="_blank" rel="noopener">See what we do</a></div></section></div>`; };
+    <section class="setBox shareAll studio"><h3>Made by SWFT Studios</h3><p>We’re the studio behind SWFT SNOW. We also make websites, apps, photos and videos for other people. Got something you want built?</p><div class="row"><a class="btn main" href="${STUDIO}contact.html" target="_blank" rel="noopener">Work with us</a><a class="btn" href="${STUDIO}" target="_blank" rel="noopener">See what we do</a></div></section></div>`; };
   async function send() {
-    const data = { title: 'STEEZ!', text: LANG.t('Come ride STEEZ! It’s free and opens in your browser.'), url: link() };
+    const data = { title: 'SWFT SNOW', text: LANG.t('Come ride SWFT SNOW It’s free and opens in your browser.'), url: link() };
     if (navigator.share && matchMedia('(pointer:coarse)').matches) try { return await navigator.share(data); } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(`${data.text} ${data.url}`); say('shareMsg', 'Link copied. Send it to your friends.'); } catch { say('shareMsg', data.url); }
   }

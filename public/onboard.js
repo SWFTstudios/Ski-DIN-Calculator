@@ -14,7 +14,7 @@ function makeOnboard(app){
   const found=()=>app.pads()?'pad':app.desk?'keys':'touch', kind=()=>chosen||found();
   const big=(id,title,text,extra='')=>`<button class="pick1" data-go="${id}" ${extra}><b>${title}</b><span>${text}</span></button>`;
   const PAGES={
-    hello:()=>`<h1 class="steez">STEEZ!</h1><p class="lead">Ride your way.</p><p>Learn tricks. Find your style. Own the mountain.</p>
+    hello:()=>`<h1 class="steez">SWFT SNOW</h1><p class="lead">Ride your way.</p><p>Learn tricks. Find your style. Own the mountain.</p>
       <button class="main wide1" data-go="sport">Let’s get riding</button><button class="plain" data-go="skip">Already know how to play? Skip tutorial</button><button class="plain" data-signin>I have an account</button><button class="plain" data-langs>Language · ${LANG.LIST[LANG.id]}</button>`,
     sport:()=>`<h2>Choose your sport</h2>${big('ski','Skiing','Two skis, and poles if you like')}${big('board','Snowboarding','One board, sideways')}<small>You can swap any time.</small>`,
     level:()=>`<h2>How experienced are you?</h2>${big('beginner','Beginner','Teach me everything from scratch.')}${big('some','Intermediate','I know the basics. Teach me some tricks.')}${big('advanced','Advanced','Take me straight to the mountain.')}`,
@@ -199,14 +199,14 @@ function makeOnboard(app){
     const card=(l,i)=>`<li><a href="#lesson-${l.id}" class="${d.includes(l.id)?'got':''}"><i>${d.includes(l.id)?'✓':i+1}</i><b>${esc(l.name)}</b><span>${esc(l.about)}</span></a></li>`;
     // Someone who is just starting finds them after the basics, everyone else right away.
     const runs=`<h2>Trick runs</h2><p>One ride, and a new trick at every jump or rail, with slow motion for as long as you like it.</p>${RUNS.cards()}`, basics=app.state().level==='beginner'&&LESSONS.some(l=>l.group===LESSONS[0].group&&!d.includes(l.id));
-    $('v-learn').innerHTML=`<div class="brand"><h1>STEEZ! Academy</h1><button class="back" data-back>Tricks</button></div><p>Short lessons you ride yourself. Take your time. Falling costs nothing.</p>
+    $('v-learn').innerHTML=`<div class="brand"><h1>SWFT SNOW Academy</h1><button class="back" data-back>Tricks</button></div><p>Short lessons you ride yourself. Take your time. Falling costs nothing.</p>
       <p class="tally"><b>${d.length} of ${LESSONS.length} completed</b><i style="--n:${d.length/LESSONS.length}"></i></p>
       ${at?`<a class="btn main wide1" href="#lesson-${at.id}">${d.length?'Carry on':'Start'}: ${esc(at.name)}</a>`:'<a class="btn main wide1" href="#ride">You’ve done them all. Go ride!</a>'}
       ${basics?'':runs}${[...new Set(LESSONS.map(l=>l.group))].map((g,n)=>`<h2>${g}</h2><ol class="lessons">${LESSONS.map((l,i)=>l.group===g?card(l,i):'').join('')}</ol>${basics&&!n?runs:''}`).join('')}
       <p class="soft">You are learning on ${board()?'a snowboard':'skis'}. <button class="plain" data-swap>Switch to ${board()?'skis':'a snowboard'}</button></p>`;
     $('v-learn').querySelector('[data-swap]').onclick=()=>{const s=app.state();s.sport=board()?'ski':'board';app.save();app.redraw();drawLearn();};
   }
-  const card=()=>{const n=done().length;return `<a class="academyCard" href="#learn"><b>STEEZ! Academy</b><span>${n?`${n} of ${LESSONS.length} lessons completed`:'New here? Learn to ride, step by step'}</span></a>`;};
+  const card=()=>{const n=done().length;return `<a class="academyCard" href="#learn"><b>SWFT SNOW Academy</b><span>${n?`${n} of ${LESSONS.length} lessons completed`:'New here? Learn to ride, step by step'}</span></a>`;};
 
   /* ---------- trying the controls out ---------- */
   $('v-start').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.go)go(b.dataset.go);else if('calibrate' in b.dataset)app.calibrate(drawStart);else if(b.dataset.way){chosen=b.dataset.way;tried.clear();drawStart();}});

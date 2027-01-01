@@ -4,7 +4,7 @@ const FR = {
   /* everywhere */
   'Mountain': 'Montagne', 'Tricks': 'Tricks', 'Gear': 'Matos', 'Me': 'Moi', 'Colors': 'Couleurs', 'Full screen': 'Plein écran', 'Leave full screen': 'Quitter le plein écran', 'Leave full screen (Esc)': 'Quitter le plein écran (Échap)',
   'Close': 'Fermer', 'Done': 'Terminé', 'Back': 'Retour', 'Next': 'Suivant', 'Got it': 'Compris', 'Edit': 'Modifier', 'Clear': 'Effacer', 'Filter': 'Filtrer', 'Off': 'Désactivé', 'On': 'Activé', 'Automatic': 'Automatique', 'Any': 'Peu importe', 'None': 'Aucune', 'Undo': 'Annuler', 'Restart': 'Recommencer', 'Reset': 'Réinitialiser',
-  'Ski': 'Ski', 'Skis': 'Skis', 'Snowboard': 'Snowboard', 'Board': 'Board', 'Sport': 'Sport', 'Language': 'Langue', 'Language · {0}': 'Langue · {0}', 'App': 'Appli', 'STEEZ! home': 'Accueil de STEEZ!', 'Loading…': 'Chargement…',
+  'Ski': 'Ski', 'Skis': 'Skis', 'Snowboard': 'Snowboard', 'Board': 'Board', 'Sport': 'Sport', 'Language': 'Langue', 'Language · {0}': 'Langue · {0}', 'App': 'Appli', 'SWFT SNOW home': 'Accueil de SWFT SNOW', 'Loading…': 'Chargement…',
   'New version ready. Update': 'Nouvelle version prête. Mettre à jour', '✓ Offline ready': '✓ Prêt hors ligne',
   'Couldn’t load that language. Check your signal and try again.': 'Impossible de charger cette langue. Vérifie ta connexion et réessaie.',
   'Trick names stay in English, the way riders say them everywhere. So does anything that isn’t translated yet.': 'Les noms des tricks restent en anglais, comme les riders les disent partout. Ce qui n’est pas encore traduit aussi.',
@@ -508,11 +508,11 @@ const FR = {
   'Not for me': 'Pas pour moi', 'Needs work': 'Peut mieux faire', 'It’s okay': 'Pas mal',
   'Really good': 'Vraiment bien', 'Love it': 'J’adore', 'What do you like, and what should we change?': 'Qu’est-ce qui te plaît, et que devrait-on changer ?',
   'We read these without your name. Please leave out anything private.': 'On lit les avis sans ton nom. N’écris rien de privé, s’il te plaît.', 'Send review': 'Envoyer mon avis', 'Update my review': 'Modifier mon avis',
-  'Thank you! We read every one.': 'Merci ! On les lit tous.', 'Beta testers': 'Bêta-testeurs', 'Get early versions by email, and news about STEEZ! and SWFT Studios. You can leave at any time.': 'Reçois par e-mail les versions en avant-première et des nouvelles de STEEZ! et de SWFT Studios. Tu peux te désinscrire quand tu veux.',
+  'Thank you! We read every one.': 'Merci ! On les lit tous.', 'Beta testers': 'Bêta-testeurs', 'Get early versions by email, and news about SWFT SNOW and SWFT Studios. You can leave at any time.': 'Reçois par e-mail les versions en avant-première et des nouvelles de SWFT SNOW et de SWFT Studios. Tu peux te désinscrire quand tu veux.',
   'Sign in with email and join': 'Me connecter par e-mail et participer', 'Join the beta testers': 'Rejoindre les bêta-testeurs', '<1>You’re a beta tester.</1> We’ll email you when there is something new to try.': '<1>Tu es bêta-testeur.</1> On t’écrit dès qu’il y a du nouveau à tester.',
-  'Leave the list': 'Quitter la liste', 'Made by SWFT Studios': 'Créé par SWFT Studios', 'We’re the studio behind STEEZ!. We also make websites, apps, photos and videos for other people. Got something you want built?': 'On est le studio derrière STEEZ!. On crée aussi des sites, des applis, des photos et des vidéos pour d’autres. Tu as un projet ?',
-  'Work with us': 'Travailler avec nous', 'See what we do': 'Voir ce qu’on fait', 'Come ride STEEZ! It’s free and opens in your browser.': 'Viens rider sur STEEZ! C’est gratuit et ça s’ouvre dans ton navigateur.',
-  'Beta tester: email me early versions and news about STEEZ! and SWFT Studios': 'Bêta-testeur : envoyez-moi par e-mail les versions en avant-première et des nouvelles de STEEZ! et de SWFT Studios', 'You’re on the list.': 'Tu es sur la liste.', 'You’re off the list.': 'Tu n’es plus sur la liste.',
+  'Leave the list': 'Quitter la liste', 'Made by SWFT Studios': 'Créé par SWFT Studios', 'We’re the studio behind SWFT SNOW. We also make websites, apps, photos and videos for other people. Got something you want built?': 'On est le studio derrière SWFT SNOW. On crée aussi des sites, des applis, des photos et des vidéos pour d’autres. Tu as un projet ?',
+  'Work with us': 'Travailler avec nous', 'See what we do': 'Voir ce qu’on fait', 'Come ride SWFT SNOW It’s free and opens in your browser.': 'Viens rider sur SWFT SNOW C’est gratuit et ça s’ouvre dans ton navigateur.',
+  'Beta tester: email me early versions and news about SWFT SNOW and SWFT Studios': 'Bêta-testeur : envoyez-moi par e-mail les versions en avant-première et des nouvelles de SWFT SNOW et de SWFT Studios', 'You’re on the list.': 'Tu es sur la liste.', 'You’re off the list.': 'Tu n’es plus sur la liste.',
 };
 // French puts a space that never breaks before these signs, and inside « ».
 for (const k in FR) FR[k] = FR[k].replace(/ ([!?:;%»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');

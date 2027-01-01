@@ -4,7 +4,7 @@ const DE = {
   /* everywhere */
   'Mountain': 'Berg', 'Tricks': 'Tricks', 'Gear': 'Gear', 'Me': 'Ich', 'Colors': 'Farben', 'Full screen': 'Vollbild', 'Leave full screen': 'Vollbild beenden', 'Leave full screen (Esc)': 'Vollbild beenden (Esc)',
   'Close': 'Schließen', 'Done': 'Fertig', 'Back': 'Zurück', 'Next': 'Weiter', 'Got it': 'Alles klar', 'Edit': 'Edit', 'Clear': 'Löschen', 'Filter': 'Filter', 'Off': 'Aus', 'On': 'An', 'Automatic': 'Automatisch', 'Any': 'Egal', 'None': 'Keine', 'Undo': 'Undo', 'Restart': 'Neustart', 'Reset': 'Reset',
-  'Ski': 'Ski', 'Skis': 'Ski', 'Snowboard': 'Snowboard', 'Board': 'Board', 'Sport': 'Sport', 'Language': 'Sprache', 'Language · {0}': 'Sprache · {0}', 'App': 'App', 'STEEZ! home': 'STEEZ!-Startseite', 'Loading…': 'Lädt…',
+  'Ski': 'Ski', 'Skis': 'Ski', 'Snowboard': 'Snowboard', 'Board': 'Board', 'Sport': 'Sport', 'Language': 'Sprache', 'Language · {0}': 'Sprache · {0}', 'App': 'App', 'SWFT SNOW home': 'SWFT SNOW-Startseite', 'Loading…': 'Lädt…',
   'New version ready. Update': 'Neue Version da. Updaten', '✓ Offline ready': '✓ Offline bereit',
   'Couldn’t load that language. Check your signal and try again.': 'Sprache konnte nicht geladen werden. Check deinen Empfang und probier’s nochmal.',
   'Trick names stay in English, the way riders say them everywhere. So does anything that isn’t translated yet.': 'Tricknamen bleiben auf Englisch, so wie Rider sie überall sagen. Alles noch nicht Übersetzte auch.',
@@ -508,10 +508,10 @@ const DE = {
   'Not for me': 'Nichts für mich', 'Needs work': 'Da geht noch was', 'It’s okay': 'Ganz okay',
   'Really good': 'Richtig gut', 'Love it': 'Liebe es', 'What do you like, and what should we change?': 'Was gefällt dir, und was sollen wir ändern?',
   'We read these without your name. Please leave out anything private.': 'Wir lesen das ohne deinen Namen. Bitte schreib nichts Privates rein.', 'Send review': 'Bewertung senden', 'Update my review': 'Bewertung ändern',
-  'Thank you! We read every one.': 'Danke! Wir lesen jede einzelne.', 'Beta testers': 'Betatester', 'Get early versions by email, and news about STEEZ! and SWFT Studios. You can leave at any time.': 'Bekomm frühe Versionen per E-Mail und Neues über STEEZ! und SWFT Studios. Du kannst jederzeit aussteigen.',
+  'Thank you! We read every one.': 'Danke! Wir lesen jede einzelne.', 'Beta testers': 'Betatester', 'Get early versions by email, and news about SWFT SNOW and SWFT Studios. You can leave at any time.': 'Bekomm frühe Versionen per E-Mail und Neues über SWFT SNOW und SWFT Studios. Du kannst jederzeit aussteigen.',
   'Sign in with email and join': 'Mit E-Mail anmelden und mitmachen', 'Join the beta testers': 'Betatester werden', '<1>You’re a beta tester.</1> We’ll email you when there is something new to try.': '<1>Du bist Betatester.</1> Wir schreiben dir, wenn es etwas Neues zu testen gibt.',
-  'Leave the list': 'Liste verlassen', 'Made by SWFT Studios': 'Gemacht von SWFT Studios', 'We’re the studio behind STEEZ!. We also make websites, apps, photos and videos for other people. Got something you want built?': 'Wir sind das Studio hinter STEEZ!. Wir machen auch Websites, Apps, Fotos und Videos für andere. Hast du ein Projekt?',
-  'Work with us': 'Arbeite mit uns', 'See what we do': 'Was wir machen', 'Come ride STEEZ! It’s free and opens in your browser.': 'Komm STEEZ! fahren. Es ist kostenlos und läuft in deinem Browser.',
-  'Beta tester: email me early versions and news about STEEZ! and SWFT Studios': 'Betatester: Schickt mir frühe Versionen und Neues über STEEZ! und SWFT Studios per E-Mail', 'You’re on the list.': 'Du stehst auf der Liste.', 'You’re off the list.': 'Du stehst nicht mehr auf der Liste.',
+  'Leave the list': 'Liste verlassen', 'Made by SWFT Studios': 'Gemacht von SWFT Studios', 'We’re the studio behind SWFT SNOW. We also make websites, apps, photos and videos for other people. Got something you want built?': 'Wir sind das Studio hinter SWFT SNOW. Wir machen auch Websites, Apps, Fotos und Videos für andere. Hast du ein Projekt?',
+  'Work with us': 'Arbeite mit uns', 'See what we do': 'Was wir machen', 'Come ride SWFT SNOW It’s free and opens in your browser.': 'Komm SWFT SNOW fahren. Es ist kostenlos und läuft in deinem Browser.',
+  'Beta tester: email me early versions and news about SWFT SNOW and SWFT Studios': 'Betatester: Schickt mir frühe Versionen und Neues über SWFT SNOW und SWFT Studios per E-Mail', 'You’re on the list.': 'Du stehst auf der Liste.', 'You’re off the list.': 'Du stehst nicht mehr auf der Liste.',
 };
 export default DE;
