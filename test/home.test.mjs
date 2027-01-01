@@ -20,16 +20,22 @@ test('Everything the landing page names is served',()=>{
   const media=[...(both+['home','homeflight','train'].map(f=>read(`public/${f}.js`)).join('')).matchAll(/\/media\/([\w.-]+\.\w+)/g)].map(m=>m[1]).concat(data.tricks.map(t=>t.id+'.webp'));
   for(const f of media)assert.ok(existsSync(new URL('../site/media/'+f,import.meta.url)),f+' is missing');
 });
-test('The icons and the shared picture carry the STEEZ! name and are served',()=>{
-  const worker=read('src/worker.js'),m=JSON.parse(read('public/manifest.webmanifest'));assert.equal(m.short_name,'STEEZ!');assert.equal(m.id,'/','the same id keeps apps already on a home screen');
+test('The icons and the shared picture carry the SWFT SNOW name and are served',()=>{
+  const worker=read('src/worker.js'),m=JSON.parse(read('public/manifest.webmanifest'));assert.equal(m.short_name,'SWFT SNOW');assert.equal(m.id,'/','the same id keeps apps already on a home screen');
   for(const f of [...m.icons.map(i=>i.src),'/favicon.png']){assert.ok(existsSync(new URL('../public'+f,import.meta.url)),f);assert.ok(worker.includes(`'${f}': [`),f);}
-  for(const f of ['home','index']){const pic=read(`public/${f}.html`).match(/og:image" content="[^"]*\/media\/([\w.]+)/)[1];assert.ok(existsSync(new URL('../site/media/'+pic,import.meta.url)),pic);}
+  for(const f of ['home','index']){const pic=read(`public/${f}.html`).match(/og:image" content="[^"]*\/media\/([\w.-]+)/)[1];assert.ok(existsSync(new URL('../site/media/'+pic,import.meta.url)),pic);}
 });
 test('What the page says matches the game',()=>{
   assert.ok(html.includes(T.all.length+' tricks'),'the number of tricks');
   for(const t of data.tricks){assert.equal(T.byId[t.id].name,t.name);assert.equal(T.byId[t.id].fix,t.fix);assert.ok(t.steps[t.show]);}
   const {runs,table}=jump;runs.slice(1).forEach((r,i)=>{assert.ok(r.v>runs[i].v&&r.far>runs[i].far,'faster goes further');});
   assert.ok(runs[0].far<table&&runs.at(-1).flat&&runs.some(r=>r.far>table&&r.fall<2),'the slider has a short, a good and a long landing');
+});
+test('The jump seen both ways has its films, and its numbers make sense',()=>{
+  const S=vm.runInNewContext(read('public/homesame.js')+';HOMESAME');
+  for(const q of ['ski','board']){const d=S[q];for(const f of [`same-${q}.mp4`,`same-${q}.webp`])assert.ok(existsSync(new URL('../site/media/'+f,import.meta.url)),f);
+    assert.ok(Math.abs(d.rows.length/d.fps-d.secs)<.1,'a row for every moment of the film');assert.ok(d.at.length===5&&d.at.every((v,i)=>!i||v>d.at[i-1]),'run-in, pop, grab, landing in sight, landing');
+    for(const r of d.rows)assert.equal(r.length,35);const [off,land]=[d.at[1],d.at[4]];assert.equal(d.rows[off-2][31],0);assert.equal(d.rows.at(-1)[31],0);assert.ok(Math.max(...d.rows.map(r=>r[31]))>200,'the rider leaves the snow');assert.ok(Math.abs(d.rows[land][32]-540)<20,'and turns the 540 the page names');}
 });
 test('The training part has every picture it asks for, and its numbers are the rider\'s',()=>{
   const K=vm.runInNewContext(read('public/homecoach.js')+';HOMECOACH');
