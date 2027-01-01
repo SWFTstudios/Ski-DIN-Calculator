@@ -8,7 +8,7 @@ ducking and carrying. Nothing from them ships here; `walks.js` has its own sourc
 | What | People | Before | Now |
 | --- | --- | --- | --- |
 | Shoulder joints above the hips, share of height | 31 to 34% | 27% | 28% |
-| Shoulder joints apart | 21 to 27% | 20% | 21% |
+| Shoulder joints apart | 21 to 27% | 20% | 20.4% |
 | Standing knee | 10 to 17° | 35° | about 15° |
 | Thigh behind you at the end of a walking step | 16 to 29° | 4° | 21° |
 | Lean going up stairs, middle of the clip | 3 to 10° | 12° | 8° |

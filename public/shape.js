@@ -16,7 +16,7 @@ export function figure(cm, kg, body) {
    forearm, and shoulders that sit higher on the ribs than the cutting body's do. In recordings of people walking the shoulder joints are 29 to 34 parts in a hundred
    over the hips and 21 to 27 apart; ours hung at 26 and 20, which made a long neck, sloping shoulders and arms that seemed to grow out of the back. */
 export const HUMAN = { thigh: .2425, shin: .249, torso: .31, sho: .28, up: .162, fore: .154 }, CUT = { thigh: .235, shin: .245, torso: .3, sho: .264, up: .175, fore: .145 };
-export const NARROW = 1.02; // and the shoulder joints sit a little further out
+export const NARROW = .99; // about what people have, and the widest that still leaves every elbow in a grab within what an elbow can do
 export const SKULL = .084; // from the root of the neck to the middle of the head
 /* How far real joints fold, in degrees from straight: until the calf is pressed against the thigh, as when a hand pulls the boot in, and the forearm the upper arm. Neither goes past straight.
    Every pose and grab is checked against these in test/shape.test.mjs. */
@@ -60,9 +60,9 @@ export function garmentFit(fig, top, strapped, amount, padded = false, open = fa
 const yoked = (geo, H) => {
   const P = geo.attributes.position.array, B = geo.attributes.skinIndex.array, W = Float32Array.from(geo.attributes.skinWeight.array, geo.attributes.skinWeight.normalized ? v => v / (2 ** (geo.attributes.skinWeight.array.BYTES_PER_ELEMENT * 8) - 1) : v => v), out = new THREE.BufferGeometry();
   for (let i = 0; i < W.length / 4; i++) {
-    const x = Math.abs(P[i * 3]) / H, y = P[i * 3 + 1] / H; if (x > .135 || y < .02) continue;
+    const x = Math.abs(P[i * 3]) / H, y = P[i * 3 + 1] / H; if (x > .153 || y < .02) continue;
     let a = 0; for (let j = i * 4; j < i * 4 + 4; j++) if (B[j] > 5 && B[j] < 10) a += W[j]; if (a < .004 || a > .996) continue;
-    const k = mix(ease(.072, .132, x), 1, ease(.225, .275, y)), b = 1 + a * (1 - k) / (1 - a);
+    const k = mix(ease(.05, .15, x), 1, ease(.225, .275, y)), b = 1 + a * (1 - k) / (1 - a);
     for (let j = i * 4; j < i * 4 + 4; j++) W[j] *= B[j] > 5 && B[j] < 10 ? k : b;
   }
   for (const k in geo.attributes) out.setAttribute(k, geo.attributes[k]); out.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); out.setIndex(geo.index); geo.groups.forEach(g => out.addGroup(g.start, g.count, g.materialIndex)); return out;

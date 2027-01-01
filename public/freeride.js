@@ -2167,7 +2167,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   pose.throw=spin*m.open*free*(board?1:.6);
   /* Just riding along you stand the way people stand: knees soft, chest up over the hips, and only as much fold as keeps you over your feet. Asking for more speed
      you lean into it, hands ready in front, and only when it is really fast does that become a tuck. */
-  {const calm=m.hang*(1-clamp(p.fold*5,0,1))*(1-p.absorb)*(1-(p.laid||0))*(1-clamp(Math.abs(p.press||0)*4,0,1)), fast=ease_(clamp((p.v-11)/7,0,1));pose.crouch-=(board?.1:.13)*calm+.26*tuck*(1-fast);pose.lean-=(board?.1:.01)*calm+.27*tuck*(1-fast)*(1-.45*back);}
+  {const calm=m.hang*(1-clamp(p.fold*5,0,1))*(1-p.absorb)*(1-clamp((Math.abs(p.edge)-.3)/.5,0,1))*(1-clamp(Math.abs(p.press||0)*4,0,1))*(1-clamp((p.sweep||0)*3,0,1))*(1-clamp(depthOf(p.soft||0)*5,0,1)), fast=ease_(clamp((p.v-11)/7,0,1));pose.crouch-=(board?.1:.13)*calm+.26*tuck*(1-fast);pose.lean-=(board?.1:.01)*calm+.27*tuck*(1-fast)*(1-.45*back);}
   if(!board){
     // A park skier rides with the boots almost touching.
     pose.wide-=.75*m.loose*(1-wedge)*(1-Math.min(1,skate*2));
