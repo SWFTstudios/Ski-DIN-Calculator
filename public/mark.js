@@ -6,7 +6,7 @@ const MARK = (() => {
      top and bottom of a tall film. `turn` counts the cuts and every few seconds. */
   function spot(w, h, turn, busyTop) {
     const u = Math.min(w, h) / 100, wide = 22 * u, high = wide * H / W, top = Math.max(6 * u, h > w * 1.4 ? h * .12 : 0, busyTop ? 20 * u : 0);
-    const [x, y] = [[6 * u, Math.min(h * .66, h - 24 * u - high)], [w - 6 * u - wide, top], [6 * u, top]][((turn % 3) + 3) % 3];
+    const [x, y] = [[6 * u, Math.min(h * (h > w * 1.4 ? .55 : .66), h - 24 * u - high)], [w - 6 * u - wide, top], [6 * u, top]][((turn % 3) + 3) % 3];
     return { x, y, w: wide, h: high };
   }
   function word(g, x, y, wide, color) {
