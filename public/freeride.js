@@ -2165,11 +2165,13 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   pose.hang=m.hang;pose.spread=p.absorb;
   pose.arms+=.14*m.open*free;
   pose.throw=spin*m.open*free*(board?1:.6);
+  /* Just riding along you stand the way people stand: knees soft, chest up over the hips, and only as much fold as keeps you over your feet. Asking for more speed
+     you lean into it, hands ready in front, and only when it is really fast does that become a tuck. */
+  {const calm=m.hang*(board?1:1-.8*(m.steer||0))*(1-clamp(p.fold*5,0,1))*(1-p.absorb)*(1-clamp((Math.abs(p.edge)-.3)/.5,0,1))*(1-clamp(Math.abs(p.press||0)*4,0,1))*(1-clamp((p.sweep||0)*3,0,1))*(1-clamp(depthOf(p.soft||0)*5,0,1)), fast=ease_(clamp((p.v-11)/7,0,1));pose.crouch-=(board?.1:.13)*calm+.26*tuck*(1-fast);pose.lean-=(board?.1:.01)*calm+.27*tuck*(1-fast)*(1-.45*back);}
   if(!board){
-    // A park skier rides with the boots almost touching and the back rounded over soft knees.
+    // A park skier rides with the boots almost touching.
     pose.wide-=.75*m.loose*(1-wedge)*(1-Math.min(1,skate*2));
-    {const calm=m.hang*(1-clamp(p.fold*5,0,1))*(1-p.absorb);pose.lean+=.115*calm;pose.crouch+=.07*calm;}
-    // The poles swing out to the sides off the lip and as the landing hits.
+        // The poles swing out to the sides off the lip and as the landing hits.
     pose.arms+=.22*m.open*free;pose.flare=Math.min(1,.8*m.open+p.absorb+.35*Math.abs(p.fold));
   }
   // A spin is never flat: the shoulders dip into it while there is time, and level out for the landing.
@@ -2418,7 +2420,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   if(nosed){pose.lean-=p.pitch*.55*nosed;pose.arms+=.25*nosed;pose.float*=1-.45*nosed;}
   if(p.legA||p.legB||p.teeter)footed(p,pose,board,rail);freePose(p,pose);
   const idleRoom=put?0:free*(1-.85*handsUp(p))*(1-clamp(p.stum||0,0,1))*(1-clamp(Math.abs(p.teeter||0)*3,0,1))*(1-sit)*(1-over)*(1-tuck)*(1-push)*(1-clamp(pose.push||0,0,1))*(1-clamp(p.prepare||0,0,1))*(1-.7*across*clamp(p.v/6,0,1))*(1-.15*wedge)*(1-clamp(Math.abs(weight)*3,0,1))*(1-clamp(p.chop*2||0,0,1))*(1-clamp(p.stall||0,0,1))*(1-clamp(p.wallHold||0,0,1))*(1-(pose.wind?.w||0))*(1-Math.max(pose.fling?.[0]?.w||0,pose.fling?.[1]?.w||0))*(1-clamp((p.absorb||0)*1.6,0,1));
-  if(!put)easyArms(p,pose,{free:idleRoom*(board?1:1-.85*m.steer*(1-back)),deep:Math.abs(edge),back,poles:sticks,board,full:!!(p.pole||r.boom?.on||r.o.extras?.includes('boombox')),seed:(r.o.cm||175)%7*.31},gone>.6||!m.easy?m.easy={}:m.easy,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
+  if(!put)easyArms(p,pose,{free:idleRoom*(board?1:1-.85*m.steer*(1-back)),deep:Math.abs(edge),back,poles:sticks,board,ready:tuck,full:!!(p.pole||r.boom?.on||r.o.extras?.includes('boombox')),seed:(r.o.cm||175)%7*.31},gone>.6||!m.easy?m.easy={}:m.easy,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   habitOnSnow(p,pose,IDLES,idleRoom*(1-Math.min(1,skate+march)),board,gone>.6||!m.habit?m.habit={}:m.habit,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   m.long_||={};if(!put&&!drag&&!nosed)laidOut(p,pose,board,1-over,m.long_,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));else m.long_.w=0;
   fluid(pose,gone>.6||!m.fluid?m.fluid={}:m.fluid,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15)))); // no part of the body starts or stops at full speed

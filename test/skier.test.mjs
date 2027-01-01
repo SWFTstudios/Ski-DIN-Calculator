@@ -10,11 +10,11 @@ function coast(poles,turn=0){
   return {r,j:r.joints(),p};
 }
 const stick=r=>{const seen=[];r.body.traverse(o=>{if(o.isMesh&&o.geometry.boundingBox===null)o.geometry.computeBoundingBox();if(o.isMesh&&o.geometry.boundingBox.max.y-o.geometry.boundingBox.min.y>1&&!o.isSkinnedMesh)seen.push(o);});return seen;};
-test('Between tricks a skier hangs the hands low, folds forward and keeps the boots together',()=>{
+test('Between tricks a skier hangs the hands low, stands tall without leaning back and keeps the boots together',()=>{
   for(const poles of [true,false]){
     const {j}=coast(poles);
     for(const h of j.hands)assert.ok(h.y<j.hip.y+.02,`hand ${h.y} should hang below hip ${j.hip.y}`);
-    assert.ok(j.neck.z-j.hip.z>.25,'the chest is forward of the hips');
+    assert.ok(j.neck.z-j.hip.z>0&&j.neck.z-j.hip.z<.25,`over the feet, not hunched: ${j.neck.z-j.hip.z}`);
     assert.ok(Math.abs(j.feet[0].x-j.feet[1].x)<.24,`boots ${Math.abs(j.feet[0].x-j.feet[1].x)} apart`);
   }
 });
