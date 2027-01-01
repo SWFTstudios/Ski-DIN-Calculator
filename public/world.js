@@ -827,7 +827,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function pointOn(dt){
     const m=reel||P.done?null:match?match.over?null:nextMark(match.marks||=waymarks(match.event,match.way,course,match.me.lane),match.me.went,P.v,match.event.kind==='slalom'):race?nextMark(race.marks,P.s,P.v):null;
     if(!m){arrow.hide();return;}
-    const o=nearestSpot(m,P.x);arrow.draw(dt,{x:course.centre(o.s)+o.x,y:mountain.ground(o.s,o.x)+m.up,z:o.s},calm??reduced.matches,match&&!match.race&&!m.finish?2.5:0);
+    const o=nearestSpot(m,P.x);arrow.draw(dt,{x:course.centre(o.s)+o.x,y:mountain.ground(o.s,o.x)+m.up,z:o.s},calm??reduced.matches,match&&match.event.kind!=='slalom'&&!m.finish?2.5:0);
   }
   // Bibs for you, the rivals, and friends you are lined up with (bib.js). A body made later puts its own on.
   let bibs=null;
