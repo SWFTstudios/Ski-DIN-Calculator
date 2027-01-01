@@ -33,7 +33,7 @@ const makeAccount = app => {
     keep({ uid: user.id, rev: user.rev, base: user.data }); app.apply(next); await flush(); app.cloud();
   }
   async function boot() {
-    const m = location.hash.match(/^#signin=([0-9a-f]{64})$/); if (m) { token = m[1]; history.replaceState(null, '', '/play#me'); }
+    const m = location.hash.match(/^#signin=([0-9a-f]{64})$/); if (m) { token = m[1]; history.replaceState(null, '', (globalThis.DEMO?.PATH || '/play') + '#me'); }
     let r = null; try { r = await call('GET', 'me'); } catch {} shared = !!r?.shared; if (r?.ok) note(r);
     if (r?.user) await start(r.user); else if (r?.ok) known = true; app.redraw(); if (token) linkSheet();
   }

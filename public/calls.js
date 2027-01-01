@@ -99,10 +99,11 @@ export const unread=(c,room='')=>c.got.filter(g=>isNew(g)&&beat(g.id).kind!=='sc
 const WAIT=.5;
 const between=(h,[a,b])=>a<b?h>=a&&h<b:h>=a||h<b;
 // The next thing that is due and may happen here. Scenes only play at the bottom, and while you move there are only texts.
-export function due(c,bottom,t=null,moving=false){
+// `open` says which hills there are to meet on: the demo has only one.
+export function due(c,bottom,t=null,moving=false,open=()=>true){
   const lately=c.got.at(-1)?.m, here=reach(c), can=b=>(b.kind==='text'?here:!moving&&(b.kind==='call'?here:bottom||b.any))&&(!b.clock||t)&&!(t&&b.hours&&!between(t.hour,b.hours))&&!(t&&lately&&b.kind!=='scene'&&!b.soon&&t.now-lately<WAIT*60)&&b.when(c,t);
   const once=BEATS.find(b=>!b.meet&&!has(c,b.id)&&can(b));if(once)return once;
-  const age=b=>c.got.findLastIndex(g=>g.id===b.id);return BEATS.filter(b=>b.meet&&can(b)).sort((a,b)=>age(a)-age(b))[0]||null;
+  const age=b=>c.got.findLastIndex(g=>g.id===b.id);return BEATS.filter(b=>b.meet&&open(b.meet.run)&&can(b)).sort((a,b)=>age(a)-age(b))[0]||null;
 }
 export function get(c,b,pay,t=null){
   if(b.meet){const old=c.got.filter(g=>g.id===b.id);if(old.length>1)c.got.splice(c.got.indexOf(old[0]),1);rested(c,t);} // the last two of each are plenty to look back at
