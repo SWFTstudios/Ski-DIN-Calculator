@@ -23,7 +23,7 @@ test('Everything the landing page names is served',()=>{
 test('The icons and the shared picture carry the SWFT SNOW name and are served',()=>{
   const worker=read('src/worker.js'),m=JSON.parse(read('public/manifest.webmanifest'));assert.equal(m.short_name,'SWFT SNOW');assert.equal(m.id,'/','the same id keeps apps already on a home screen');
   for(const f of [...m.icons.map(i=>i.src),'/favicon.png']){assert.ok(existsSync(new URL('../public'+f,import.meta.url)),f);assert.ok(worker.includes(`'${f}': [`),f);}
-  for(const f of ['home','index']){const pic=read(`public/${f}.html`).match(/og:image" content="[^"]*\/media\/([\w.]+)/)[1];assert.ok(existsSync(new URL('../site/media/'+pic,import.meta.url)),pic);}
+  for(const f of ['home','index']){const pic=read(`public/${f}.html`).match(/og:image" content="[^"]*\/media\/([\w.-]+)/)[1];assert.ok(existsSync(new URL('../site/media/'+pic,import.meta.url)),pic);}
 });
 test('What the page says matches the game',()=>{
   assert.ok(html.includes(T.all.length+' tricks'),'the number of tricks');
