@@ -4,7 +4,7 @@ function makeTrickRuns(app,o){
   const $=id=>document.getElementById(id), {esc}=app, {SETS,SLOW,slowOf,setOf,stepsOf,make}=TRICKRUN;
   const board=()=>app.state().sport==='board', slow=()=>slowOf(app.state().runSlow??2), help=()=>app.state().runHelp!==false;
   const WAY={push:0,right:90,brake:180,left:270};
-  let set=null, ride=null, phase='', wait=0, rows=[], aims=null, last=null, calls={};
+  let set=null, ride=null, phase='', wait=0, rows=[], aims=null, last=null, calls={}, more=false;
   const call=t=>calls[t.id]??=app.called(t), knob=(e,x,y,on)=>{const r=e.clientWidth*.26;e.firstElementChild.style.transform=`translate(${x*r}px,${y*r}px)`;e.classList.toggle('pressed',on);};
   const show=(kind,html)=>{const el=$('school');el.hidden=false;el.dataset.phase=kind;el.dataset.went='';el.innerHTML=html;document.body.dataset.lesson=kind;document.body.dataset.rails=+(set?.run==='jibrun');};
   const choices=()=>`<div class="runSet" role="group" aria-label="Slow motion"><b>Slow motion</b><span>${SLOW.map(([n,name])=>`<button data-school="slow-${n}" aria-pressed="${n===slow()}">${name}</button>`).join('')}</span></div>
@@ -21,7 +21,7 @@ function makeTrickRuns(app,o){
       <div class="acts"><button class="main" data-school="drop">Drop in</button><button data-school="list">All runs</button></div>`);
     $('school').querySelector('h2').focus({preventScroll:true});
   }
-  function drop(){phase='ride';app.hold(false);ride.begin(app.world().stats());goal();}
+  function drop(){phase='ride';more=false;app.hold(false);ride.begin(app.world().stats());goal();}
   function goal(){
     const w=o.speak(), g=ride.goal;rows=stepsOf(g,w,app.world().ring(board()));last=null;
     const turn=rows.find(r=>r.part==='Rotation'), grabs=rows.filter(r=>r.part==='Grab').map(r=>r.do[0]);
@@ -30,11 +30,11 @@ function makeTrickRuns(app,o){
   }
   function draw(){
     const w=o.speak(), g=ride.goal, i=ride.index, does=rows.filter(r=>r.do.length&&r.part!=='Approach'), keys=does.length>3?does.filter(r=>r.part!=='Slide'):does, n=ride.list.length;
-    show('run',`<div class="top"><b class="tag">${last?last.ok?'Landed':'Not yet':ride.size(i)}</b><small>${i+1} of ${n}</small><span class="pips" role="img" aria-label="${ride.landed} landed">${ride.list.map((_,k)=>`<i class="${ride.results[k]?ride.results[k].ok?'on':'off':k===i?'at':''}"></i>`).join('')}</span></div>
-      <h2 ${g.any?'':'translate="no"'}>${esc(g.name)}</h2>
-      ${help()&&!last&&keys.length?`<ol class="labKeys">${keys.map(r=>`<li><span>${r.do.map(([a,s])=>o.chip(w,a,s)).join('')}</span><b>${r.name}</b>${r.twice?'<small>Tap twice</small>':''}</li>`).join('')}</ol>`:''}
-      <p id="labSay" role="status">${last?esc(said(last)):g.any?'Set yourself up. Anything counts.':''}</p>
-      <div class="acts"><button data-school="slow">Slow-mo: ${SLOW.find(([v])=>v===slow())[1]}</button><button data-school="help">${help()?'Hide controls':'Show controls'}</button></div>`);
+    show('run',`<div class="top">${last?`<b class="tag">${last.ok?'Landed':'Not yet'}</b>`:''}<h2 ${g.any?'':'translate="no"'}>${esc(g.name)}</h2><small>${i+1} of ${n}</small><button data-school="more" aria-expanded="${more}" aria-label="Slow motion and help">${more?'✕':'⋯'}</button></div>
+      ${help()&&!last&&keys.length?`<ol class="labKeys">${keys.map(r=>`<li><b>${r.name}</b><span>${r.do.map(([a,s])=>o.chip(w,a,s)).join('')}</span>${r.twice?'<small>Tap twice</small>':''}</li>`).join('')}</ol>`:''}
+      <p id="labSay" role="status"${last?.ok&&!g.any?' class="seen"':''}>${last?esc(said(last)):g.any?'Set yourself up. Anything counts.':''}</p>
+      ${more?`<div class="top runMore"><b class="tag">${ride.size(i)}</b><span class="pips" role="img" aria-label="${ride.landed} landed">${ride.list.map((_,k)=>`<i class="${ride.results[k]?ride.results[k].ok?'on':'off':k===i?'at':''}"></i>`).join('')}</span></div>
+      <div class="acts"><button data-school="slow">Slow-mo: ${SLOW.find(([v])=>v===slow())[1]}</button><button data-school="help">${help()?'Hide controls':'Show controls'}</button></div>`:''}`);
     $('school').dataset.went=last?last.ok?'good':'miss':'';pads();
   }
   const said=r=>r.ok?r.goal.any&&r.name?r.name:'Landed it.':r.why==='fell'?'You fell. On to the next one.':r.why==='other'?`That was: ${r.name}`:'Nothing on that one. On to the next one.';
@@ -70,7 +70,7 @@ function makeTrickRuns(app,o){
   }
   function act(a){
     if(!set)return false;const s=app.state(), [what,to]=a.split('-');
-    if(a==='drop')drop();else if(a==='ride-again')start(set.id,true);
+    if(a==='drop')drop();else if(a==='more'){if(phase==='ride'){more=!more;draw();$('school').querySelector('[data-school=more]').focus({preventScroll:true});}}else if(a==='ride-again')start(set.id,true);
     else if(what==='run'){if(location.hash==='#'+a)start(to);else location.hash=a;}
     else if(what==='slow'||what==='help'){
       if(what==='slow')s.runSlow=to?+to:SLOW[(SLOW.findIndex(([v])=>v===slow())+1)%SLOW.length][0];else s.runHelp=to?to==='1':!help();

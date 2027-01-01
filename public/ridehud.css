@@ -122,3 +122,8 @@ body[data-ride=paused]:not([data-lesson]) #v-ride.paused #pause{display:block;po
 #helpTip[hidden],.filming #helpTip{display:none}#helpTip p{margin:0 0 10px}#helpTip div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}#helpTip button{min-height:44px;padding:0 16px}
 /* Something new to see in the menu */
 #v-ride #rideHelp.isNew{position:relative}#rideHelp.isNew::after{content:"";position:absolute;top:-4px;right:-4px;width:13px;height:13px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #0b0e0f}
+
+/* While you ride, the two thumb pads are glass: the snow shows through, and dark edges keep the words readable on white. */
+body:not(.keys)[data-ride=go] #v-ride .game button{background:#0f1c2461;box-shadow:inset 0 0 0 1px #0c203640;text-shadow:0 0 3px #0b1419,0 1px 4px #0b1419}
+body:not(.keys)[data-ride=go] #v-ride .game button.pressed{box-shadow:0 0 0 2px #dbff7199}
+body:not(.keys)[data-ride=go] #v-ride .game button :is(i,.on,.aim){text-shadow:none}
