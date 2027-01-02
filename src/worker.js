@@ -244,6 +244,8 @@ import mark from '../public/mark.js';
 import offer from '../public/offer.js';
 import proPage from '../public/pro.html';
 import proJs from '../public/pro.js';
+import getPage from '../public/get.html';
+import getJs from '../public/get.js';
 import privacy from '../public/privacy.html';
 import terms from '../public/terms.html';
 import strip from '../public/strip.js';
@@ -516,6 +518,7 @@ import favicon from '../public/favicon.png';
 
 const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = 'text/javascript; charset=utf-8', CLOTH = 'application/octet-stream';
 const FILES = {
+  '/get.html': [getPage, HTML], '/get.js': [getJs, JS],
   '/howto.js': [howto, JS],
   '/trickrun.js': [trickrun, JS], '/trickrunui.js': [trickrunui, JS],
   '/lang.js': [langJs, JS],

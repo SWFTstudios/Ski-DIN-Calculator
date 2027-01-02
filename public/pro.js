@@ -1,4 +1,4 @@
-/* The page where a grown-up pays for a player's Pro. The link's secret stays after the #, so it is never sent in an address. */
+/* The page where a grown-up pays for a player's full game or Pro. The link's secret stays after the #, so it is never sent in an address. */
 (() => {
   const $ = id => document.getElementById(id), token = /^#[0-9a-f]{64}$/.test(location.hash) ? location.hash.slice(1) : '', came = new URLSearchParams(location.search).has('paid');
   const call = async (path, more) => { const r = await fetch('/api/pay/' + path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, ...more }) }); return { ok: r.ok, ...await r.json().catch(() => ({})) }; };
@@ -9,7 +9,9 @@
     if (!token) return show('gone');
     let r = await look(); for (let i = 0; came && r.ok && !r.paid && i < 5; i++) { $('waiting').textContent = 'Checking your payment…'; await wait(2000); r = await look(); }
     if (!r.ok) { if (r.error === 'expired' || r.error === 'missing') return show('gone'); $('waiting').textContent = 'That didn’t load. Check your signal and try again.'; return; }
-    for (const el of document.querySelectorAll('.who')) el.textContent = r.who; $('test').hidden = !r.test;
+    for (const el of document.querySelectorAll('.who')) el.textContent = r.who; for (const el of document.querySelectorAll('.price')) el.textContent = `$${(r.cents / 100).toFixed(2)}`;
+    for (const el of document.querySelectorAll('[data-for]')) el.hidden = !el.dataset.for.split(' ').includes(r.item);
+    $('title').textContent = document.title = r.item === 'pro' ? 'SWFT SNOW Pro' : 'SWFT SNOW full game'; $('test').hidden = !r.test;
     if (r.paid) return show('done'); if (came) $('msg').textContent = 'We haven’t seen your payment yet. If you paid, wait a minute and reload this page before you try again.'; show('buy');
   }
   $('form').onsubmit = async e => {

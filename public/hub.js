@@ -50,7 +50,7 @@ const LOCAL = ['tab', 'tricks', 'goal', 'age']; // stays out of the account. Age
 const ACCOUNT = makeAccount({
   esc, data: () => ({ p: SQUADS.asYourself(JSON.parse(JSON.stringify(S)), HOMES), g: Object.fromEntries(Object.entries(gear()).filter(([k]) => !LOCAL.includes(k))) }), blank: () => ({ p: structuredClone(BLANK), g: {} }),
   apply(d) { const g = gear(), as = S.asFor === 'ride' ? S.as : ''; S = SQUADS.mend(loadProfile(d.p), HOMES); if (as) SQUADS.become(S, as, HOMES); CALLS?.swap(); SPEED.use(S.speed); HUD.signs(S.signs); keep(); try { localStorage.setItem(GEARKEY, JSON.stringify({ ...Object.fromEntries(LOCAL.filter(k => k in g).map(k => [k, g[k]])), ...d.g })); } catch {} redrawAll(); },
-  redraw: () => redrawAll(), sheet: h => openSheet(h), close: () => shut(), home: () => { if (!S.ready && S.intro) editSheet(); }, signedIn: () => { if (!S.intro) { S.intro = true; save(); } if (location.hash === '#me') route(); else location.hash = 'me'; if (!S.ready) editSheet(); },
+  redraw: () => redrawAll(), sheet: h => openSheet(h), close: () => shut(), home: () => { if (!S.ready && S.intro) editSheet(); }, signedIn: () => { if (!S.intro) { S.intro = true; save(); } if (location.hash === '#me') route(); else location.hash = 'me'; if (!S.ready) editSheet(); OFFER.again(); },
   claim: async (from, to) => { SCAN.claim(from, to); await CLIPS.claim(from, to); clips.forEach(c => { if ((c.owner || '') === from) c.owner = to; }); }, cloud: () => { CLOUD.refresh(); PALS.refresh().then(openPals); }, safety: () => SAFETY.banner(), wipe: () => [KEY, GEARKEY].forEach(k => localStorage.removeItem(k))
 });
 DEMO.full = () => ACCOUNT.full?.() ?? true; // demo.js: whoever may not play everything plays the demo
@@ -308,7 +308,7 @@ const localClips = () => clips.filter(c => !c.owner || c.owner === ACCOUNT.owner
 // redraw without closing the clips drawer the person has open
 const redrawClips = () => { if (view === 'me') { if (!document.activeElement?.closest?.('[data-acct=profile]')) drawMe(); } else if (view === 'trick') { const open = $('clipMsg')?.closest('details').open; drawTrick(); $('clipMsg').closest('details').open = open; } };
 const CLOUD = makeCloud({ user: () => ACCOUNT.user(), call: (...a) => ACCOUNT.call(...a), clips: localClips, bytes: id => CLIPS.bytes(id), photo: CLIPS.photo, thumb: CLIPS.thumb, patch: patchClip, backup: () => !!S.backup, name: c => clipName(c) || 'clip', redraw: redrawClips });
-const OFFER = makeOffer({ user: () => ACCOUNT.user(), call: (...a) => ACCOUNT.call(...a), sheet: h => openSheet(h), signIn: n => ACCOUNT.signIn(n), marks: () => ACCOUNT.marks(), fresh: () => ACCOUNT.fresh() });
+const OFFER = makeOffer({ user: () => ACCOUNT.user(), call: (...a) => ACCOUNT.call(...a), sheet: h => openSheet(h), signIn: n => ACCOUNT.signIn(n), marks: () => ACCOUNT.marks(), sale: () => ACCOUNT.sale(), full: () => ACCOUNT.full(), fresh: () => ACCOUNT.fresh() });
 const SAFETY = makeSafety({ esc, user: () => ACCOUNT.user(), call: (...a) => ACCOUNT.call(...a), guest: () => guest, sheet: h => openSheet(h), signIn: n => ACCOUNT.signIn(n), leave: () => { shut(); guest = false; drawGuest(); redraw(); } });
 const online = c => ({ ...c, away: true, thumb: c.thumb ? `/api/clip/${c.id}/thumb` : '' });
 const myClips = () => [...localClips(), ...CLOUD.all().filter(c => !clips.some(l => l.id === c.id)).map(online)].sort((a, b) => b.at - a.at);
@@ -2077,8 +2077,11 @@ const SCHOOL=makeOnboard({
   // What was picked in the welcome. A touch, a key or a button still changes it later.
   play(k){if(k==='pad')usePad(true);else{usePad(false);setKeys(k==='keys');}}
 });
-readSetups();watchPads();addEventListener('hashchange', route); route(); ACCOUNT.boot();
-const cameBack = !!S.intro; loadNews().then(() => { if (cameBack) offerCount().catch(e => console.warn(e)); return loadLive(); }).catch(e => console.warn(e));
+readSetups();watchPads();addEventListener('hashchange', route);
+// /play#get, from the page about the full game
+const getLink = () => { if (location.hash !== '#get') return false; history.replaceState(null, '', '/play#me'); return true; }; const toGet = getLink(); addEventListener('hashchange', () => { if (getLink()) { route(); OFFER.open('game'); } });
+route(); ACCOUNT.boot().then(() => { if (toGet) OFFER.open('game'); });
+const cameBack = !!S.intro; loadNews().then(() => { if (cameBack && !toGet) offerCount().catch(e => console.warn(e)); return loadLive(); }).catch(e => console.warn(e));
 CLIPS.all().then(async c => { clips = c; if (c.length) redrawClips(); CLOUD.run();
   for (const x of c) if (x.thumb === undefined) { const d = await CLIPS.bytes(x.id); if (d) await patchClip(x.id, { thumb: await CLIPS.thumb(d, x.type) }); redrawClips(); } // clips saved before thumbnails
 }).catch(() => {});
