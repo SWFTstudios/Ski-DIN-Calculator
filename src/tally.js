@@ -1,6 +1,6 @@
 /* From a visit to the game on your device, counted as plain sums for each day. Everybody is in it, because nothing says who: no number, no cookie, no address is kept.
-   visit: the landing page was opened. press: Get the app was pressed. kept: the game was opened from a home screen or dock for the first time on that device. */
-export const NAMES = ['visit', 'press', 'kept'], DEVICES = ['ios', 'android', 'mac', 'windows', 'other'];
+   visit: the landing page was opened. press: Get the app was pressed. kept: the game was opened from a home screen or dock for the first time on that device. beta: Join the beta testers was pressed. */
+export const NAMES = ['visit', 'press', 'kept', 'beta'], DEVICES = ['ios', 'android', 'mac', 'windows', 'other'];
 const done = status => new Response(null, { status, headers: { 'cache-control': 'no-store' } });
 export default async function tally(req, env, now = Date.now()) {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { allow: 'POST' } });
