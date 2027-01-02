@@ -17,6 +17,8 @@ In free roam you can leave the resort. The land between and around the mountains
 
 Each resort has its own map, which way is down included. Near a neighbour `beyond()` in `public/world.js` loads it, builds it a piece at a time, and then swaps the map under you. Place, height, heading, speed and camera stay as they were. What you add to the rider in map coordinates has to be moved in `cross()` too. `onEarth(s, x)` and `fromEarth(e, n)` go between the map and metres east and north.
 
+You can do it on a snowmobile too: it comes with you, but not while you are getting on or off, or in the air. One you parked stays on the map it was parked on.
+
 A recording ends at the swap and a new one starts.
 
 ## Climbing
