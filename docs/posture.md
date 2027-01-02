@@ -37,3 +37,5 @@ muscle lies (`lobe` round the arm, `bulge` round the leg): shoulder cap, biceps,
 kneecap and calf. Elbows and knees share their skin between the two bones over a hand's width, so they bend round.
 The `flex` attribute marks biceps, the back of the thigh and the calf. The body's shader reads how far each elbow and knee is bent from its two bones and swells those
 muscles, at no cost per frame outside the graphics card. Snug cloth (the base layer) is shaded by the same folds as skin, so the shape shows through.
+The trunk has its own relief in `cutBody` (`relief`): chest, breastbone, stomach, collar bones, shoulder blades, spine and seat. After the shape is changed every point's direction
+is worked out again from its triangles, so the light sees the muscle, and the shade in the folds (`cave`) is taken from the finished shape. `look.layer` sets the base layer's colour.

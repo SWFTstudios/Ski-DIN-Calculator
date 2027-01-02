@@ -422,7 +422,7 @@ export function makeRider(o) {
   if (fleshed) { // the base layer takes the color of the top, so a fold that opens at the armpit shows more of the same and never a hole
     const geo = worn(cutBody(H, g, o.base ? {} : { top: 1, sleeve: barearms ? SLEEVE : 2.4, open: topCut === 'shirt' && !shirt }, o.lite)), own = frame = draped ? skeleton : new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
     if (o.base) body.traverse(m => { if (m.isSkinnedMesh) m.visible = false; });
-    flesh = new THREE.SkinnedMesh(geo, mats.flesh = bodyOf(o.base ? { ...C, base: true } : topCut === 'shirt' && !shirt ? C : { ...C, layered: !!shirt, layer: new THREE.Color(shirt?.color || C.jacket).multiplyScalar(.8) }, { turn: rolled, within, elbow: { value: new THREE.Vector2(R.sh * 1.12 + Math.sin(.85) * L.up, L.sho - Math.cos(.85) * L.up) } })); geos.push(geo); flesh.frustumCulled = false; body.add(flesh); flesh.bind(own, new THREE.Matrix4());
+    flesh = new THREE.SkinnedMesh(geo, mats.flesh = bodyOf(o.base ? { ...C, base: true, layer: o.layer } : topCut === 'shirt' && !shirt ? C : { ...C, layered: !!shirt, layer: new THREE.Color(shirt?.color || C.jacket).multiplyScalar(.8) }, { turn: rolled, within, elbow: { value: new THREE.Vector2(R.sh * 1.12 + Math.sin(.85) * L.up, L.sho - Math.cos(.85) * L.up) } })); geos.push(geo); flesh.frustumCulled = false; body.add(flesh); flesh.bind(own, new THREE.Matrix4());
   }
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
