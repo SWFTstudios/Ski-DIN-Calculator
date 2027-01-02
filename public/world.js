@@ -980,7 +980,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // Which way a rider is going in the world, [across, up, downhill], for looking past the trees.
   const headed = p => { const way = p.turn + (course.open ? p.base || 0 : course.turned(p.s)); return [Math.sin(way), course.pitch(p.s + 4, p.x), Math.cos(way)]; };
   // Riders sharing this screen, each in their own pane (split.js).
-  const split = makeSplit({ gl, scene, canvas, P, me: () => me, course: () => course, mountain: () => mountain, lane: () => course.decor.indoor ? indoorLane : 0, fit, snowAt, effects, breathe, mark, drift, outside: () => outside, running: () => running, gated: () => gate,
+  const split = makeSplit({ gl, scene, canvas, P, me: () => me, course: () => course, mountain: () => mountain, lane: () => course.decor.indoor ? indoorLane : 0, start: () => course.open ? stood && (course.spots.includes(stood) || stood.course === course) && stood || course.start : { s: 4, x: 0 }, fit, snowAt, effects, breathe, mark, drift, outside: () => outside, running: () => running, gated: () => gate,
     steady: () => calm ?? reduced.matches, shake: () => shaking, company: (dt, gap) => company(dt, gap, false).filter(f => f.here), hear: (p, real, dt, turned, inside) => { if (running && real > 0) listen(null, real, dt, p, turned, inside); },
     rider: o => { const r = addRider(o); r.root.visible = true; return r; },
     surround(c, at, p, dt, eye) { hill.visible = false; mountain.group.visible = track.visible = holes.visible = clouds.points.visible = true; trenches.forEach(t => t.show(true)); prints.show(true); far.position.copy(c.position); sky(); snowing(c, dt, canvas.clientHeight / (split.count > 2 ? 2 : 1)); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); RICH.near.value = 0; seePast(c.position, at, eye ? null : headed(p), !eye); } });
@@ -1373,7 +1373,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     lamp(on){lampOn=!!on;if(!running&&me)once();},
     relight(){settle(true);}, // the clock has jumped ahead
     weather(o){if(o){air=cleanAir({...air,...o});settle();}return {...air,now:now_};},
-    split, tellSeat(i,away){return pack(split.stats(i),course,wall(),away);},
+    split, splitSpots:()=>course.open?course.spots:[], tellSeat(i,away){return pack(split.stats(i),course,wall(),away);},
     /* Ghosts. `ghosts.js` calls these. `ghosts(list)` says which lines to show, `ghostLine` makes a take into a file to share,
        and `rideGhost` puts you where that ghost dropped in. */
     ghosts(list){haunts.set(list);if(!running&&me)once();}, openGhost:openLine, ghost:id=>haunts.state(id),
@@ -1395,7 +1395,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     sideStep(x){if(P.s<6&&P.v<.2&&!gate){P.x=x;P.y=course.height(P.s,x);snap=true;}},
     // Wait at the top, `x` metres across from the middle, until the gate opens.
     lineUp(x,mates,spot){ // `spot` is the id of the trail to start on, on a mountain without edges
-      if(course.open){put(spot&&course.spots.find(o=>o.id===spot)||course.start);P.s-=x*Math.sin(P.base);P.x+=x*Math.cos(P.base);course.at(P);P.y=course.height(P.s,P.x);this.ride();gate=true;return;} // side by side at the same place
+      if(course.open){put(spot&&course.spots.find(o=>o.id===spot)||course.start);P.s-=x*Math.sin(P.base);P.x+=x*Math.cos(P.base);course.at(P);P.y=course.height(P.s,P.x);split.line(P.s,[x,...mates||[]]);this.ride();gate=true;return;} // side by side at the same place
       this.resetRun();P.x=x;P.y=course.height(P.s,x);split.line(P.s,[x,...mates||[]]);gate=true;snap=true;}, gate(shut){gate=shut;}, get gated(){return gate;},
     // The gates of a race (race.js), or none. They come down by themselves when you go to another mountain.
     gates(list){race?.dispose();race=null;if(list){race=makeGates(list,course);race.marks=list.map(g=>({d:g.s,up:g.kind==='gate'?5.4:10,at:[g],finish:g.kind==='finish'}));scene.add(race.root);}},

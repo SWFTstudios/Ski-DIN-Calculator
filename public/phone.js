@@ -81,6 +81,7 @@ function makePhone(o){
     else if(d.do==='back'){if(points())o.back?.();}
     else if(d.do==='game'){if(Number.isInteger(d.i)&&typeof d.t==='string')o.tap?.(d.i,d.t);}
     else if(d.do==='view'){if(Object.hasOwn(o.views,d.what))o.view(d.what);}
+    else if(d.do==='vote'){if(o.vote?.())o.ballot(d.what==='yes');}
     else if(d.do==='centre')o.act.centre();
     else if(d.do==='wipe')o.act.wipe?.();
     // The round buttons (footpad.js). Only what is on them right now, and a press takes over from the keyboard as a thumb would.
@@ -96,7 +97,7 @@ function makePhone(o){
     const state=editor?'edit':o.state(), me=o.me(), extra=editor?.state(), cursor=!editor&&points(), game=editor?null:o.game?.()||null;
     for(const p of phones.values()){
       if(p.away)continue;
-      const field=o.cursor?.field(p)||null, d=editor?{...extra,field,state,solo:true,seat:{n:1,colour:'#ceff29',name:me.name||'Player 1'}}:p===host?{state,solo:true,cursor,field,game,kit:state==='ride'?o.kit():[],...state==='ride'&&o.pad?{pad:o.pad.state(),list:o.pad.list()}:{},views:Object.entries(o.views),view:o.view(),wipe:state==='ride'&&!!o.wipes?.(),seat:{n:1,colour:'#ceff29',name:me.name||'Player 1',sport:me.sport,look:''}}:{state,solo:true,seat:null}, text=JSON.stringify(d);
+      const field=o.cursor?.field(p)||null, d=editor?{...extra,field,state,solo:true,seat:{n:1,colour:'#ceff29',name:me.name||'Player 1'}}:p===host?{state,solo:true,cursor,field,game,vote:o.vote?.()||null,kit:state==='ride'?o.kit():[],...state==='ride'&&o.pad?{pad:o.pad.state(),list:o.pad.list()}:{},views:Object.entries(o.views),view:o.view(),wipe:state==='ride'&&!!o.wipes?.(),seat:{n:1,colour:'#ceff29',name:me.name||'Player 1',sport:me.sport,look:''}}:{state,solo:true,seat:null}, text=JSON.stringify(d);
       if(p.sent!==text){p.sent=text;line?.say({t:'say',id:p.id,d});}
     }
   }
