@@ -18,10 +18,11 @@ const FILMER = (() => {
     oldie: { name: 'Old-school', about: 'Tape camcorder, quick zooms, stands by the rail and shouts.', gear: 'camcorder', air: .5, beside: 1.1, speed: 20, push: 6, late: .18, eye: 5.5, shake: 1.4, round: 80, ang: 30, dist: 4.4, high: .95, fill: 0.5, punch: true },
     tech: { name: '360 crew', about: '360° camera on a three metre pole. Floats round you and the horizon stays level.', gear: 'cam360', air: 1.2, beside: 2.4, speed: 22, push: 7, late: .12, eye: 12, shake: .8, round: 120, ang: 34, dist: 4, high: 2.1, fill: 0.4 }
   };
-  // tight, wide: the lens from fully zoomed in to fully out, degrees up and down in a wide picture. reach: the highest they can hold it above the snow.
+  // tight, wide: the lens from fully zoomed in to fully out, degrees up and down in a wide picture. reach: the highest they can hold it above the snow. lean: how far the picture tips as they ride round you. low: metres the stick hangs under their feet in the air, to look up at you.
   const GEAR = {
     phone: { name: 'Phone', about: 'Held in the hand.', tight: 26, wide: 54, reach: 2, shake: 1 },
     pole: { name: 'Action cam on a pole', about: 'Wide lens, low to the snow or up over you.', tight: 50, wide: 78, reach: 3, shake: .75 },
+    superwide: { name: 'Superwide action cam', about: 'The widest lens. Get close, or you are tiny.', tight: 84, wide: 100, reach: 3, shake: .7, lean: .24, low: .75 },
     gimbal: { name: 'Camera on a gimbal', about: 'Motors take the shake out.', tight: 28, wide: 58, reach: 2.2, shake: .3 },
     cam360: { name: '360° camera on a pole', about: 'Steady and always level.', tight: 40, wide: 82, reach: 3.8, shake: .18, level: true },
     camcorder: { name: 'Tape camcorder', about: 'Long zoom, heavy, every bump shows.', tight: 7, wide: 50, reach: 1.9, shake: 1.15 }

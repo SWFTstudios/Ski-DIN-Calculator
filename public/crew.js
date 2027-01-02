@@ -229,7 +229,7 @@ export function makeCrew(take,course){
     const low=under.map(y=>y+.4), eye=new Float64Array(n);
     for(let i=0;i<n;i++){
       const p=still[i]&&stands.find(p=>i/HZ>=p.from&&i/HZ<p.to);if(p){eye[i]=p.y;continue;}
-      const y=feet[i]+high[i];eye[i]=flying[i]?y:Math.min(Math.max(y,feet[i]+gear.reach),clear(es[i],ex[i],y,i));
+      const y=feet[i]+high[i];eye[i]=flying[i]?y-(gear.low||0):Math.min(Math.max(y,feet[i]+gear.reach),clear(es[i],ex[i],y,i));
     }
     // Smoothed as height over their skis: smoothed as it is, a steep slope would lift the lens.
     const legs=each(new Float64Array(feet),a=>smooth(a,.08)), arms=each(eye.map((y,i)=>y-feet[i]),a=>smooth(highest(a,.06),.13));for(let i=0;i<n;i++)if(!still[i])eye[i]=legs[i]+arms[i];
@@ -306,6 +306,8 @@ export function makeCrew(take,course){
       if(who.shake>1.2&&!still){const beat=1.9, k=Math.floor(t/beat), r=Math.abs(Math.sin(k*91.7)), a=t-(k+r*.6)*beat;if(a>0&&a<.5)to[r>.5?0:1]+=much*half*.05*who.shake*gear.shake*Math.exp(-a*8)*Math.sin(a*26);}
       if(!gear.level)roll=hand*(.02*Math.sin(t*1.7+who.eye)+.008*Math.sin(t*5.3));
     }
+    // A small camera on a stick tips over with the filmer as they ride round you.
+    if(gear.lean&&!still){const ds=s-ts, dx=x-tx;roll+=gear.lean*dx/Math.max(1.5,Math.hypot(ds,dx));}
     return {eye,at:to,fov,roll,post:plan.post[i],far};
   }
   /* What a filmer will do on this ride, for the editor. The path is in world metres, ten times a second. */

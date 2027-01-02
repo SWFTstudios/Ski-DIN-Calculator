@@ -6,12 +6,14 @@ const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 
 // What a player can pick. 'go' follows the clock of the single player game (clock.js), and is 'own' wherever time stands still. 'own' is each trail as it was made: floodlit at Ruka, midday nearly everywhere else.
 export const TIMES={go:'Time passes',own:'As the trail is',morning:'Morning',day:'Midday',evening:'Evening',night:'Night'};
-export const SKIES={own:'As the trail is',blue:'Bluebird',mist:'Mist',cloud:'Overcast',snow:'Snowing',storm:'Heavy snow',white:'Whiteout',change:'Changing'};
+export const SKIES={own:'As the trail is',blue:'Bluebird',broken:'Broken cloud',mist:'Mist',cloud:'Overcast',snow:'Snowing',storm:'Heavy snow',white:'Whiteout',change:'Changing'};
 
 /* cover: how much of the sky is cloud. fall: how hard it snows. wind: how much stronger than a calm day. see: metres you can see, clear: metres
    before the haze begins. see 0 is as far as the mountain is drawn. gone: how much the haze has swallowed of the far peaks, veil: of the sky itself. */
 const KIND={
   blue: {cover:0,  fall:0,  wind:1,  see:0,  clear:90,gone:0,  veil:0},
+  // Big clouds with blue between them.
+  broken:{cover:.5,fall:0, wind:1.1,see:0,  clear:85,gone:.12,veil:0},
   cloud:{cover:.9, fall:0,  wind:1.2,see:560,clear:60,gone:.5, veil:0},
   snow: {cover:1,  fall:.45, wind:1.3,see:270,clear:22,gone:.95,veil:.35},
   // Thin mist: the light hangs in it. By night every lamp gets a halo, and between them it is nearly black.
