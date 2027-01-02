@@ -264,6 +264,24 @@ attribute float soft;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 rode=ridden(vSnow.xz);deep_=smoothstep(.42,.85,vSoft);rode*=1.-.93*deep_;rode*=1.-.65*smoothstep(.04,.16,1.-abs(normalize(cross(dFdx(vSnow),dFdy(vSnow))).y)); // nobody has ridden the deep snow yet
           diffuseColor.rgb*=1.-rode.z;
+          // Wind scours shallow, broken ribbons in exposed snow. Use world metres
+          // so adjacent terrain tiles and the replay camera see the same shapes.
+          float range_=length(vViewPosition);
+          float face_=abs(normalize(cross(dFdx(vSnow),dFdy(vSnow))).y);
+          float wind_=mix(.24,1.,max(wild,deep_))*(1.-smoothstep(52.,175.,range_));
+          if(wind_>0.){
+            vec2 drift_=vec2(vSnow.x+.36*vSnow.z,vSnow.z-.36*vSnow.x);
+            drift_.y+=3.4*vPatch.x+1.2*vPatch.y;
+            float crest_=sn(drift_*vec2(.14,1.35));
+            float cut_=smoothstep(.46,.86,crest_)*(.35+.65*vPatch.y);
+            diffuseColor.rgb*=1.-wind_*cut_*vec3(.17,.113,.06);
+          }
+          // Exposed faces get broken strata aligned to elevation across seams.
+          float rock_=(1.-smoothstep(.62,.89,face_))*(1.-smoothstep(120.,460.,range_));
+          if(rock_>0.){
+            vec2 layer_=vec2(dot(vSnow.xz,vec2(.17,.13)),vSnow.y*.74+vPatch.y*1.8);
+            diffuseColor.rgb*=1.-rock_*(.25*sn(layer_)+.13*sn(layer_*3.8));
+          }
           // Ice: scraped bare, blue grey and glassy, with a ragged edge.
           float ice_=smoothstep(.12,.55,-vSoft+(sn(vSnow.xz*vec2(1.7,.7))-.5)*.35*step(.02,-vSoft));diffuseColor.rgb*=mix(vec3(1.),vec3(.70,.80,.90)*(.93+.14*sn(vSnow.xz*vec2(5.,1.3))),ice_);
           // Round the lodges people have walked it all to lumps: the scan of a trodden path, at two sizes, and a little grey.
