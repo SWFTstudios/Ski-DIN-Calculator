@@ -23,3 +23,27 @@ ducking and carrying. Nothing from them ships here; `walks.js` has its own sourc
 - **Binding angles**: `STANCES` in `shapes.js`, sources in `setup-sources.md`.
 
 The riding numbers are our choice, by eye. The recordings have no skiers in them.
+
+## Body measurements
+
+The drawn body (`cutBody` in anatomy.js) is checked against the 2012 US Army body survey, men and women together, as parts of body height: waist breadth 16.5 in a hundred
+(the figure had 14.5), chest depth about 14, forearm 5.3 at its thickest (had 4.5). Hips, thighs, calves, upper arms and the distance between the shoulder joints already matched.
+The changes are made on the cutting body, before the sliders, so every build keeps them.
+
+## Muscle
+
+The figure is MakeHuman's with most of its muscle shape (`tools/body/human.mjs`, 85 parts in a hundred of "max muscle"). On top of that `cutBody` lifts the skin where each
+muscle lies (`lobe` round the arm, `bulge` round the leg): shoulder cap, biceps, triceps, the two bellies of the forearm, the point of the elbow, front and back of the thigh,
+kneecap and calf. Elbows and knees share their skin between the two bones over a hand's width, so they bend round.
+The `flex` attribute marks biceps, the back of the thigh and the calf. The body's shader reads how far each elbow and knee is bent from its two bones and swells those
+muscles, at no cost per frame outside the graphics card. Snug cloth (the base layer) is shaded by the same folds as skin, so the shape shows through.
+The trunk has its own relief in `cutBody` (`relief`): chest, breastbone, stomach, collar bones, shoulder blades, spine and seat. After the shape is changed every point's direction
+is worked out again from its triangles, so the light sees the muscle, and the shade in the folds (`cave`) is taken from the finished shape. `look.layer` sets the base layer's colour.
+
+## Anatomy
+
+`public/muscles.js` is the rider's anatomy: 29 muscles a side, each a belly between a place on one bone and a place on another (`MUSCLES`). It does three things.
+`fieldAt` tells `cutBody` which muscles lie under each point of skin, so the skin is lifted over every belly and remembers up to four of them (`pull`, `swell`).
+`tensed` measures every muscle's length on the bones after each pose; a shorter muscle is thicker and a stretched one thinner (`tone`, 58 numbers), and the body's
+shader moves the skin by that. `anatomyGeo` draws the bones and muscles themselves: a rider made with `anatomy: true` and `base: true` shows them instead of skin.
+The hand-made lumps on arms, legs and trunk are gone. To change the body's shape, move or resize a muscle. Riders in crowds (`lite`) skip the measuring.

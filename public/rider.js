@@ -17,6 +17,7 @@ import { garmentFit, figure, cutBones, bonesOf, reshape, SKULL } from './shape.j
 import { dangle, twoFaced } from './dangle.js';
 import { makeProd, makePartner, clearOfSnow, boombox, makeSwing, makePerch, BOX, DROP } from './carry.js';
 import { cutBody, bodyOf, limbsOf, SLEEVE } from './anatomy.js';
+import { COUNT, tensed, anatomyGeo, anatomyOf } from './muscles.js';
 import { restOn } from './drape.js';
 import { skinOf, napeShade, furOf, eyesOf, bristleOf, ownHair } from './face.js';
 import { feel as feeling } from './feelings.js';
@@ -269,6 +270,13 @@ const BACK = [[0, 0, 0], [10, .4, .18], [11, .72, .6], [1, 1, 1]];
 const HELMET = H => ({ bone: 12, a: [0, .085 * H, 0], b: [0, .1 * H, -.004 * H], ra: [.076 * H, .076 * H], rb: [.076 * H, .076 * H] });
 // The inside of an open jacket: the outfit's second color if it has one, or a darker shade of the outside.
 const liningOf = o => { const a = new THREE.Color(o.jacket), b = o.second && o.second !== o.jacket && o.cut !== 'flannel' ? new THREE.Color(o.second) : null; return b ? b.multiplyScalar(.85) : a.multiplyScalar(.55); };
+/* A T-shirt hangs from the shoulders: its sleeves follow the arms down instead of standing out like a box, and below the ribs it falls straight instead of flaring. */
+function teeFit(geo, H) { const p = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, ease = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < p.count; i++) { let x = p.getX(i) / H, y = p.getY(i) / H, z = p.getZ(i) / H, arm = 0; for (let j = 0; j < 4; j++) { const b = si.getComponent(i, j); if (b > 5 && b < 10) arm += sw.getComponent(i, j); } const s = x < 0 ? -1 : 1; x *= s;
+    const a = -.2 * arm * ease(.1, .17, x), dx = x - .105, dy = y - .27, c = Math.cos(a), n = Math.sin(a); x = .105 + dx * c - dy * n; y = .27 + dx * n + dy * c; // the sleeve swings down about the shoulder
+    const high = ease(.14, .2, x) * ease(.2, .26, y) * (1 - arm); y -= .012 * high; // and the corner over the shoulder is rounded off
+    const low = 1 - ease(-.06, .09, y); x *= 1 - .13 * low * (1 - arm); z *= 1 - .1 * low * (1 - arm);
+    p.setXYZ(i, x * s * H, y * H, z * H); } }
 export function makeRider(o) {
   const fig = figure(o.cm || 175, clamp(o.kg || 74, 15, 200), o.body), { H, g, real, s: own_ } = fig, board = o.sport === 'board';
   const mats = {}, mat = (c, k) => mats[c + (k || '')] ||= new THREE.MeshLambertMaterial({ color: c, flatShading: !!k }), geos = [];
@@ -394,7 +402,7 @@ export function makeRider(o) {
   const air = { value: new THREE.Vector4() }, within = { value: 0 }, cling = { value: Array.from({ length: 19 }, () => V()) }, fall = { value: V(0, -1, 0) }, tuck = { value: 0 }, fold = { value: [0, 0, 0, 0, 0] }, glow = {};
   const snowy = m => cake(m, caked, 'cloth', H, (L.thigh + L.shin) / H);
   const easeOf = k => Number.isInteger(o[k]) ? clamp(o[k], -10, 10) : o.fit === 'baggy' ? 10 : 0;
-  const topEase = easeOf('topEase'), legEase = easeOf('legEase'), padded = C.cut === 'puffer' || C.cut === 'vest';
+  const topEase = easeOf('topEase') - (C.under && C.cut === 'knit' ? 6 : 0), legEase = easeOf('legEase'), padded = C.cut === 'puffer' || C.cut === 'vest';
   const motion = (type, amount) => {
     const f = handle(type), t = amount / 10;
     return { ...f, spring: f.spring * (1 - .17*t), calm: f.calm * (1 - .12*t),
@@ -407,7 +415,7 @@ export function makeRider(o) {
   if (draped) {
     skeleton = new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
     const carried = ['cape', 'wings', 'teddy', 'pack', 'sling', 'bib', 'bumbag'].some(k => C.extras.includes(k)), sized = (geo, top) => reshape(geo, garmentFit(fig, top, carried, top ? topEase : legEase, top && padded, ajar), cutFor[0], L, bind0, bindPose(L, R)); // a few sizes up, if the outfit is worn that way
-    const fitted = name => { const c = cutCloth(name.trim(), H, g, o.lite); c.geo = name.endsWith(' ') ? worn(c.geo) : sized(c.geo, false); return c; }, cutTop = cutCloth(topCut, H, g, o.lite), strapped = ['pack', 'sling', 'cape', 'wings'].some(k => C.extras.includes(k)); if (vest) vestFit(cutTop.geo, H, Math.sqrt(g)); if (ajar) { if (strapped) skin = sized(cutTop.geo, true); cutTop.geo = cutOpen(cutTop.geo, cutTop.hem, padded ? .013 * Math.max(0, topEase) : 0); } cutTop.geo = sized(cutTop.geo, true);
+    const fitted = name => { const c = cutCloth(name.trim(), H, g, o.lite); c.geo = name.endsWith(' ') ? worn(c.geo) : sized(c.geo, false); return c; }, cutTop = cutCloth(topCut, H, g, o.lite), strapped = ['pack', 'sling', 'cape', 'wings'].some(k => C.extras.includes(k)); if (vest) vestFit(cutTop.geo, H, Math.sqrt(g)); if (tee) teeFit(cutTop.geo, H); if (ajar) { if (strapped) skin = sized(cutTop.geo, true); cutTop.geo = cutOpen(cutTop.geo, cutTop.hem, padded ? .013 * Math.max(0, topEase) : 0); } cutTop.geo = sized(cutTop.geo, true);
     if (ajar) { const net = netOf(cutTop.geo, H, { held: strapped, cape: C.extras.includes('cape'), stiff: padded ? 1.52 : 1, vest, padded, ease: topEase / 10 }), board_ = isBoard ? [{ bone: 13, a: [-.72, .03, 0], b: [.72, .03, 0], ra: [.05, .05], rb: [.05, .05] }] : [13, 14].map(bone => ({ bone, a: [0, .03, -.75], b: [0, .03, .8], ra: [.045, .045], rb: [.045, .045] }));
       coat = dangle([net], [...limbsOf(fig, L), HELMET(H), ...(['jacket', 'hoodie'].includes(topCut) ? [{ bone: 1, a: [-.045 * H, .265 * H, -.09 * H], b: [.045 * H, .265 * H, -.09 * H], ra: [.045 * H, .045 * H], rb: [.045 * H, .045 * H] }] : []), ...board_, ...(!isBoard && o.poles ? [15, 16].map(bone => ({ bone, a: [0, .33 * H, 0], b: [0, -.33 * H, 0], ra: [.005 * H, .005 * H], rb: [.005 * H, .005 * H] })) : [])], H); sheet = sheetOf(net.nodes); meets_ = [...bones, ...(isBoard ? [deck] : boots)]; }
     insulate(cutTop.geo, C.cut, H, cutTop.hem, o.lite);
@@ -418,11 +426,13 @@ export function makeRider(o) {
     { const dress = made.kinds.map(k => { const m = mats['b' + k] = snowy(clothe(C, C.mask, k, air, within, cling, fall, tuck, null, feel)); (glow[k] ||= []).push(m); return m; }), suit = new THREE.SkinnedMesh(skin, dress); suit.frustumCulled = false; body.add(suit);
       skeleton = new THREE.Skeleton(bones.slice(0, BONES.length), bindPose(L, R).slice(0, BONES.length).map(m => m.invert())); suit.bind(skeleton, new THREE.Matrix4()); } }
   /* The body itself. `o.base` leaves the clothes off and shows it in its base layer, to look at the shape. */
-  const rolled = { value: new THREE.Vector2() }; let flesh = null, frame = null;
+  const rolled = { value: new THREE.Vector2() }; let flesh = null, frame = null; const tone = { value: new Float32Array(COUNT * 2) }; let tense = null;
   if (fleshed) { // the base layer takes the color of the top, so a fold that opens at the armpit shows more of the same and never a hole
     const geo = worn(cutBody(H, g, o.base ? {} : { top: 1, sleeve: barearms ? SLEEVE : 2.4, open: topCut === 'shirt' && !shirt }, o.lite)), own = frame = draped ? skeleton : new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
     if (o.base) body.traverse(m => { if (m.isSkinnedMesh) m.visible = false; });
-    flesh = new THREE.SkinnedMesh(geo, mats.flesh = bodyOf(o.base ? { ...C, base: true } : topCut === 'shirt' && !shirt ? C : { ...C, layered: !!shirt, layer: new THREE.Color(shirt?.color || C.jacket).multiplyScalar(.8) }, { turn: rolled, within, elbow: { value: new THREE.Vector2(R.sh * 1.12 + Math.sin(.85) * L.up, L.sho - Math.cos(.85) * L.up) } })); geos.push(geo); flesh.frustumCulled = false; body.add(flesh); flesh.bind(own, new THREE.Matrix4());
+    flesh = new THREE.SkinnedMesh(geo, mats.flesh = bodyOf(o.base ? { ...C, base: true, layer: o.layer } : topCut === 'shirt' && !shirt ? C : { ...C, layered: !!shirt, layer: new THREE.Color(shirt?.color || C.jacket).multiplyScalar(.8) }, { turn: rolled, within, tone, elbow: { value: new THREE.Vector2(R.sh * 1.12 + Math.sin(.85) * L.up, L.sho - Math.cos(.85) * L.up) } })); geos.push(geo); flesh.frustumCulled = false; body.add(flesh); flesh.bind(own, new THREE.Matrix4());
+    if (!o.lite) tense = tensed(H, bind0, bindPose(L, R), bones, tone.value); // the muscles under the skin follow the joints
+    if (o.anatomy) { flesh.visible = false; const bare = new THREE.SkinnedMesh(worn(anatomyGeo(H)), anatomyOf(tone)); geos.push(bare.geometry); bare.frustumCulled = false; body.add(bare); bare.bind(own, new THREE.Matrix4()); } // the anatomy itself, without skin
   }
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
@@ -1058,6 +1068,7 @@ export function makeRider(o) {
     if (loose) { body.updateWorldMatrix(true, false); readBones(); loose.follow(body.matrixWorld, ridesOn, bones); }
     if (coat) { body.updateWorldMatrix(true, false); readBones(); coat.follow(body.matrixWorld, ridesOn, meets_); sheet.move(coat.now); }
     return touch;
+    if (tense) tense();
   }
   /* The camera pole. It runs from the fist the way the player holds it, turns aside before it would pass through the body, and its far end
      stays above the snow. `tick` lets the far end trail a little, as a metre of carbon with a camera on it does. Call after posing. */
