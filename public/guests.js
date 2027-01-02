@@ -45,7 +45,7 @@ const makeGuestBook = app => {
   }
   async function takeBack(k) { const r = await post('DELETE', mine[k]); if (!r?.ok) throw known('That didn’t go through. Check your signal and try again.'); delete mine[k]; keep(); }
   async function pass(id) { // the phone's own share sheet needs a fresh tap, so this runs straight from a button
-    if (navigator.share && matchMedia('(pointer:coarse)').matches) try { return await navigator.share({ title: 'STEEZ!', text: 'Ride with my rider', url: link(id) }); } catch (e) { if (e.name === 'AbortError') return; }
+    if (navigator.share && matchMedia('(pointer:coarse)').matches) try { return await navigator.share({ title: 'SWFT SNOW', text: 'Ride with my rider', url: link(id) }); } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(link(id)); tell('Link copied. Send it to a friend.'); } catch { tell(link(id)); }
   }
   // Now and then: a rider you sent keeps up with you, and your friends' riders keep up with them. One that was taken back leaves here too.

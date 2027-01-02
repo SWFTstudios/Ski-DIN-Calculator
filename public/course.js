@@ -476,14 +476,14 @@ function wild(id){
   wilds.set(id,out);return out;
 }
 
-/* ---------- Steez Mountain: about a kilometre, green cruise to big park to the lodge ---------- */
+/* ---------- SWFT Mountain: about a kilometre, green cruise to big park to the lodge ---------- */
 const S=(s,x)=>({kind:'jump',name:'Small table',size:'S',s,x,h:1,angle:15,table:7,land:20,width:4.6,step:5});
 const M=(s,x)=>({kind:'jump',name:'Medium table',size:'M',s,x,h:2,angle:22,table:12,land:34,width:5.4,step:12});
 const L=(s,x)=>({kind:'jump',name:'Large table',size:'L',s,x,h:3.3,angle:27.5,table:18,land:38,width:6.4,step:12});
 export const MOUNTAIN={
-  name:'Steez Mountain',
+  name:'SWFT Mountain',
   decor:{
-    title:'STEEZ MOUNTAIN',lodge:'SUMMIT LODGE',
+    title:'SWFT MOUNTAIN',lodge:'SUMMIT LODGE',
     signs:[[26,12,'TOP TO BOTTOM','1 km · 190 m down','#1f7a43'],[140,-15.5,'SMALL PARK','Look before you leap','#e07a12'],[400,14.5,'THE FACE','Steep. Make big turns','#1b46d1'],[406,-20,'POWDER STASH','Soft, deep, slower','#1b7fd1'],[528,15.5,'JIB GARDEN','Hold your balance','#e07a12'],[795,17,'BIG AIR','Speed + clean lip','#1c2433'],[912,16.5,'TO THE LODGE','Slow zone ahead','#1f7a43']],
     guns:[66,212,372,470,636,780,872],
     nets:[[300,336,1],[812,884,1],[812,884,-1],[404,520,1]]
@@ -567,11 +567,11 @@ export const STEELYARD={
     guns:[60,300,540],nets:[]}
 };
 
-/* ---------- STEEZ! Academy: a wide, gentle nursery slope ----------
+/* ---------- SWFT SNOW Academy: a wide, gentle nursery slope ----------
    The first 330 m are bare on purpose. Below them is one small jump, one bigger one, then two boxes and a rail, each with room to try again.
    The lessons in academy.js know these places by name. */
 export const ACADEMY={
-  name:'STEEZ! Academy',
+  name:'SWFT SNOW Academy',
   credit:'A made-up nursery slope for the lessons.',
   length:820,finish:730,roughness:.25,ramp:8,
   grade:[[-60,3],[4,6],[30,7.5],[660,7.5],[700,4],[735,1],[820,0]],
@@ -582,7 +582,7 @@ export const ACADEMY={
     bar('Learner box',560,0,'#1b7fd1',[['down',8]],{w:1.4,box:true,h:.3}),
     bar('Practice box',560,9,'#f2b21d',[['down',8]],{w:.6,box:true,h:.35}),bar('Practice rail',560,-9,'#e8452b',[['down',9]],{h:.4})
   ],
-  decor:{title:'STEEZ! ACADEMY',lodge:'BASE LODGE',
+  decor:{title:'SWFT SNOW ACADEMY',lodge:'BASE LODGE',
     signs:[[24,17,'ACADEMY','Go at your own pace','#1f7a43'],[338,14,'FIRST JUMP','Small and soft','#e07a12'],[430,14,'SPINS AND GRABS','A little more air','#1b46d1'],[540,16,'BOXES AND RAILS','Hold your balance','#e07a12'],[690,17,'SLOW DOWN','The end is just below','#1f7a43']],
     guns:[80,300,520],nets:[]}
 };

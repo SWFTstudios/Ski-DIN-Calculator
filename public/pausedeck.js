@@ -23,7 +23,7 @@ const SAY={pals:'Your homies’ newest clips. Drop them a cheer', demo:'Tick off
   share:'Bring a friend, rate the game, test new stuff first', saves:'Save your spot, go back, or start fresh', skills:'Land tricks, stack XP, level up', crew:'The homies who ride with you',
   map:'Tap your next spot and signs lead the way', online:'Up to eight homies, one mountain', party:'Everybody on one screen. Couch session!',
   ghosts:'Chase a friend’s best line', match:'Call a trick, pass the phone. Can they match it?', story:'See what’s next and get after it',
-  texts:'See what the crew is up to', kit:'Give your phone some steez: colors, cases, ringtones', dares:'Pull off a dare, get paid',
+  texts:'See what the crew is up to', kit:'Give your phone some style: colors, cases, ringtones', dares:'Pull off a dare, get paid',
   favors:'Help people out for food, cash and gear', patrol:'Know the rules, ride safe, keep your pass', people:'Who’s stoked to see you, and who isn’t',
   mountain:'Find your next mountain and drop in', hill:'Packed or empty, signs, and how you get up there', finds:'Hunt for secret gear and lost mittens',
   weather:'Blue sky, snowstorm or night laps. You pick', gallery:'Ride whole mountains other players built', worlds:'Shape your own mountain, top to bottom',
@@ -34,7 +34,7 @@ const SAY={pals:'Your homies’ newest clips. Drop them a cheer', demo:'Tick off
   controls:'Set up the thumb pads your way', controller:'Plug in, then set the buttons your way', phone:'Turn your phone into the controller',
   rumble:'Feel the snow in your hands', sound:'Crunchy snow, wind, and the DJ at the lodge', camera:'Follow close, or look through the goggles',
   graphics:'Extra pretty or extra smooth', speed:'Pick km/h or mph, and how signs look', language:'Play in the language you shred in',
-  privacy:'What we count, and your say in it', screen:'Just you and the mountain', landing:'How your body soaks up a landing', gear:'Skis, boards and fits with steez',
+  privacy:'What we count, and your say in it', screen:'Just you and the mountain', landing:'How your body soaks up a landing', gear:'Skis, boards and fits with style',
   tricks:'How to do every trick, step by step', me:'Your tricks, your clips, your style', more:'All the other good stuff',
   contests:'Slopestyle, pipe and races. Go get that podium'};
 /* How they fill the grid: one big tile with two beside it, a row of up to four, and a bar for the last one, which is More. */

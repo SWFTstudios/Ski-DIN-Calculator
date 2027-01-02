@@ -72,11 +72,11 @@ export const known=c=>Object.keys(c.log).length;
    `invite` is what somebody at the bottom asks once the rest of the step is done.
    A step with `cut` starts with its scene right away, even in the middle of a jump, and then you are back at the top. `again` is the scene when a run
    ends without the goal. A step opens with `lines`, a short scene. Every line is one whole sentence with who says it, because lines get voices and translations. */
-export const HOME={laps:'Steez Mountain',jibline:'The Jib Line',superpipe:'The superpipe'};
+export const HOME={laps:'SWFT Mountain',jibline:'The Jib Line',superpipe:'The superpipe'};
 const butter=f=>/butter/i.test(f.name);
 const jump=f=>f.kind==='jump', rail=f=>f.kind==='rail', any=f=>jump(f)||rail(f);
 export const FILM=5;
-/* Where act one happens on Steez Mountain: the lip of the last big jump, and the snow before it. */
+/* Where act one happens on SWFT Mountain: the lip of the last big jump, and the snow before it. */
 export const BIG={name:'Large table',from:760,lip:826,to:905};
 // Whatever you do there ends it: any trick you land, a real crash, or riding round the jump.
 const last=x=>x.fell&&x.s>BIG.from||x.s>BIG.lip&&(x.f?.kind==='air'||x.s>=BIG.to&&!x.air);
@@ -138,7 +138,7 @@ const stop=(id,place,events,who,say,lines)=>({id,name:place,who,say,lines,goals:
   {id:'tour-'+e,title:events.length>1?['Ride the first contest','Ride the second one'][i]:'Battle the local crew',how:`One contest, against the riders who live here. Any place will do.`,event:e,has:o=>!!o.contests[e]},
   {id:'top-'+e,title:events.length>1?['Podium in the first','Podium in the second'][i]:'Get on the podium here',how:'Top three, on any level. That’s a part for the film.',event:e,has:o=>o.contests[e]<=3}])});
 export const CHAPTERS=[
-  {id:'shot',opener:true,name:'One Shot',place:'Steez Mountain',about:'The first competition you ever enter, and what it costs you.',steps:[
+  {id:'shot',opener:true,name:'One Shot',place:'SWFT Mountain',about:'The first competition you ever enter, and what it costs you.',steps:[
     /* First you just ride. Then somebody at the bottom asks, and saying yes is where the story begins. Free Ride asks the same (storyui.js). */
     {id:'roam',name:'Free roam',who:'Home',say:'Have fun out there.',invite:[
       ['pip','Hey! Hey, you!','third'],['pip','Are you entering the competition?','poster'],['you',['Yes. I’m in.','Not yet.'],null,{save:'enter'}],
@@ -161,13 +161,13 @@ export const CHAPTERS=[
     ['','Behind the lodge, that night. Party noise through the wall. You’re on an upturned crate.','crates'],['','You hold the phone up to the light. Half the screen is gone. On the other half, one message, cut off by the crack.','didyou'],['','You press it. You press it again. The screen goes out.','dead'],['','Boots on snow. A plate comes down next to you. A burger.','plate'],
     ['pip','You could have coasted in.','two'],['','You eat.'],['pip','Like, waved at people. And you went for it.'],['','You eat.'],['pip','That’s the dumbest thing I ever saw.'],['pip','I can’t stop thinking about it.'],['','Pip puts a hat on the crate between you. It’s full of money. Ones, fives, two twenties folded very small.','hat'],['pip','Phone sounded expensive. People chipped in.'],
     ['you',['I can’t take that.','Why?','They don’t know me.']],['pip','They saw you get up.','gotup'],['','Ninety dollars.','hat'],['pip','You got somewhere to be tomorrow?','two'],['','Your bunk runs out in the morning. The bus is at seven. You don’t say any of it. Pip hears it anyway.'],
-    ['pip','Dot needs somebody on the rakes. There’s a bed with it. It’s a bad bed.'],['pip','Come on. Come meet everybody.'],['','The door opens. Warm light, noise, faces turning round.','door'],['','You leave the headphones on the crate.','left'],['card','STEEZ!','title']
+    ['pip','Dot needs somebody on the rakes. There’s a bed with it. It’s a bad bed.'],['pip','Come on. Come meet everybody.'],['','The door opens. Warm light, noise, faces turning round.','door'],['','You leave the headphones on the crate.','left'],['card','SWFT SNOW','title']
   ],end:{who:'Pip',say:'Come on. Come meet everybody.'}},
-  {id:'local',name:'The Busted Phone',place:'Steez Mountain',about:'A bad bed, a rake, and a try at the crew’s video.',steps:[
+  {id:'local',name:'The Busted Phone',place:'SWFT Mountain',about:'A bad bed, a rake, and a try at the crew’s video.',steps:[
     {id:'up',name:'Show up',who:'Dot',say:'Rakes go back where you found them. Then you can ride.',lines:[['dot','You’re the one with the busted phone.','dot'],['dot','I run this park. You rake at dawn, you ride after. No holes.'],['pip','Rakes are done! Take a lap with us.','crew'],['juno','Hit a jump, slide something, get to the bottom. Then we’ll see.']],goals:[
       {id:'jump',title:'Land a jump',how:'Any jump. Ride off it straight and come down on your feet.',run:'laps',at:jump,met:x=>x.f?.air>.7},
       {id:'steel',title:'Slide a rail or box',how:'The wide box after the first jumps is the friendly one.',run:'laps',at:f=>rail(f)&&(f.box||f.s>300),met:x=>x.f?.kind==='rail'},
-      {id:'lap',title:'Ride to the bottom',how:'Start at the top of Steez Mountain and make it all the way down. Falling is fine.',run:'laps',met:x=>x.down&&x.run==='laps'&&x.lap.top}
+      {id:'lap',title:'Ride to the bottom',how:'Start at the top of SWFT Mountain and make it all the way down. Falling is fine.',run:'laps',met:x=>x.down&&x.run==='laps'&&x.lap.top}
     ]},
     {id:'style',name:'Find your style',who:'Juno',say:'You can ride. Now show us something that’s yours.',lines:[['juno','Okay. You can ride.','crew'],['juno','Now show us something that’s yours.'],['tuck','A grab, a spin and a butter. I’ll be watching.','camera']],goals:[
       {id:'grab',title:'Land a grab',how:'In the air, push the pop pad any way and hold it, then land.',run:'laps',at:jump,met:x=>!!x.f?.grab},
@@ -181,18 +181,18 @@ export const CHAPTERS=[
       {id:'eight',title:'Land 8 different tricks',how:'Everything you have landed in the story counts, once each.',run:'laps',at:any,met:x=>known(x.c)>=8,far:x=>`${Math.min(8,known(x.c))} of 8`}
     ]},
     {id:'film',wait:{days:2,hour:9},name:'The film lap',who:'Tuck',say:'Camera’s on. One lap, top to bottom. Make it count.',lines:[['tuck','I’ve got battery for one lap.','camera'],['tuck','Top to bottom, five different tricks. Fall once, that’s fine, it looks real.'],['pip','No pressure! Okay, a little pressure.']],goals:[
-      {id:'film',title:'Film lap',how:`Steez Mountain from the top in one go: ${FILM} different tricks, and no more than one fall.`,run:'laps',met:x=>x.down&&x.run==='laps'&&x.lap.top&&x.lap.falls<2&&x.lap.tricks.size>=FILM,
+      {id:'film',title:'Film lap',how:`SWFT Mountain from the top in one go: ${FILM} different tricks, and no more than one fall.`,run:'laps',met:x=>x.down&&x.run==='laps'&&x.lap.top&&x.lap.falls<2&&x.lap.tricks.size>=FILM,
         far:x=>x.run!=='laps'||!x.lap.top?'Start at the top':x.lap.falls>1?'Two falls. Start again from the top':`${Math.min(FILM,x.lap.tricks.size)} of ${FILM} tricks${x.lap.falls?', 1 fall':''}`}
     ]}
   ],end:{who:'Tuck',say:'That’s going in the edit. What’s your name?'}},
-  {id:'bib',name:'Own This Mountain',place:'Steez Mountain',about:'Free gear, first contests, and a crew that needs you there.',steps:[
+  {id:'bib',name:'Own This Mountain',place:'SWFT Mountain',about:'Free gear, first contests, and a crew that needs you there.',steps:[
     {id:'noticed',name:'Get noticed',who:'Sal',say:'I see the whole hill from the shop window. Keep giving me something to look at.',lines:[['moss','Sal’s been watching you from the shop.','shop'],['juno','Sal never watches anybody.'],['pip','Keep landing stuff. And check your phone, bro.','crew']],goals:[
       {id:'shop',title:'Get your first sponsor',how:'Keep landing tricks, on any hill. Sal texts you, gives you a job, and then calls. Answer.',page:'texts',go:'Your phone',has:o=>!!o.sponsor,far:o=>o.job==='paid'?'Sal is about to call':o.job?`${o.job.grabs.length} of 3 different grabs`:`${Math.min(30,o.lands)} of 30 landings`},
       {id:'mark',title:'Beat a mark',how:'Every local has one up: longest press, longest slide, biggest air. Pick one and ride.',page:'dares',go:'Pick one',has:o=>o.marks>0},
       {id:'meet',title:'Meet somebody at the base',how:'Ride out at the bottom, press Hang out, walk up to somebody and talk.',has:o=>o.met>0}
     ]},
     {id:'bib',wait:{days:1,hour:10},name:'Bib on',who:'Juno',say:'I put your name down. Don’t make it weird.',lines:[['juno','There’s a contest on our hill.','bib'],['juno','I put your name down. Don’t make it weird.'],['pip','You’re not riding, Juno?'],['juno','No.']],goals:[
-      {id:'first',title:'Ride your first contest',how:'Two runs on Steez Mountain, and the better one counts. Start on Easy.',event:'steezslope',has:o=>!!o.contests.steezslope},
+      {id:'first',title:'Ride your first contest',how:'Two runs on SWFT Mountain, and the better one counts. Start on Easy.',event:'steezslope',has:o=>!!o.contests.steezslope},
       {id:'podium',title:'Get on the podium',how:'Finish in the top three of any contest.',event:'steezslope',has:o=>Object.values(o.contests).some(n=>n<=3)},
       {id:'pipebib',title:'Take your bib to the pipe',how:'Ride the superpipe contest. Any place will do.',event:'steezpipe',has:o=>!!o.contests.steezpipe}
     ]}
@@ -240,7 +240,7 @@ export const CHAPTERS=[
       {id:'w2film',title:'Ride the pipe with Juno',how:'3 different tricks out of the superpipe in one run.',run:'superpipe',at:f=>f.kind==='pipe',met:x=>x.run==='superpipe'&&x.lap.tricks.size>=3,far:x=>x.run==='superpipe'?`${Math.min(3,x.lap.tricks.size)} of 3`:''}),
     week('week3','Week three','Moss',[['hollis','Last session before the final. Don’t be late.','gym'],['tuck','Biggest shoot of the year is tonight. Everybody’s coming.','camera'],['moss','Would be good if you came.'],['','Moss says it like it’s nothing.','quiet']],
       podium('w3train','rukabest','The last session','Best trick in Ruka, at night. Top three.'),
-      {id:'w3film',title:'The biggest shoot of the year',how:`Steez Mountain from the top in one go: 6 different tricks, and no more than one fall.`,run:'laps',at:any,met:x=>x.down&&x.run==='laps'&&x.lap.top&&x.lap.falls<2&&x.lap.tricks.size>=6,far:x=>x.run!=='laps'||!x.lap.top?'Start at the top':x.lap.falls>1?'Two falls. Start again from the top':`${Math.min(6,x.lap.tricks.size)} of 6 tricks`}),
+      {id:'w3film',title:'The biggest shoot of the year',how:`SWFT Mountain from the top in one go: 6 different tricks, and no more than one fall.`,run:'laps',at:any,met:x=>x.down&&x.run==='laps'&&x.lap.top&&x.lap.falls<2&&x.lap.tricks.size>=6,far:x=>x.run!=='laps'||!x.lap.top?'Start at the top':x.lap.falls>1?'Two falls. Start again from the top':`${Math.min(6,x.lap.tricks.size)} of 6 tricks`}),
     {id:'tape',name:'The tape',who:'Rook',say:'Sit down. You should see this.',lines:[
       ['moss','I saved you the last fry. Same as the Jib Line.','van',{when:c=>!!c.picks.jib&&!missed(c)}],
       ['pip','Moss left your fries on the dashboard. They’re in the picture.','photo',{when:c=>!!c.picks.jib&&missed(c)}],
@@ -251,9 +251,9 @@ export const CHAPTERS=[
       {id:'rook540',title:'Land a 540 with Rook',how:'One and a half turns or more, off any jump. Rook goes first.',run:'laps',at:f=>jump(f)&&f.s>250,met:x=>x.f?.kind==='air'&&x.f.spun>=540}]},
     {id:'back',name:'The shovel',who:'Dot',say:'Rakes are where you left them.',lines:[
       ['','You go back with nothing to say and a shovel in your hand.','shovel'],['dot','Rakes are where you left them.','dot'],['','You dig until it’s dark. Around seven somebody puts a burger on the fence post. Nobody says who.','plate']],goals:[
-      {id:'clean',title:'One clean lap for Dot',how:'Steez Mountain from the top: no falls, and 4 different tricks.',run:'laps',at:any,met:x=>x.down&&x.run==='laps'&&x.lap.top&&!x.lap.falls&&x.lap.tricks.size>=4,far:x=>x.lap.falls?'You fell. Start again from the top':x.lap.top?`${Math.min(4,x.lap.tricks.size)} of 4 tricks`:'Start at the top'}]}
+      {id:'clean',title:'One clean lap for Dot',how:'SWFT Mountain from the top: no falls, and 4 different tricks.',run:'laps',at:any,met:x=>x.down&&x.run==='laps'&&x.lap.top&&!x.lap.falls&&x.lap.tricks.size>=4,far:x=>x.lap.falls?'You fell. Start again from the top':x.lap.top?`${Math.min(4,x.lap.tricks.size)} of 4 tricks`:'Start at the top'}]}
   ],end:{who:'Pip',say:'You’re still crew. You were always crew.'}},
-  {id:'ender',name:'The Ender',place:'Steez Mountain',about:'What did you want to do this for?',steps:[
+  {id:'ender',name:'The Ender',place:'SWFT Mountain',about:'What did you want to do this for?',steps:[
     {id:'final',name:'The world final',who:'Rook',say:'Who do you even know here?',cut:true,lines:[
       ['','The world final. This year they gave it to a small mountain nobody had heard of.','view'],['home','When were you happiest this year? You don’t have to tell me.','kitchen'],['','You think about it for longer than you expected.','sofa'],
       ['','Two runs down. You’re third. Third is safe.','board'],['','At the fence there’s a van. They drove all night.','drove'],['hollis','I wrote one line about you, that first day.','coat'],['','Hollis holds the notebook open. Went down. Got up.'],['juno','Two taps. Just like the pipe.','pipe',{when:c=>winter(c).partner}],['pip','I kept these for you.','cans'],['','Your headphones. You hang them on the post. This time you want to hear everybody.','finalgate'],['rook','Who do you even know here?'],['starter','Last rider. Whenever you’re ready.','hands']

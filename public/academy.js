@@ -1,4 +1,4 @@
-/* STEEZ! Academy: the lessons and the teacher. No DOM and no graphics in here, so the tests can take every lesson on the real physics.
+/* SWFT SNOW Academy: the lessons and the teacher. No DOM and no graphics in here, so the tests can take every lesson on the real physics.
    A step shows the move first (`show` plays the same two thumbs you have), then hands you the controls and watches how you do.
    `goal(p,m)` looks at the ride every frame and returns how far along you are from 0 to 1, {done:'what went well'} or {miss:'what to change'}.
    Nothing here can be failed: a miss puts you back where the step starts, as often as you like. */

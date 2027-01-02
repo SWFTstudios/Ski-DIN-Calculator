@@ -1,4 +1,4 @@
-/* The STEEZ! helicopter: our own machine, sized like the light single-engine ones that fly skiers in the Alps and in Alaska. The numbers are
+/* The SWFT SNOW helicopter: our own machine, sized like the light single-engine ones that fly skiers in the Alps and in Alaska. The numbers are
    metres. It points along +z, its left side is +x, and 0 is the bottom of the skids. The sliding door on the left is open.
    Everything is drawn here, the paint included, so there is no file to load and nothing to license. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
@@ -95,7 +95,7 @@ export function makeHelicopter(){
   /* lights and names */
   const lamp=(c,x,y,z,r=.05)=>{const l=new THREE.Mesh(keep(new THREE.SphereGeometry(r,10,8)),keep(new THREE.MeshBasicMaterial({color:c})));l.position.set(x,y,z);root.add(l);return l;};
   lamp('#ff3b30',1.27,2.56,-5.5);lamp('#43e06b',-1.27,2.56,-5.5);const strobe=lamp('#ffffff',0,3.68,-7.4,.06), beam=lamp('#fff6d8',0,.92,2.05,.1);
-  {const id=new THREE.Mesh(keep(new THREE.PlaneGeometry(1.55,.5)),keep(new THREE.MeshLambertMaterial({map:keep(words('STEEZ!',1.55,.5,LIME)),transparent:true,depthWrite:false})));id.position.set(1.032,1.55,-1.95);id.rotation.y=Math.PI/2;root.add(id);}
+  {const id=new THREE.Mesh(keep(new THREE.PlaneGeometry(1.55,.5)),keep(new THREE.MeshLambertMaterial({map:keep(words('SWFT SNOW',1.55,.5,LIME)),transparent:true,depthWrite:false})));id.position.set(1.032,1.55,-1.95);id.rotation.y=Math.PI/2;root.add(id);}
   let turn=0;
   return {
     root,head,sill:new THREE.Vector3(...HELI.sill),

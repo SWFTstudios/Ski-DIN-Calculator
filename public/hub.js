@@ -150,7 +150,7 @@ async function loadFavors() {
     esc, host: $('v-ride'), world: () => W, course: () => COURSE, saved: () => S.favors, put: o => { S.favors = o; }, keep, save, clock: () => gameTime(), sheet: h => overRide(h), shut: () => { if (sheet.open) shut(); }, page: k => rideOptions(k), news: tidings, phone: () => !!PHONE.host(), fresh: () => PHONE.fresh(),
     no: () => alone(),
     pass: (h, t) => TIME?.pass(h, t), pay: (n, why) => w.earn(n, why), treat: () => w.treat(), tire: n => w.tire(n), has: id => w.owns('gear:' + id), give: id => { w.own('gear:' + id); return LODGE.items[id].name; },
-    crew: () => CALLS?.state.got.some(g => g.id === 'added') ? ['Pip', 'Moss', 'Juno', 'Tuck'] : [], placeName: () => COURSE.MOUNTAINS.find(m => m.id === COURSE.mountainOf(W.currentRun()))?.name || 'Steez Mountain',
+    crew: () => CALLS?.state.got.some(g => g.id === 'added') ? ['Pip', 'Moss', 'Juno', 'Tuck'] : [], placeName: () => COURSE.MOUNTAINS.find(m => m.id === COURSE.mountainOf(W.currentRun()))?.name || 'SWFT Mountain',
     run: async r => { if (!await goRun(r)) return false; W.resetRun(); goOn = false; clearPads(); if (sheet.open) shut(); setTimeout(() => setPaused(false)); return true; }
   });
   Object.assign(W.hang, { scene: FAVORS.scene, work: FAVORS.work });
@@ -869,7 +869,7 @@ function parkReview(p){
   download.onclick=()=>{
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify(log,null,2)],{type:'application/json'}));
-    a.download='steez-park-reviews.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+    a.download='swft-snow-park-reviews.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   };
 }
 
@@ -1303,7 +1303,7 @@ function rideOptions(first=''){
   $('lookCircle').onclick=()=>{S.circle=S.circle===false?undefined:false;keep();W?.circle(S.circle!==false);circling();};
   $('lookShot').onclick=async()=>{
     const pic=await W?.photo();if(!pic){say('That didn’t work. Try again');return;}
-    const file=new File([pic],'steez-'+Date.now()+'.jpg',{type:'image/jpeg'});
+    const file=new File([pic],'swft-snow-'+Date.now()+'.jpg',{type:'image/jpeg'});
     if(!desk&&navigator.canShare?.({files:[file]}))try{await navigator.share({files:[file]});return;}catch(e){if(e.name==='AbortError')return;}
     const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000);say('Photo saved');
   };
