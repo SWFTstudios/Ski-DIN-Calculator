@@ -89,10 +89,12 @@ const saw=m=>{seen=[m.id,...seen.filter(id=>id!==m.id)].slice(0,60);try{localSto
 lay();
 
 /* ---------- the big view ---------- */
-const view={show:null,playing:true,speed:1,skin:'dressed',spin:!calm,yaw:.8,tilt:.2,zoom:1,t:0};
+const view={show:null,playing:true,speed:1,skin:'dressed',spin:0,yaw:.8,tilt:.2,zoom:1,t:0};
 const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>', PAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>';
 const playing=on=>{view.playing=on;$('play').innerHTML=on?PAUSE:PLAY;$('play').setAttribute('aria-label',on?'Pause':'Play');};
-const spinning=on=>{view.spin=on;$('spin').setAttribute('aria-pressed',on);};
+// Whether the camera goes round by itself, and how fast, is one choice for the whole game: the same one as in the menu and on the Gear page (hub.js).
+const GAME='laps-v1', settings=()=>{try{return JSON.parse(localStorage.getItem(GAME))||{};}catch{return {};}}, pace=()=>{const s=settings();return s.circle===true?s.circleSpeed||1:0;};
+const spinning=(on,keep)=>{if(keep)try{localStorage.setItem(GAME,JSON.stringify({...settings(),circle:on}));}catch{}view.spin=on?pace()||1:0;$('spin').setAttribute('aria-pressed',!!on);};
 const listed=()=>found.list.length?found.list:MOVES;
 function dropJob(){if(job){job.show.off();queue.add(job.c);job=null;}}
 let lens=null, sees=newEyes(), jumped=true;
@@ -108,7 +110,7 @@ $('viewer').addEventListener('close',shut);$('close').addEventListener('click',(
 function size(){if(!$('viewer').open)return;const w=innerWidth,h=$('viewer').clientHeight||innerHeight;gl.setPixelRatio(Math.min(devicePixelRatio||1,2));gl.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
 addEventListener('resize',size);
 const go=by=>{const l=listed(), i=l.indexOf(view.move);open(l[(i+by+l.length)%l.length]);}, step=by=>{playing(false);view.t=clamp(view.t+by/60,0,view.show.length);};
-$('play').addEventListener('click',()=>playing(!view.playing));$('back').addEventListener('click',()=>step(-1));$('next').addEventListener('click',()=>step(1));$('before').addEventListener('click',()=>go(-1));$('after').addEventListener('click',()=>go(1));$('spin').addEventListener('click',()=>spinning(!view.spin));
+$('play').addEventListener('click',()=>playing(!view.playing));$('back').addEventListener('click',()=>step(-1));$('next').addEventListener('click',()=>step(1));$('before').addEventListener('click',()=>go(-1));$('after').addEventListener('click',()=>go(1));$('spin').addEventListener('click',()=>spinning(!view.spin,true));
 $('time').addEventListener('input',()=>{playing(false);view.t=$('time').value*view.show.length;});
 const choose=(box,name,f)=>$(box).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$(box).querySelectorAll('button').forEach(o=>o.setAttribute('aria-pressed',o===b));f(b.dataset[name]);});
 choose('speeds','speed',v=>{view.speed=+v;});choose('skins','skin',v=>{view.skin=v;wear(view.t);});
@@ -121,7 +123,7 @@ $('stage').addEventListener('pointermove',e=>{const was=held.get(e.pointerId);if
 for(const k of ['pointerup','pointercancel'])$('stage').addEventListener(k,e=>{held.delete(e.pointerId);gap=0;});
 $('stage').addEventListener('wheel',e=>{e.preventDefault();view.zoom=clamp(view.zoom*Math.exp(e.deltaY*.0012),.3,2.4);},{passive:false});
 $('viewer').addEventListener('keydown',e=>{const typing=e.target.matches('input');if(e.key===' '&&!e.target.matches('button')){e.preventDefault();playing(!view.playing);}else if(e.key==='ArrowLeft'&&!typing){e.preventDefault();step(-1);}else if(e.key==='ArrowRight'&&!typing){e.preventDefault();step(1);}});
-addEventListener('keydown',e=>{if(e.key==='Tab')document.documentElement.classList.add('keys');});playing(true);spinning(view.spin);
+addEventListener('keydown',e=>{if(e.key==='Tab')document.documentElement.classList.add('keys');});playing(true);spinning(pace()>0);
 // The angles a coach would ask for, measured on the joints you see.
 const bend=(a,b,c)=>180-V(...a).sub(V(...b)).angleTo(V(...c).sub(V(...b)))*deg;
 let told=0;
@@ -141,7 +143,7 @@ function tick(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;requestAnimationFrame(tick);
   if(!view.show){work();wall(now);return;}
   const s=view.show;if(view.playing){view.t+=dt*view.speed;if(view.t>=s.length)view.t=0;}
-  if(view.spin)view.yaw+=dt*.45;
+  if(view.spin)view.yaw+=dt*.45*view.spin;
   if(view.t<(s.t??0)||view.t-(s.t??0)>.3)jumped=true;const was=s.t??view.t;s.to(view.t);
   if(view.goggles){look(s,view.t-was,dt);if(document.activeElement!==$('time')||view.playing)$('time').value=view.t/s.length;return;}
   fromOutside(s);const tall=cam.aspect<.8;frame(s,view.yaw,view.tilt,farOf(s.move)*(tall?1.6:1.05)*view.zoom,tall?.18:.08);gl.render(scene,cam);

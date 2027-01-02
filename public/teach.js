@@ -38,16 +38,16 @@ export function feetPicture(w,feet){
   return `<svg viewBox="0 -16 300 ${board?182:190}" role="img" aria-label="${esc(soleWords(w,feet))}"><defs><clipPath id="tSole"><path d="${FOOT}"/></clipPath></defs>${under}${prints}</svg>`;
 }
 
-export function makeTeach({world,school,thoughts=()=>[],care=()=>'',calm=false}){
+export function makeTeach({world,school,thoughts=()=>[],care=()=>'',calm=false,spin={pace:()=>0,set(){}}}){
   const $=id=>document.getElementById(id), stage=$('stage'), canvas=$('canvas'), lessons=new Map();
-  let L=null, show=null, marks=null, lens=null, seen=newEyes(), step=-1, t=0, playing=!calm, slow=false, skin='dressed', yaw=.8, tilt=.16, zoom=1, fit=1, room=null, held=0, was=0, mode='real', acts=[], actsFor='', circle=false, told=0, cut=true, ready=false, live=false, card='', wordy=false, near=0, upper=0, endH=150;
+  let L=null, show=null, marks=null, lens=null, seen=newEyes(), step=-1, t=0, playing=!calm, slow=false, skin='dressed', yaw=.8, tilt=.16, zoom=1, fit=1, room=null, held=0, was=0, mode='real', acts=[], actsFor='', circle=0, told=0, cut=true, ready=false, live=false, card='', wordy=false, near=0, upper=0, endH=150;
   const bar=document.createElement('div');bar.id='tBar';bar.hidden=true;
   bar.innerHTML=`<div id="tTop"><button data-back aria-label="Back to all tricks">‹</button><button id="tName" data-tcard="care"><span><b>Trick tip</b></span><strong translate="no"></strong></button><button id="tBig">Bigger picture</button></div>
     <div id="tMode" role="group" aria-label="What to learn"><button data-tmode="real">In real life</button><button data-tmode="game">In the game</button></div>
     <div class="tSeg" role="group" aria-label="How to see it">${VIEWS.map(([k,n,about])=>`<button data-tskin="${k}"><b>${n}</b><small>${about}</small></button>`).join('')}</div>
     <div id="tTags" aria-hidden="true"><span data-k="eyes"></span><span data-k="shoulders"></span></div><div id="tSide"><div id="tTwist" role="img" hidden></div></div><div id="tEye" hidden><i></i><b></b></div>
     <div id="tEnd"><section id="tCard" aria-live="polite" hidden></section><div id="tRail" role="group" aria-label="Look closer">${Object.entries(RAIL).map(([k,[n,d]])=>`<button data-tcard="${k}"><i>${drawn(d)}</i>${n}</button>`).join('')}</div><p id="tSay"></p><div id="tTime"><div id="tTicks" aria-hidden="true"></div><input type="range" min="0" max="1000" value="0" aria-label="Moment in the trick"></div>
-    <div class="tRow"><button data-tgo="-1" aria-label="Previous moment">‹</button><button id="tPlay"></button><button id="tSlow" aria-pressed="false">Slow</button><button id="tCircle" aria-pressed="false">Circle</button><button data-tgo="1" aria-label="Next moment">›</button></div><div id="tGame" hidden></div></div>`;
+    <div class="tRow"><button data-tgo="-1" aria-label="Previous moment">‹</button><button id="tPlay"></button><button id="tSlow" aria-pressed="false">Slow</button><button id="tCircle" aria-pressed="false">Spin</button><button data-tgo="1" aria-label="Next moment">›</button></div><div id="tGame" hidden></div></div>`;
   stage.append(bar);const time=bar.querySelector('input');
 
   function lesson(tr){
@@ -181,7 +181,7 @@ export function makeTeach({world,school,thoughts=()=>[],care=()=>'',calm=false})
     near+=((card==='feet'?1:0)-near)*(cut||calm?1:1-Math.exp(-dt*7));upper+=(close()-upper)*(cut||calm?1:1-Math.exp(-dt*5));const snug=1-.42*upper, wide=w>=700, beside=inGame()&&h<520, top=wordy?0:beside?104:!wide?(inGame()?112:192):h<520?48:70, low=wordy||beside?0:endH, tallest=Math.max(120,h-top-low), aside=beside?480:wide&&card?Math.min(180,w*.2):!wide&&L.coach.wind&&!inGame()&&!wordy&&!card?70:0, big=farOf(L.move)/4.9;
     const tall=(2.2*big*(1-near)+.95*near)*h/tallest, broad=(2.1*big*(1-near)+1.05*near)*h/(w-aside*(beside?1.05:1.4)), far=Math.max(tall,broad)/(2*Math.tan(cam.fov*Math.PI/360))*zoom*snug, j=show.joints();
     heels.set(...j[11]).add(new THREE.Vector3(...j[12])).multiplyScalar(.5);heels.y+=.08;heels.lerpVectors(show.centre,heels,near);chest.set(...j[2]).add(new THREE.Vector3(...j[3])).multiplyScalar(.5);heels.lerp(chest,.6*upper);
-    cam.setViewOffset(w,h,aside/2,h/2-(top+tallest/2),w,h);cam.updateProjectionMatrix();if(circle&&!on.size&&!card)yaw+=dt*.45;frame(show,yaw,tilt+.26*upper,far*fit,0,heels);cam.updateMatrixWorld();
+    cam.setViewOffset(w,h,aside/2,h/2-(top+tallest/2),w,h);cam.updateProjectionMatrix();if(circle&&!on.size&&!card)yaw+=dt*.45*circle;frame(show,yaw,tilt+.26*upper,far*fit,0,heels);cam.updateMatrixWorld();
     // Steps back when a hand, the head or a ski tip would go under the words, and comes in again slowly. Your own zoom still counts on top.
     const midX=w/2-aside/2, midY=top+tallest/2, r=show.r;let need=1;
     if(near<.02&&upper<.02){for(const p of [...j.map(a=>new THREE.Vector3(...a)),...[0,1].flatMap(i=>{const o=footOf(r,i);return [-.8,.9].map(k=>o.at.clone().addScaledVector(o.ahead,k));})]){p.project(cam);const k=fit*zoom;need=Math.max(need,k*Math.abs((p.x+1)*w/2-midX)/((w-aside)/2-10),k*(Math.abs((1-p.y)*h/2-midY)+16)/(tallest/2));}}
@@ -212,9 +212,11 @@ export function makeTeach({world,school,thoughts=()=>[],care=()=>'',calm=false})
   function go(i,at){
     const n=list().length;step=clamp(i,-1,n-1);const s=list()[step];t=s?at??s.from:0;was=-1;cut=true;held=0;slowOff=false;pace();if(calm){t=s?s.t:0;play(false);}else{play(true);if(inGame())held=SHOW;}words();poke();
   }
+  // Going round by itself follows the one switch for the whole game. In the lab the camera stays behind you, so the buttons keep their sides.
+  const circles=()=>{circle=inGame()?0:spin.pace();$('tCircle').setAttribute('aria-pressed',!!circle);};
   // The two halves of a trick tip: how it is done on snow, and what to press here.
   function mode_(to,quiet){
-    mode=to==='game'&&L&&!school.moves(L.tr).length?'real':to;if(!L)return;if(!quiet||mode==='game'){card='';drawCard();}if(mode==='game'){learnActs();if(skin!=='dressed'){skin='dressed';skins();if(live)wear();}circle=false;$('tCircle').setAttribute('aria-pressed',false);}
+    mode=to==='game'&&L&&!school.moves(L.tr).length?'real':to;if(!L)return;if(!quiet||mode==='game'){card='';drawCard();}if(mode==='game'){learnActs();if(skin!=='dressed'){skin='dressed';skins();if(live)wear();}}circles();
     const on=inGame();bar.classList.toggle('gaming',on);$('tGame').hidden=!on;bar.querySelectorAll('[data-tmode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tmode===mode));yaw=side();tilt=on?.26:.16;zoom=1;fit=1;if(!quiet)go(-1);
   }
   const pace=()=>$('tSlow').setAttribute('aria-pressed',slow||step>=0&&!slowOff);
@@ -225,7 +227,7 @@ export function makeTeach({world,school,thoughts=()=>[],care=()=>'',calm=false})
     else if(d.tskin){if(d.tskin==='goggles'&&['feet','grab'].includes(card)){card='';drawCard();}skin=d.tskin;skins();wear();poke();}
     else if(d.tgo)move(+d.tgo);
     else if(b.id==='tPlay'||b.id==='tPlay2'){play(!playing);poke();}
-    else if(b.id==='tCircle'){circle=!circle;b.setAttribute('aria-pressed',circle);if(circle&&skin==='goggles'){skin='dressed';skins();wear();}poke();}
+    else if(b.id==='tCircle'){spin.set(!circle);if(circle&&skin==='goggles'){skin='dressed';skins();wear();}poke();}
     else if(b.id==='tSlow'){if(step>=0){slowOff=!slowOff;slow=false;}else slow=!slow;pace();}});
   document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ts]');if(!b||!L)return;if(card==='steps'&&canvas.clientWidth<700)open(card);go(+b.dataset.ts);}); // on a phone the list steps aside, so you see the moment you picked
   addEventListener('keydown',e=>{if(e.key!=='Escape'||!live||document.querySelector('dialog[open]')||!card&&!wordy)return;e.preventDefault();card?open(card):read(false);});
@@ -247,7 +249,7 @@ export function makeTeach({world,school,thoughts=()=>[],care=()=>'',calm=false})
   // For tests and for taking pictures: one moment, from any side.
   window.TEACHING=()=>({open,read,mode:mode_,acts,L,show,step,t,skin,playing,at(i,sec,y,ti,z){go(i,sec);play(false);const s=list()[step];t=sec??(s?s.t:0);if(y!==undefined)yaw=y;if(ti!==undefined)tilt=ti;if(z)zoom=z;cut=true;poke();}});
   return {
-    can,page,words,move,mode:to=>{mode=to;},
+    spun(){if(L)circles();},can,page,words,move,mode:to=>{mode=to;},
     // What the game calls the trick when the 3D rider does it.
     called(tr){try{return can(tr)?rideMove(lesson(tr).move).p.feat?.name??'':null;}catch(e){console.warn(e);return null;}},
     // Puts the picture on the stage. `goggles` opens it through the rider's own eyes.
