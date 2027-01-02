@@ -3,7 +3,7 @@
    or without signal, a ski shows a plain drawn graphic and a box its own paint. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 // What each painted graphic is called, and the color of its plain ground. Another base color in the wardrobe repaints only that ground.
-export const PAINTED = { koi: '#0d4450', serpent: '#e6d9bd', moth: '#1c1630', ridge: '#f0a058', bloom: '#121513', xray: '#071a2b', chrome: '#c9b8ff', kiosk: '#121214', corvid: '#ede8d9', daybreak: '#101c32', timber: '#3068d6' };
+export const PAINTED = { koi: '#0d4450', serpent: '#e6d9bd', moth: '#1c1630', ridge: '#f0a058', bloom: '#121513', xray: '#071a2b', chrome: '#c9b8ff', kiosk: '#121214', corvid: '#ede8d9', daybreak: '#101c32', timber: '#3068d6', comet: '#ece3cf', tide: '#7fc0b3', spray: '#14161a' };
 const blank = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); t.needsUpdate = true; return t; };
 const shelf = new Map();
 /* {picture, here}, two shader values. `here` turns 1 once the picture has come. Shared by everyone who shows it. */

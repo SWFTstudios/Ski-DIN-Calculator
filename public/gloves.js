@@ -86,6 +86,17 @@ const HANDS = {
     for (const [b, x] of [[4, .0128], [7, .0145], [10, .0142], [13, .011]]) { const k = V(...S.head[b]); stick(V(x + .0012, -.016, k.z * .62 + .001), V(x - .0018, k.y + .006, k.z), V(1, 0, 0), .0017, 0); }
     return five(H, s, c, 'knit', { fat: -.0008, extras: [...parts, ...strap('glove', trim, { out: .001, wide: .0036, tab: false }), hem('glove', trim, .034, .0012)] });
   },
+  burst(H, s, c, trim) { // rays printed across the palm and out along the fingers, made to be seen with an open hand
+    const S = shapes.get('glove'), mark = '#f2f1ec', parts = [], P = [], M = S.masks; for (let i = 0; i < S.count; i++) if (S.out[i * 3] < -.25) P.push([S.at[i * 3], S.at[i * 3 + 1], S.at[i * 3 + 2], S.bone[i * 4]]);
+    // The palm side of the glove at (y, z): how far out it is, and the bone that carries it.
+    const skin = (y, z) => { let sum = 0, all = 0, best = 9, bone = 0; for (const p of P) { const d = (p[1] - y) ** 2 + (p[2] - z) ** 2; if (d < best) { best = d; bone = p[3]; } const w = 1 / (d + 2e-6) ** 2; sum += w; all += w * p[0]; } return best > 3e-5 ? null : [all / sum, bone]; };
+    const line = (y0, z0, y1, z1, wide) => { const n = Math.max(1, Math.round(Math.hypot(y1 - y0, z1 - z0) / .004)); for (let i = 0; i < n; i++) { const a = [mix(y0, y1, i / n), mix(z0, z1, i / n)], b = [mix(y0, y1, (i + 1) / n), mix(z0, z1, (i + 1) / n)], p = skin(...a), q = skin(...b); if (!p || !q) continue;
+      const A = V(p[0] - .0011, ...a), B = V(q[0] - .0011, ...b), d = B.clone().sub(A), l = d.length(); if (l > .012) continue; d.normalize(); const up = V(-1, 0, 0).addScaledVector(d, d.x).normalize(), g = new THREE.BoxGeometry(wide, l * 1.12, .0008); g.applyMatrix4(new THREE.Matrix4().makeBasis(V().crossVectors(d, up), d, up)); const m = A.lerp(B, .5); g.translate(m.x, m.y, m.z); parts.push([of('suede', g), mark, p[1]]); } };
+    const mid = [-.034, .001]; for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, c_ = Math.cos(a), n = Math.sin(a); line(mid[0] + c_ * .0095, mid[1] + n * .0095, mid[0] + c_ * (i % 2 ? .021 : .027), mid[1] + n * (i % 2 ? .021 : .027), .0017); }
+    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, b = (i + 1) / 12 * TAU; line(mid[0] + Math.cos(a) * .0068, mid[1] + Math.sin(a) * .0068, mid[0] + Math.cos(b) * .0068, mid[1] + Math.sin(b) * .0068, .0013); }
+    for (let b = 1; b < 16; b++) { const h = S.head[b], t = S.tail[b], y = k => mix(h[1], t[1], k), z = k => mix(h[2], t[2], k), L_ = Math.hypot(t[1] - h[1], t[2] - h[2]) || 1, u = -(t[2] - h[2]) / L_ * .0052, v = (t[1] - h[1]) / L_ * .0052; for (const k of [.25, .75]) line(y(k) - u, z(k) - v, y(k) + u, z(k) + v, .0015); } // bands across each finger
+    return five(H, s, c, 'nylon', { fat: .0004, palm: shade(c, .9), extras: [...parts, ...strap('glove', trim, { out: .0028 }), hem('glove', trim)] });
+  },
   paws(H, s, c, trim) { // a big furry bear's paw
     const S = shapes.get('mitt'), parts = [], fur = p => .0016 * Math.sin(p.z * 620 + p.y * 300) * Math.sin(p.y * 520 + p.x * 410), claw = '#efe9da';
     for (const b of [6, 9, 12, 15]) { const h = V(...S.head[b]), t = V(...S.tail[b]), up = V(...S.back[b]), d = t.clone().sub(h).normalize(), k = V().crossVectors(up, d), at = t.clone().addScaledVector(d, .0125).addScaledVector(up, .003), g = new THREE.ConeGeometry(.0042, .019, 8); g.applyMatrix4(new THREE.Matrix4().makeBasis(k, d, V().crossVectors(k, d))); g.translate(at.x, at.y, at.z); parts.push([of('plastic', g), claw, b]);
