@@ -15,6 +15,92 @@ if(!still)for(const [id,file] of [['nightsFilm',upright?'trailer-tall':'trailer-
 const hears=[...document.querySelectorAll('.hear')];
 if(!still)for(const b of hears){b.hidden=false;b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';document.querySelectorAll('.crew video,.loud video').forEach(v=>v.muted=!on);hears.forEach(o=>{o.setAttribute('aria-pressed',on);o.textContent=on?'Sound on':'Sound off';});const v=b.closest('.crew,.loud').querySelector('video');if(on)v.currentTime=0;v.play().catch(()=>{});};}
 
+
+// Show real terrain on request. Keep the recorded runs as the low-cost default.
+{
+  const controls=document.createElement('span');
+  controls.className='terrainChoices';
+  document.querySelector('#worlds .intro > p')?.append(controls);
+  const dialog=document.createElement('dialog');
+  dialog.className='terrainStudy';
+  document.body.append(dialog);
+  const title=make(dialog,'h3','');
+  title.id='terrainTitle';
+  dialog.setAttribute('aria-labelledby',title.id);
+  const close=make(dialog,'button','Close',()=>dialog.close());
+  const status=make(dialog,'p','');
+  status.setAttribute('role','status');
+  let epoch=0,cleanup;
+  function clear(){epoch++;cleanup?.();cleanup=null;}
+  dialog.addEventListener('close',clear);
+  async function inspect(name,label){
+    clear();
+    const token=epoch, moon=name==='moonroam';
+    title.textContent=label;
+    status.textContent='Loading the mountain…';
+    dialog.showModal();
+    close.focus();
+    try{
+      const [T,{makeRoam},{loadRun,makeCourse,wayOf}]=await Promise.all([
+        import('./vendor/three-0.170.0.module.min.js'),import('./roamview.js'),import('./course.js')]);
+      await loadRun(name);
+      if(token!==epoch||!dialog.open)return;
+      const c=makeCourse(wayOf(name)), target=moon?c.rings[0]:c.pads.find(p=>p.kind==='vent');
+      const {s,x}=target, y=target.y??c.ground(s,x)+1;
+      c.view.at={s,x};
+      const renderer=new T.WebGLRenderer({antialias:true});
+      let map,frame,observer;
+      const canvas=renderer.domElement;
+      cleanup=()=>{
+        cancelAnimationFrame(frame);observer?.disconnect();map?.dispose();
+        canvas.remove();renderer.dispose();renderer.forceContextLoss();
+      };
+      dialog.append(canvas);
+      const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,1,.2,1700);
+      scene.background=new T.Color(moon?'#0b1229':'#c58d80');
+      scene.fog=new T.Fog(scene.background,90,650);
+      const sun=new T.DirectionalLight(moon?0xb9d6ff:0xffd7b8,2.15);
+      sun.position.set(110,90,45);
+      scene.add(sun,new T.HemisphereLight(0xe1edff,0x60587e,1.45));
+      map=makeRoam(c,false);
+      map.build();scene.add(map.group);
+      status.textContent='Drag sideways to look around';
+      let angle=0,last=0;
+      const draw=()=>{
+        const radius=(moon?16:13)/Math.min(1,camera.aspect);
+        const px=x+radius*Math.sin(angle),ps=s-radius*Math.cos(angle);
+        camera.position.set(px,Math.max(c.ground(ps,px)+4,y+(moon?1:7)),ps);
+        camera.lookAt(x,y,s);renderer.render(scene,camera);
+      };
+      canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);last=e.clientX;};
+      canvas.onpointermove=e=>{
+        if(!canvas.hasPointerCapture(e.pointerId))return;
+        angle+=(e.clientX-last)*4/canvas.clientWidth;last=e.clientX;draw();
+      };
+      const resize=()=>{
+        const w=canvas.clientWidth,h=canvas.clientHeight;
+        if(!w||!h)return;
+        renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();draw();
+      };
+      observer=new ResizeObserver(resize);observer.observe(canvas);
+      map.update(s,.1);resize();
+      let previous=performance.now();
+      function tick(now){
+        if(now-previous>=50){map.update(s,Math.min(.1,(now-previous)/1000));previous=now;draw();}
+        frame=requestAnimationFrame(tick);
+      }
+      if(!still)frame=requestAnimationFrame(tick);
+    }catch(error){
+      if(token!==epoch)return;
+      clear();status.textContent='3D preview unavailable. Close to watch the run.';
+    }
+  }
+  for(const [run,label] of [['cinroam','Cinderhead'],['moonroam','Low Moon']]){
+    const button=make(controls,'button',label+' 3D',()=>inspect(run,label));
+    button.setAttribute('aria-haspopup','dialog');
+  }
+}
+
 /* The worlds: seven doors, one of them open. The open one plays a look through the goggles, filmed in the game. */
 {const doors=[...$('doors').children], film=document.createElement('video');let open=0, near=false;
   Object.assign(film,{muted:true,loop:true,playsInline:true});film.setAttribute('playsinline','');film.setAttribute('muted','');film.onplaying=()=>film.classList.add('on');
