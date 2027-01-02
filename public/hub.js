@@ -2100,8 +2100,10 @@ const SCHOOL=makeOnboard({
 readSetups();watchPads();addEventListener('hashchange', route);
 // /play#get, from the page about the full game
 const getLink = () => { if (location.hash !== '#get') return false; history.replaceState(null, '', '/play#me'); return true; }; const toGet = getLink(); addEventListener('hashchange', () => { if (getLink()) { route(); OFFER.open('game'); } });
-route(); ACCOUNT.boot().then(() => { if (toGet) OFFER.open('game'); });
-const cameBack = !!S.intro; loadNews().then(() => { if (cameBack && !toGet) offerCount().catch(e => console.warn(e)); return loadLive(); }).catch(e => console.warn(e));
+// /play#beta, from "Join the beta testers" on the front page: sign in with the box ticked, or show the switch to someone who is signed in. Nobody is added without a press of their own.
+const betaLink = () => { if (location.hash !== '#beta') return false; history.replaceState(null, '', '/play#me'); return true; }; const toBeta = betaLink(), joinBeta = () => { if (!ACCOUNT.user()) return ACCOUNT.signIn('', true); const box = $('a-tester'); box?.scrollIntoView({ block: 'center' }); box?.focus({ preventScroll: true }); }; addEventListener('hashchange', () => { if (betaLink()) { route(); joinBeta(); } });
+route(); ACCOUNT.boot().then(() => { if (toGet) OFFER.open('game'); else if (toBeta) joinBeta(); });
+const cameBack = !!S.intro; loadNews().then(() => { if (cameBack && !toGet && !toBeta) offerCount().catch(e => console.warn(e)); return loadLive(); }).catch(e => console.warn(e));
 CLIPS.all().then(async c => { clips = c; if (c.length) redrawClips(); CLOUD.run();
   for (const x of c) if (x.thumb === undefined) { const d = await CLIPS.bytes(x.id); if (d) await patchClip(x.id, { thumb: await CLIPS.thumb(d, x.type) }); redrawClips(); } // clips saved before thumbnails
 }).catch(() => {});
