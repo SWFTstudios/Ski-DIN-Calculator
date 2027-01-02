@@ -50,7 +50,7 @@ const LOCAL = ['tab', 'tricks', 'goal', 'age']; // stays out of the account. Age
 const ACCOUNT = makeAccount({
   esc, data: () => ({ p: SQUADS.asYourself(JSON.parse(JSON.stringify(S)), HOMES), g: Object.fromEntries(Object.entries(gear()).filter(([k]) => !LOCAL.includes(k))) }), blank: () => ({ p: structuredClone(BLANK), g: {} }),
   apply(d) { const g = gear(), as = S.asFor === 'ride' ? S.as : ''; S = SQUADS.mend(loadProfile(d.p), HOMES); if (as) SQUADS.become(S, as, HOMES); CALLS?.swap(); SPEED.use(S.speed); HUD.signs(S.signs); keep(); try { localStorage.setItem(GEARKEY, JSON.stringify({ ...Object.fromEntries(LOCAL.filter(k => k in g).map(k => [k, g[k]])), ...d.g })); } catch {} redrawAll(); },
-  redraw: () => redrawAll(), sheet: h => openSheet(h), close: () => shut(), home: () => { if (!S.ready && S.intro) editSheet(); }, signedIn: () => { if (!S.intro) { S.intro = true; save(); } if (location.hash === '#me') route(); else location.hash = 'me'; if (!S.ready) editSheet(); OFFER.again(); },
+  redraw: () => redrawAll(), sheet: h => openSheet(h), close: () => shut(), home: () => {}, signedIn: () => { if (!S.intro) { S.intro = true; save(); } if (location.hash === '#me') route(); else location.hash = 'me'; OFFER.again(); },
   claim: async (from, to) => { SCAN.claim(from, to); await CLIPS.claim(from, to); clips.forEach(c => { if ((c.owner || '') === from) c.owner = to; }); }, cloud: () => { CLOUD.refresh(); PALS.refresh().then(openPals); }, safety: () => SAFETY.banner(), wipe: () => [KEY, GEARKEY].forEach(k => localStorage.removeItem(k))
 });
 DEMO.full = () => ACCOUNT.full?.() ?? true; // demo.js: whoever may not play everything plays the demo
@@ -156,10 +156,11 @@ async function loadFavors() {
   Object.assign(W.hang, { scene: FAVORS.scene, work: FAVORS.work });
 }
 
-/* What is new: news.js. Once for everybody, when they come into the game, and always on its page in the menu. */
+/* What is new: news.js. Once for everybody who has played before, when they come into the game, and always on its page in the menu. */
 let NEWS = null;
 async function loadNews() {
   NEWS = await import('./news.js');
+  if (!cameBack) return NEWS.seen(localStorage); // all of it is new to a new player, who only wants to pick and ride
   if (!NEWS.unseen(localStorage) || !NEWS.comesFirst(came)) return;
   const free = () => /^(ride|start)$/.test(view) && !SCHOOL.busy && !STORY?.opening, ready = () => view === 'start' || window.lapsReady || !$('no3d').hidden;
   // Something else may be up first, such as your name. This waits for it, and gives up when you go somewhere else.
@@ -2125,10 +2126,12 @@ const SCHOOL=makeOnboard({
 readSetups();watchPads();addEventListener('hashchange', route);
 // /play#get, from the page about the full game
 const getLink = () => { if (location.hash !== '#get') return false; history.replaceState(null, '', '/play#me'); return true; }; const toGet = getLink(); addEventListener('hashchange', () => { if (getLink()) { route(); OFFER.open('game'); } });
+// /play#signin, from the pages about the full game: straight to signing in
+const inLink = () => { if (location.hash !== '#signin') return false; history.replaceState(null, '', '/play#me'); return true; }; const toIn = inLink(), comeIn = () => { if (!ACCOUNT.user()) ACCOUNT.signIn('Use the email you paid with.'); }; addEventListener('hashchange', () => { if (inLink()) { route(); comeIn(); } });
 // /play#beta, from "Join the beta testers" on the front page: sign in with the box ticked, or show the switch to someone who is signed in. Nobody is added without a press of their own.
 const betaLink = () => { if (location.hash !== '#beta') return false; history.replaceState(null, '', '/play#me'); return true; }; const toBeta = betaLink(), joinBeta = () => { if (!ACCOUNT.user()) return ACCOUNT.signIn('', true); const box = $('a-tester'); box?.scrollIntoView({ block: 'center' }); box?.focus({ preventScroll: true }); }; addEventListener('hashchange', () => { if (betaLink()) { route(); joinBeta(); } });
-route(); ACCOUNT.boot().then(() => { if (toGet) OFFER.open('game'); else if (toBeta) joinBeta(); });
-const cameBack = !!S.intro; loadNews().then(() => { if (cameBack && !toGet && !toBeta) offerCount().catch(e => console.warn(e)); return loadLive(); }).catch(e => console.warn(e));
+route(); ACCOUNT.boot().then(() => { if (toGet) OFFER.open('game'); else if (toIn) comeIn(); else if (toBeta) joinBeta(); });
+const cameBack = !!S.intro; loadNews().then(() => { if (cameBack && !toGet && !toIn && !toBeta) offerCount().catch(e => console.warn(e)); return loadLive(); }).catch(e => console.warn(e));
 CLIPS.all().then(async c => { clips = c; if (c.length) redrawClips(); CLOUD.run();
   for (const x of c) if (x.thumb === undefined) { const d = await CLIPS.bytes(x.id); if (d) await patchClip(x.id, { thumb: await CLIPS.thumb(d, x.type) }); redrawClips(); } // clips saved before thumbnails
 }).catch(() => {});

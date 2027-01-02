@@ -24,7 +24,7 @@ for(const [size,view] of [['phone',{viewport:{width:402,height:874},hasTouch:tru
   };
   const me={name:'Rider',ready:true,intro:true,run:'laps'};
   ask(null,'/','landing');
-  ask(null,'/play#start','welcome',async(p,note)=>{await p.click('[data-go=sport]');await note('welcome-sport');await p.click('[data-go=ski]');await note('welcome-level');await p.click('[data-go=beginner]');await note('welcome-controls');});
+  ask(null,'/play#start','welcome',async(p,note)=>{await p.click('[data-go=ski]');await note('welcome-level');await p.click('[data-go=how]');await note('welcome-controls');});
   ask(me,'/play#tricks','tricks',async(p,note)=>{await p.click('#filter');await note('tricks-filter');});
   ask(me,'/play#t-360safety','trick tip',async(p,note)=>{
     await p.waitForFunction(()=>window.TEACHING?.().show);await note('tip');await p.click('[data-tmode=game]');await note('tip-game');await p.click('[data-tmode=real]');
