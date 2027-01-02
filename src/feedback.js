@@ -1,4 +1,5 @@
 // What players tell us: reviews of the game, and the list of beta testers. Nobody is on the list without saying yes, and leaving is one press.
+import { sums } from './tally.js';
 const json = (b, status = 200) => Response.json(b, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } }), fail = (error, status = 400) => json({ error }, status);
 const DAY = 864e5, MOST = 500; // reviews a day, so nobody can fill the database
 
@@ -22,5 +23,5 @@ export async function all(env) {
   const db = env.DB, sum = await db.prepare('SELECT COUNT(*) AS n, AVG(stars) AS stars FROM game_reviews').first();
   const { results: reviews } = await db.prepare('SELECT stars, note, lang, at FROM game_reviews ORDER BY at DESC LIMIT 200').all();
   const { results: testers } = await db.prepare('SELECT u.email, t.at FROM testers t JOIN users u ON u.id = t.user_id ORDER BY t.at DESC').all();
-  return json({ count: sum.n, stars: sum.stars, reviews, testers });
+  return json({ count: sum.n, stars: sum.stars, reviews, testers, app: await sums(env) });
 }

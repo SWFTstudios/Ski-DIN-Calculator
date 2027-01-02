@@ -172,7 +172,7 @@ export function snow(f,d,dx){
 /* ---------- real ground ---------- */
 // Measured heights every few metres, joined by a cubic spline: no creases, so nothing throws the rider that isn't really there.
 // Most trails are measured `along` their own middle line. Freeway is measured on a straight map, so its bends are added back here.
-function survey(d){
+export function survey(d){
   // Each character is how far a height is from what its neighbours suggest, in centimetres. See pack() in tools/terrain.py.
   const raw=d.heights, n=d.rows*d.cols, Z=d.H?null:new Int32Array(n), H=d.H||new Float32Array(n);let at=0;
   const next=()=>{const c=raw.charCodeAt(at++);return c>92?c-36:c-35;}, C=d.cols;
@@ -182,7 +182,7 @@ function survey(d){
     Z[i]=(u&1?-(u+1)/2:u/2)+up+left-(i>=C&&j?Z[i-C-1]:0);H[i]=(Z[i]+(d.mid||0))/(d.unit||100);
   }
   const cubic=t=>{const u=1-t;return [u*u*u/6,(3*t*t*t-6*t*t+4)/6,(3*u*u*u-6*u*u+4)/6,t*t*t/6];};
-  return {
+  return {H,
     at(s,c,x){
       const a=clamp((s-d.s0)/d.step,0,d.rows-1.001), b=clamp(((d.along?x:c+x)-d.x0)/d.step,0,d.cols-1.001), i=a|0, j=b|0, p=cubic(a-i), q=cubic(b-j);
       let y=0;
@@ -199,18 +199,20 @@ function survey(d){
 /* ---------- a run ---------- */
 // A run with real ground names its file in land/. Fetch that with loadRun() before making the course.
 const LAND=new Map();
-export const landsOf=name=>{const run=wayOf(name);return run?.legs?run.legs.map(l=>l.id):typeof run?.land==='string'?[run.land]:[];};
+export const landsOf=name=>{const run=wayOf(name);return run?.legs?run.legs.map(l=>l.id):typeof run?.land==='string'?run.around?[run.land,run.around]:[run.land]:[];};
 export const hasRun=name=>landsOf(name).every(l=>LAND.has(l));
 // For the tools: what was just set out on a trail, without reading its file again.
 export const landOf=name=>LAND.get(name);
 export const forget=(land,put)=>LAND.set(land,{...LAND.get(land),...put});
 export async function loadRun(name){
-  await Promise.all(landsOf(name).filter(l=>!LAND.has(l)).map(async land=>{
+  await Promise.all(landsOf(name).filter(l=>!LAND.get(l)).map(async land=>{
     const peak=PEAKS.find(p=>p.run===land);if(peak){LAND.set(land,(await import('./peaks.js')).buildPeak(peak.id));return;} // made up on the spot
     if(land.startsWith('own2')){for(const k of [...LAND.keys()].filter(k=>k.startsWith('own2')).slice(0,-1))LAND.delete(k);LAND.set(land,(await import('./peaks.js')).raise(planOf(decode(land))));return;} // a world someone built: only the last two are kept
     const path=`./land/${land}.js`;
     // Some browsers remember a failed import, so the second try has a new address.
-    LAND.set(land,(await import(path).catch(()=>import(path+'?again='+Date.now()))).default);
+    const got=import(path).catch(()=>import(path+'?again='+Date.now())).then(m=>m.default);
+    // The land around a mountain is extra: without it you can still ride the mountain itself, up to its edge.
+    LAND.set(land,await(land.startsWith('wild')?got.catch(e=>{console.warn(e);return null;}):got));
   }));
 }
 /* ---------- several trails in a row ----------
@@ -287,7 +289,7 @@ export function makeCourse(way){
   }
   if(typeof run.land!=='string')return course(run);
   const land=LAND.get(run.land);if(!land)throw new Error(run.land+' is not loaded');
-  if(run.open)return openCourse(run,land,{survey,jump,bump:snow,rail,pipe});
+  if(run.open)return openCourse(run,land,{survey,jump,bump:snow,rail,pipe,wild:run.around&&LAND.get(run.around)});
   return Object.assign(course({features:[...vary(land.features,run.land)||[],...wild(run.land)],powder:land.powder,width:land.width,...run,land}),{id:run.land});
 }
 const lerp=(t,s)=>{let i=1,j=t.length-1;while(i<j){const m=(i+j)>>1;if(s>t[m][0])i=m+1;else j=m;}const a=t[i-1]||t[0],b=t[i]||a;return a===b?a[1]:a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));};
@@ -909,16 +911,18 @@ const OWN={rukafis:RUKAFIS,rukavuosseli:RUKAVUOSSELI,rukapark:RUKAPARK,rukalong:
 // Every trail by itself, from its own start to its own end.
 // Whole mountains you can ride anywhere, made by tools/roam.py: the resort, and the trail you start on.
 const ROAM={copper:'coppandysencore',buttermilk:'bttrridgetrail',bigbear:'bigbsummitrun',mammoth:'mammstumpalley',breckenridge:'brec4oclock',keystone:'keysschoolmarm',parkcity:'pctyhomerun',tremblant:'trembeauvallonhaut',ruka:'rukavuosseli'};
-const WILDS=' The paths through the woods and the cabins are made up.';
-const roam=([id,start])=>{const r=RESORTS.find(r=>r.id===id);if(!r)return whole[id](start);return [r.prefix+'roam',{name:r.name+' · Free roam',land:r.prefix+'roam',open:true,start,length:r.size[1],finish:r.size[1]+1e3,
+const WILDS=' The paths through the woods and the cabins are made up.\nThe land around: Terrain Tiles on AWS. Peak names: © OpenStreetMap contributors (ODbL).';
+// The land around each mountain, made by tools/wild.py. Neighbours share one piece, so you can go from one to the other.
+export const AROUND={copper:'wildsummit',breckenridge:'wildsummit',keystone:'wildsummit',buttermilk:'wildaspen',bigbear:'wildbigbear',mammoth:'wildmammoth',parkcity:'wildparkcity',tremblant:'wildtremblant',ruka:'wildruka'};
+const roam=([id,start])=>{const r=RESORTS.find(r=>r.id===id);if(!r)return whole[id](start);return [r.prefix+'roam',{name:r.name+' · Free roam',land:r.prefix+'roam',around:AROUND[id],open:true,start,length:r.size[1],finish:r.size[1]+1e3,
   credit:`Real ground at true height, distance and steepness: ${GROUND[r.ground]} Tree cover: Meta and World Resources Institute (CC BY 4.0).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits are our own.${WILDS} Not made by or with the resort.`,
   decor:{see:950,title:r.name.toUpperCase(),lodge:r.name.toUpperCase(),signs:[],guns:[],nets:[]}}];};
 // Tremblant and Ruka were built before the others, from files of their own.
 const whole={
-  tremblant:start=>['tremroam',{name:'Tremblant · Free roam',land:'tremroam',open:true,start,length:4688,finish:5688,
+  tremblant:start=>['tremroam',{name:'Tremblant · Free roam',land:'tremroam',around:AROUND.tremblant,open:true,start,length:4688,finish:5688,
     credit:`Real ground and trees at true height, distance and steepness: HRDEM Mosaic. Contains information licensed under the Open Government Licence – Canada (Natural Resources Canada).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits are our own.${WILDS} Not made by or with the resort.`,
     decor:{see:950,title:'TREMBLANT',lodge:'TREMBLANT',signs:[],guns:[],nets:[]}}],
-  ruka:start=>['rukaroam',{name:'Ruka by night · Free roam',land:'rukaroam',open:true,start,length:2872,finish:3872,
+  ruka:start=>['rukaroam',{name:'Ruka by night · Free roam',land:'rukaroam',around:AROUND.ruka,open:true,start,length:2872,finish:3872,
     credit:`Real ground at true height, distance and steepness: ArcticDEM (CC BY 4.0), DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976 and 2129685. Tree cover: Meta and World Resources Institute (CC BY 4.0).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits and light poles are our own.${WILDS} Not affiliated with the resort.`,
     decor:{see:950,night:true,laden:true,title:'RUKA',lodge:'RUKA',signs:[],guns:[],nets:[]}}]
 };

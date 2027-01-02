@@ -6,6 +6,8 @@ import {spawn,advance,pilot} from '../public/freeride.js';
 import {makeCourse,RUNS} from '../public/course.js';
 import './fixtures/load-runs.mjs';
 import {PLACES,begin,rejoin,step,turnUp} from '../public/crowd.js';
+import {across,NEXT} from '../public/wilds.js';
+import {carryOver} from '../public/convoy.js';
 import {SLED} from '../public/sled.js';
 const Q=createRequire(import.meta.url)('../public/squad.js');
 let dice=7919;Math.random=()=>(dice=dice*16807%2147483647)/2147483647;
@@ -70,4 +72,11 @@ test('on skis and boards they stay off your line too, straight down or in turns,
 });
 test('on a single run nobody gets one',()=>{
   const park=makeCourse(RUNS.laps), P=mount(Object.assign(spawn(park,4,0),{own:true})), all=crew(park,P);for(const b of all){step(b,park,1/60,[P]);assert.ok(!b.p.sled);}
+});
+test('over the top to the next mountain they come along, each where they were',()=>{
+  const next=makeCourse(RUNS.brecroam), k=across(big.land,next.land), at=big.land.fromEarth(next.land.me.e-NEXT+10,next.land.me.n+300); // where the map changes
+  const P=mount(me(...at,.4)), all=crew(big,P);go(big,P,all,8,()=>{P.gas=P.move=0;});
+  const was=all.map(b=>[b.u,b.w]);k.move(P);P.y=next.height(P.s,P.x);P.sledY=null;for(const b of all)carryOver(b,k,next);
+  go(next,P,all,1/60,()=>{},{warm:0});all.forEach((b,i)=>{assert.ok(Math.hypot(b.u-was[i][0],b.w-was[i][1])<1.5,b.name);assert.equal(b.p.sled,1);});
+  go(next,P,all,6,()=>{P.gas=P.move=0;});
 });

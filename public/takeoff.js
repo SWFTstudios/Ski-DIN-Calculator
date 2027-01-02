@@ -29,11 +29,13 @@ export function prepare(p,dt){
     if(push>.3&&(loaded||push>.72&&p.lipIn<.5))way=Math.sign(p.move);
     else if(p.lipIn<.35&&Math.abs(p.set)>.2)way=Math.sign(p.set); // let go of the stick at the last moment and you still unwind
   }
+  // The 3D rider of a trick tip (trickmoves.js) winds up the way a coach shows it, without the stick. `taught` is which way the spin goes and how hard it is thrown.
+  const shown=on&&p.taught&&(p.lipIn<.5+.4*Math.abs(p.taught)||p.windup)?p.taught:0;if(shown)way=Math.sign(shown);
   // A turn that is already going, the same way as the spin.
   const carved=on&&Math.abs(p.edge)>.45&&(!way||p.edge*way>0);
   if(!on)p.arc=follow(p.arc,0,8,dt);else if(!winding(p)||p.arc>.5)p.arc=follow(p.arc,carved?1:0,carved?9:4,dt);
   // Faster means a bigger jump and a bigger spin, so more of everything. A small push of the stick is a small spin.
-  const much=way?(.45+.55*clamp((push>.3?push-.3:.7)/.45,0,1))*mix(.55,1,clamp((p.v-7)/7,0,1)):0;
+  const much=shown?Math.abs(shown):way?(.45+.55*clamp((push>.3?push-.3:.7)/.45,0,1))*mix(.55,1,clamp((p.v-7)/7,0,1)):0;
   p.set=follow(p.set,way*much,way?15:7,dt);
   p.unwound=follow(p.unwound,way?p.windup?.75:-1:0,way?p.windup?17:13:7,dt);
   p.brace=follow(p.brace,on&&loaded?mix(.28,.95,Math.abs(p.set))*(1-.55*p.arc):0,loaded?9:7,dt);

@@ -36,6 +36,7 @@ To try it on a preview without playing the story, open `/play#try-crew`.
 - If they would reach the spot where your ways meet just before you, they turn along with you or brake and let you go first.
 - On a trail your turns fill from edge to edge, there is no room beside you: then they ride well ahead or stay behind.
 - Nothing steers or slows you. If you turn into where one of them is riding, they get out of the way as well as they can.
+- Over to the next mountain they come along, each where they were.
 - On your snowmobile they all get one, by the same rules as yours ([snowmobiles](snowmobiles.md)), with a little more power so they can catch up. They look for a way without trees, people or cliffs several times a second.
 
 `test/convoy.test.mjs` counts everybody who crosses your track within the 2.5 seconds before you get there.

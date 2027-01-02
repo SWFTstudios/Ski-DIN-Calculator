@@ -53,6 +53,13 @@ const wanted=(b,course)=>{const q=b.lead.p;return !!course.open&&(on(q)||b.p.sle
 export const aboard=p=>{Object.assign(p,SLED,{sled:1,foot:true,surface:'foot',kit:null,pep:1.3,seated:false,seat:0,vy:0,rate:0,edge:0,brake:0,press:0,slash:0,crouch:0,low:false});return p;};
 // Ready to ride as they turn up behind you.
 export function turnUp(b,course){if(!wanted(b,course)||!on(b.lead.p))return;const v=b.p.v;aboard(b.p).sledV=v;b.plan_=0;b.stuck=b.back=0;}
+// Onto the next mountain's map with you (across() in wilds.js): the same snow, speed and direction, in its numbers.
+export function carryOver(b,k,course){
+  const p=b.p, m=b.step_;k.move(p);if(p.sledS||p.sledX){[p.sledS,p.sledX]=k.spot(p.sledS,p.sledX);p.sledW+=k.turn;}
+  if(m){[m.s,m.x]=k.spot(m.s,m.x);[m.to.s,m.to.x]=k.spot(m.to.s,m.to.x);m.way+=k.turn;m.to={...m.to,w:m.to.w+k.turn};}
+  if(b.way!==undefined)b.way+=k.turn;Object.assign(b,{aim:null,plan_:0,onto:null,goal:null,plan:null,strip:null,yours:0,look2:0,astray:true});
+  p.sledY=null;p.nextRail=p.missed=p.approach=p.takeoff=null;if(p.surface!=='air'&&!(p.sledAir>0))p.y=course.height(p.s,p.x);course.at?.(p);
+}
 /* One moment of it. False while they are on skis or a board and should stay there. */
 export function onSled(b,course,dt,people){
   const p=b.p, q=b.lead.p, go=wanted(b,course);
