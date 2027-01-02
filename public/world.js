@@ -994,7 +994,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   /* Paused, the hill stays alive behind the menu: hanging snow and loose cloth move very slowly and the camera drifts round you. Thirty pictures
      a second are plenty for that, and after two minutes with nobody there it stops, to spare the battery. */
   const LINGER=.12, AWAY=120;let rest=null, resting=0;
-  const alive=()=>rest&&!running&&!still&&!(calm??reduced.matches)&&rest.idle<AWAY;
+  const alive=()=>rest&&!running&&!still&&(circling||!(calm??reduced.matches))&&rest.idle<AWAY;
   const linger=()=>{if(!resting&&alive())resting=requestAnimationFrame(now=>{resting=0;if(!alive())return;const real=(now-last)/1000;if(real>.03&&!document.body.classList.contains('inDarkroom')){last=now;draw(Math.min(.05,Math.max(0,real)));}linger();});};
   arrivals = makeArrivals({ scene, P, me: () => me, course: () => course, ground: snowAt, spray, dust: clouds.blow,
     // Riding up: who sits beside you, the ground around the lift, and letting everyone go at the top.
@@ -1072,7 +1072,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     solid.follow(mountain.group, cam.position, 0); RICH.fine.value = STEPS[step].rich ? 1 : 0; RICH.clear.value = RICH.ahead.value.w = 0;
     renderLens(scene, cam, 0, [], real, true, null, null, null, STEPS[step].rich); drawLabels();
   }
-  let circling = true; // whether the camera goes round you by itself while you are paused or looking at your gear
+  let circling = 0; // how fast the camera goes round you by itself while you are paused or looking at your gear: 0 stays put, 1 is the usual speed
+  let swung_ = 0; // how far along a close-up is in its swing from side to side
   let guest = null; // someone else's picture on this canvas: the lesson on a trick's page (teach.js)
   function draw(real) {
     if (due) { const d = due; due = null; d(); }
@@ -1139,7 +1140,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       cut=snap||swung;snap=false;if(left)left.visible=true;
       mountain.update(P.s,dt,f&&CREW.includes(view)||filmed()?460:undefined);atTown((running||rest)&&!still?dt:0);
     } else if (mode === 'show') {
-      orbit.a += orbit.v * real; orbit.v *= .94; if (!orbit.drag && !still && circling) orbit.a += real * (focus ? Math.cos(clock * .6) * .35 : .25); const s = 20, bob = Math.sin(clock * 1.8) * .025;
+      orbit.a += orbit.v * real; orbit.v *= .94; if (!orbit.drag) orbit.a += real * circling * (focus ? Math.cos(swung_ += real * circling * .6) * .35 : .25); const s = 20, bob = Math.sin(clock * 1.8) * .025;
       const idle = Math.sin(clock * .75), phone = !me.o.selfie?.on && me.o.cell?.on, worn = phone ? me.o.cell : me.o.selfie, dir = worn?.on && (phone ? CELL : SELFIE).way(phone ? worn.shot : worn.hold, worn.hand, me.board, me.o.goofy ? -1 : 1); me.pose({ stick: dir ? { poleHand: worn.hand, cell: phone ? worn.model : '', poleHold: phone ? worn.shot : worn.hold, poleLen: phone ? CELL.SHOTS[worn.shot].reach : Math.min(worn.len, .8), poleX: dir[0], poleY: dir[1], poleZ: dir[2] } : null, crouch: .24 + bob, arms: .2 + bob, wide: .6, hipX: idle * .02, tilt: idle * -.05, twist: Math.sin(clock * .5) * .12, nod: Math.sin(clock * 1.5) * .03, look: (me.board ? .85 * (me.o.goofy ? -1 : 1) : 0) + Math.sin(clock * .43) * .22 }); me.root.position.set(0, 0, s); me.root.rotation.set(0, 0, 0); me.spin.rotation.set(0, 0, 0); shadow(me);
       const near = focus === 'head' ? [.62, .86] : focus === 'feet' ? [1.25, .16] : focus === 'boots' ? [.66, .06] : focus === 'hands' ? [1.3, .5] : null, d = me.H * (near ? near[0] * (cam.aspect < .8 ? 1.25 : 1) : tall ? 2.5 : cam.aspect > 1.4 ? 1.95 : 2.1), y = me.H * (near ? near[1] : .5); aim(Math.sin(orbit.a) * d, y + (focus === 'head' ? .12 : focus === 'feet' ? .9 : focus === 'boots' ? .4 : .55), s + Math.cos(orbit.a) * d, 0, y, s, snap ? 1 : 1 - Math.exp(-real * 10)); layout(s);
     } else if (demo) {
@@ -1341,7 +1342,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     back(on) { wantBack = on === 'flip' ? !wantBack : !!on; lookBack(); }, // 'flip' is for a switch that stays where you put it
     boots() { if (mode === 'ride') buckle(P); }, hang, pals, social, life, doable, dig, sleds, set onDig(f) { tellDig = f; }, weatherNow: () => ({ fall: now_?.fall || 0, night: !!mountain.dark }), bindings() { if (mode !== 'ride' || hang.busy) return; if (P.sled > 0) sleds.off(); else bindings(P); }, haul() { if (mode === 'ride' && !hang.busy) haul(P, course); }, regrip() { if (mode === 'ride' && !hang.busy) regrip(P); }, sit() { if (mode === 'ride' && !hang.busy) sit(P); }, crawl() { if (mode === 'ride' && !hang.busy) crawl(P); }, hop() { if (mode === 'ride' && !hang.busy) hop(P); }, reach: NEARBY,
     capture(value){capture=value;},
-    motion(value){calm=value;}, circle(on) { circling = on; if (!on) rest?.hold(); if (rest && alive()) linger(); },
+    motion(value){calm=value;}, circle(pace) { circling = +pace || 0; if (rest && alive()) linger(); },
     shake(...v){if(v.length)shaking=v[0];return shaking??((calm??reduced.matches)?0:1);},
     // The 360 camera pole: other hand, other hold or another length, without building the rider again.
     selfie(o){const k=o?.model?'cell':'selfie';if(me?.o[k]?.on&&o?.on)me.o[k]={...me.o[k],...o};},
