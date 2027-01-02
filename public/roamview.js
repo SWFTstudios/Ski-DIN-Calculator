@@ -99,6 +99,8 @@ export function makeRoam(course, dark) {
     const g = new THREE.Group(); makeFirs(list, g, every === 1, !!course.decor.laden, RICH.leafless); return add(g);
   }
 
+  /* Who it all has to be there for: you, or in split screen everyone on this screen, and they can be a mountain apart. `here` is the first of them. */
+  let here = { s: 0, x: 0 }, eyes = [here], watched = null; const gap = (s, x) => { let d = 1e9; for (const e of eyes) d = Math.min(d, Math.hypot(s - e.s, x - e.x)); return d; };
   /* lifts: towers and cables all stand from the start, chairs only near you */
   const steel = M('#39424f'), pads = M('#f06a1f'), d = new THREE.Object3D(), lines = course.lifts.filter(l => !l.carpet).map(l => liftLine(course, l));
   const posts = lines.flatMap(l => l.pts.map((p, i) => ({ p, l, end: i === 0 || i === l.pts.length - 1 }))), many = (g, m, put, list = posts) => { const x = new THREE.InstancedMesh(g, m, list.length); list.forEach((o, i) => { d.position.set(...o.p); d.rotation.set(0, o.l.way, 0); d.scale.set(1, 1, 1); put(o); d.updateMatrix(); x.setMatrixAt(i, d.matrix); }); x.castShadow = true; x.computeBoundingSphere(); add(x); };
@@ -113,9 +115,9 @@ export function makeRoam(course, dark) {
   // Chairs, or cabins on a gondola. The one you ride up on is drawn by rideup.js, and the rest of its line keeps step with it.
   const kinds = [false, true].filter(cabin => lines.some(l => l.cabin === cabin)).map(cabin => ({ cabin, n: 0, most: cabin ? 90 : 200, parts: partsOf(cabin, true).map(([g, color, glass]) => { const x = new THREE.InstancedMesh(g, M(color, glass ? { transparent: true, opacity: glass, depthWrite: false } : { side: THREE.DoubleSide }), cabin ? 90 : 200); x.frustumCulled = false; return add(x); }) }));
   function ride(clock) {
-    const { s, x } = here, R = 420, mine = course.view?.lift; for (const k of kinds) k.n = 0;
+    const R = 420, mine = course.view?.lift; for (const k of kinds) k.n = 0;
     if (course.view) { course.view.lines = lines; course.view.phase = l => mine?.name === l.l ? mine.d : clock * l.speed; } // for the ears (liftsound.js)
-    for (const l of lines) {
+    for (const { s, x } of eyes) for (const l of lines) {
       const o = l.l, c = Math.cos(o.way), e = Math.sin(o.way), u = (s - o.foot[0]) * c + (x - o.foot[1]) * e, off = Math.abs((x - o.foot[1]) * c - (s - o.foot[0]) * e); if (off > R || u < -R || u > l.long + R) continue;
       const K = kinds.find(k => k.cabin === l.cabin), m = Math.sqrt(R * R - off * off), lo = u - m, hi = u + m, on = mine?.name === o ? mine.d : null, first = on ?? clock * l.speed, down = l.long * 2 + l.turn;
       for (const [from, to] of [[Math.max(0, lo), hi >= l.long ? l.long + l.turn : hi], [down - Math.min(l.long, hi), lo <= 0 ? l.loop : down - lo]])
@@ -151,10 +153,10 @@ export function makeRoam(course, dark) {
   const edges = course.trails.filter(t => t.title && !wild).flatMap(t => { const out = []; for (let i = 3; i < t.p.length - 1; i += 3) for (const k of [-1, 1]) {
     const off = k * ((k > 0 ? t.l[i] : t.r[i]) + .9), s = t.p[i][0] - Math.sin(t.dir[i]) * off, x = t.p[i][1] + Math.cos(t.dir[i]) * off, n = course.near(s, x); if (n && n.t !== t && n.edge < 1.5 || course.lump(s, x) > .05 || course.block(s, x)?.r > .5) continue;
     out.push({ s, x, way: t.dir[i], level: t.kind === 'park' || t.kind === 'pipe' ? 'park' : t.level }); } return out; });
-  const stakes = add(trailPoles([], 420)); let staked = null;
-  function stake() { if (staked && Math.hypot(here.s - staked.s, here.x - staked.x) < 40) return; staked = { ...here };
-    lamps?.put(lights.map(o => [Math.hypot(o.s - here.s, o.x - here.x), o]).filter(o => o[0] < 420).map(([, o]) => o));
-    stakes.put(edges.map(o => [Math.hypot(o.s - here.s, o.x - here.x), o]).filter(o => o[0] < 280).sort((a, b) => a[0] - b[0]).map(([, o]) => (o.p ||= new THREE.Vector3(o.x, course.height(o.s, o.x), o.s), o))); }
+  const stakes = add(trailPoles([], 840)); let staked = [];
+  function stake() { if (staked.length === eyes.length && eyes.every((e, i) => Math.hypot(e.s - staked[i].s, e.x - staked[i].x) < 40)) return; staked = eyes.map(e => ({ s: e.s, x: e.x }));
+    lamps?.put(lights.map(o => [gap(o.s, o.x), o]).filter(o => o[0] < 420).map(([, o]) => o));
+    stakes.put(edges.map(o => [gap(o.s, o.x), o]).filter(o => o[0] < 280).sort((a, b) => a[0] - b[0]).map(([, o]) => (o.p ||= new THREE.Vector3(o.x, course.height(o.s, o.x), o.s), o))); }
   // The lamps stand on the left, clear of the open snow. Every one of them glows from afar; the poles are only the ones near you.
   const lights = !dark || wild ? [] : course.trails.filter(t => t.title).flatMap(t => { const out = []; for (let i = 0; i < t.p.length; i += EVERY) { const off = t.l[i] + 3.4, s = t.p[i][0] - Math.sin(t.dir[i]) * off, x = t.p[i][1] + Math.cos(t.dir[i]) * off, n = course.near(s, x); if (n && n.t !== t && n.edge < 1.5) continue; out.push({ s, x, way: t.dir[i], p: new THREE.Vector3(x, course.ground(s, x), s) }); } return out; });
   const lamps = lights.length ? add(floodlights(lights)) : null;
@@ -164,12 +166,12 @@ export function makeRoam(course, dark) {
 
   /* ---------- what is there now ---------- */
   const fine = new Map(), mid = new Map(), trees = new Map(), few = new Map();
-  let here = { s: 0, x: 0 }, clock = 0, busy = 0;
-  const away = (s0, x0, size) => Math.hypot(Math.max(s0 - here.s, 0, here.s - s0 - size), Math.max(x0 - here.x, 0, here.x - x0 - size)); // metres from you to a square
+  let clock = 0, busy = 0;
+  const away = (s0, x0, size) => { let d = 1e9; for (const e of eyes) d = Math.min(d, Math.hypot(Math.max(s0 - e.s, 0, e.s - s0 - size), Math.max(x0 - e.x, 0, e.x - x0 - size))); return d; }; // metres from you, or whoever is nearest, to a square
   // Squares of one size within `far`, nearest first.
   function around(size, far) {
-    const out = [], u = here.s + PAD, v = here.x + side + PAD; for (let i = Math.max(0, Math.floor((u - far) / size)); i <= (u + far) / size; i++) for (let j = Math.max(0, Math.floor((v - far) / size)); j <= (v + far) / size; j++) {
-      const s0 = i * size - PAD, x0 = j * size - side - PAD, a = away(s0, x0, size); if (a <= far && s0 + 10 < course.length + PAD && x0 + 10 < side + PAD) out.push([i * 4096 + j, s0, x0, a, i, j]); } return out.sort((a, b) => a[3] - b[3]); }
+    const out = [], seen = eyes.length > 1 ? new Set() : null; for (const e of eyes) { const u = e.s + PAD, v = e.x + side + PAD; for (let i = Math.max(0, Math.floor((u - far) / size)); i <= (u + far) / size; i++) for (let j = Math.max(0, Math.floor((v - far) / size)); j <= (v + far) / size; j++) {
+      if (seen) { const k = i * 4096 + j; if (seen.has(k)) continue; seen.add(k); } const s0 = i * size - PAD, x0 = j * size - side - PAD, a = away(s0, x0, size); if (a <= far && s0 + 10 < course.length + PAD && x0 + 10 < side + PAD) out.push([i * 4096 + j, s0, x0, a, i, j]); } } return out.sort((a, b) => a[3] - b[3]); }
   const clear = (map, size, far) => { for (const [k, o] of map) if (away(o.s0, o.x0, size) > far) { map.delete(k); if (o.m.isGroup) { o.m.children.forEach(c => { c.geometry.dispose(); c.dispose?.(); }); o.m.removeFromParent(); } else drop(o.m); } };
   function keep(map, size, far, make, budget) { let n = 0; for (const [k, s0, x0, , i, j] of around(size, far)) if (!map.has(k)) { if (n >= budget) break; n++; map.set(k, { m: make(s0, x0), s0, x0, i, j }); } return n; }
   let covered = '';
@@ -186,11 +188,11 @@ export function makeRoam(course, dark) {
     for (const [k, o] of few) o.m.visible = !trees.has(k);
     // What stands on the mountain comes nearest first: one at a time while you ride, more when you have just dropped in.
     const wait = [];
-    for (const p of props) { const a = Math.hypot(p.s - here.s, p.x - here.x), far = course.made && p.far < 1e3 ? p.far * RICH.keen : p.far; if (a < far && !p.g) wait.push([p.far > 9e3 ? 0 : a, p]); if (a > far + 60 && p.g) { p.g.traverse(o => { o.geometry?.dispose(); if (o.sign) { o.sign.dispose(); o.material.dispose(); } }); p.g.removeFromParent(); p.g = null; } }
+    for (const p of props) { const a = gap(p.s, p.x), far = course.made && p.far < 1e3 ? p.far * RICH.keen : p.far; if (a < far && !p.g) wait.push([p.far > 9e3 ? 0 : a, p]); if (a > far + 60 && p.g) { p.g.traverse(o => { o.geometry?.dispose(); if (o.sign) { o.sign.dispose(); o.material.dispose(); } }); p.g.removeFromParent(); p.g = null; } }
     for (const [, p] of wait.sort((a, b) => a[0] - b[0]).slice(0, budget > 1 ? 50 : 1)) p.g = add(p.make());
     return made;
   }
-  const move = () => { const p = course.here(); here = { s: p.s, x: p.x }; };
+  const move = () => { const p = course.here(); here = { s: p.s, x: p.x }; eyes = watched?.length ? watched.map(p => ({ s: p.s, x: p.x })) : [here]; };
   /* What has been dug or packed since the last picture: the snow there is worked out again, and nothing else is. */
   const piles = new Map(), boxes = new Map(); let dugAt = -1;
   function mend(o, [s0, s1, x0, x1]) {
@@ -207,7 +209,7 @@ export function makeRoam(course, dark) {
       for (const [id, b] of boxes) if (!now.has(id)) { again.push(b.box); boxes.delete(id); if (piles.has(id)) { drop(piles.get(id)); piles.delete(id); } }
       for (const o of works.list) { const was = boxes.get(o.id); if (was?.rev === o.rev) continue; again.push(was && o.tail || o.box); boxes.set(o.id, { rev: o.rev, box: o.box }); if (piles.has(o.id)) { drop(piles.get(o.id)); piles.delete(o.id); } }
       for (const b of again) for (const o of fine.values()) mend(o, b); }
-    for (const f of works.hits) { const id = f.dug.id, far = Math.hypot(f.s - here.s, f.x - here.x); if (far < 260 && !piles.has(id)) piles.set(id, pile(f)); else if (far > 320 && piles.has(id)) { drop(piles.get(id)); piles.delete(id); } }
+    for (const f of works.hits) { const id = f.dug.id, far = gap(f.s, f.x); if (far < 260 && !piles.has(id)) piles.set(id, pile(f)); else if (far > 320 && piles.has(id)) { drop(piles.get(id)); piles.delete(id); } }
   }
   // The height of the fine snow as it is drawn at a spot, triangle by triangle (prints.js).
   function drawn(s, x) {
@@ -215,7 +217,8 @@ export function makeRoam(course, dark) {
     const n = 64, d = FINE / n, u = clamp(Math.floor((s - o.s0) / d), 0, n - 1), v = clamp(Math.floor((x - o.x0) / d), 0, n - 1), a = u * (n + 1) + v; return onSquare(o.m.geometry.attributes.position.array, a, a + n + 1, a + 1, a + n + 2, x, s);
   }
   return { group: all, ground: top, drawn, floor: course.made ? (s, x) => rocky(course, s, x) : null, see: course.decor.far || see, tint: glow, night: dark ? 1 : 0, north: false, hall: false, lamp: () => null,
-    build() { move(); town.update(here.s, here.x); refresh(200); dig(); stake(); },
-    update(s, dt) { move(); dig(); stake(); clock += dt; for (const p of props) if (p.g && p.tick) p.tick(clock, here); town.update(here.s, here.x, dt, 2); if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
+    watch(list) { watched = list; }, // [{s, x}] for everyone on this screen, or null for just you
+    build() { move(); town.update(here.s, here.x, 0, 1e9, eyes); refresh(200); dig(); stake(); },
+    update(s, dt) { move(); dig(); stake(); clock += dt; for (const p of props) if (p.g && p.tick) p.tick(clock, here); town.update(here.s, here.x, dt, 2, eyes); if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
     dispose() { town.dispose(); all.removeFromParent(); all.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.sign?.dispose(); }); } };
 }
