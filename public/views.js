@@ -175,8 +175,8 @@ const ABOVE=.75; // metres
 function stand(view,p,course,ground,x,lastAir,look,tall,steady=false,trail=null){
   if(view==='filmer'&&!p.foot)return filmer(p,course,ground,x,lastAir,look,tall,steady,trail);
   const [back0,up,ahead,aimY,k,lens]=SHOT[view]||SHOT.mid, fast=Math.min(1,p.v/24), bend=course.turned(p.s), behind=p.behind||0; // behind: a person's camera comes round after them, not after the trail
-  const close=p.foot?.72:1, flat=(back0*close+(tall?.4:0)+fast*1.5*back0/6+Math.min(3,lastAir*.55)), back=flat*Math.cos(look.e);
-  const way=bend+behind+(p.foot?0:(p.turn-behind)*.4)+look.a, lead=ahead*(p.foot?.3:1)*clamp(1-Math.abs(look.a)/1.1,0,1), sl=course.pitch(p.s+4,p.x);
+  const walks=p.foot&&!(p.sled>0), close=walks?.72:p.sled>0?1.22:1, flat=(back0*close+(tall?.4:0)+fast*1.5*back0/6+Math.min(3,lastAir*.55)), back=flat*Math.cos(look.e);
+  const way=bend+behind+(walks?0:(p.turn-behind)*.4)+look.a, lead=ahead*(walks?.3:1)*clamp(1-Math.abs(look.a)/1.1,0,1), sl=course.pitch(p.s+4,p.x);
   let ez=p.s-Math.cos(way)*back, ex=x-Math.sin(way)*back;
   let ey=p.y-sl*back*Math.cos(look.a)*.75+up*close+lastAir*.12+Math.sin(look.e)*flat;
   /* Whoever films you skis in your track. They are still down on the ramp when you leave the lip, up in the air as you come down, and they swing
@@ -249,14 +249,13 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
   // A landscape lens needs more downward pitch to catch the tails while riding switch.
   const tails=!r.board&&!air?.245*behind*T.MathUtils.smoothstep(cam.aspect,.62,1.4):0;
   mem.tails=ease(mem.tails??tails,tails,8,dt);
-  mem.wall=ease(mem.wall??0,p.wall||0,12,dt);const up=Math.abs(mem.wall)>.01, tilt=p.foot?0:Math.atan(course.pitch(p.s+3,p.x))*Math.cos(mem.wall)*(p.peek?Math.cos(p.yaw+front(p)+p.neck-p.turn):1), over=Math.abs(p.pitch);
-  // Looking back, the hill goes up where it went down.
-  mem.down=ease(mem.down,(air?-.34:p.foot?p.act?p.act===2?p.actT<.8?-.85:-.3:p.actT<.5?-.66:-.3:p.fly>0?-.34:-.14-.12*Math.abs(p.stepping||0):-.27-GLIMPSE*(p.chop||0)-(r.board?.18:.1)*inDeep(p))+tilt*(air?.8:1),6,dt);
+  mem.wall=ease(mem.wall??0,p.wall||0,12,dt);const up=Math.abs(mem.wall)>.01, tilt=p.sled>0?p.sledP*.7:p.foot?0:Math.atan(course.pitch(p.s+3,p.x))*Math.cos(mem.wall)*(p.peek?Math.cos(p.yaw+front(p)+p.neck-p.turn):1), over=Math.abs(p.pitch);
+  mem.down=ease(mem.down,(air?-.34:p.foot?p.act?p.act===2?p.actT<.8?-.85:-.3:p.actT<.5?-.66:-.3:p.fly>0?-.34:p.sled>0?-.34:-.14-.12*Math.abs(p.stepping||0):-.27-GLIMPSE*(p.chop||0)-(r.board?.18:.1)*inDeep(p))+tilt*(air?.8:1),6,dt);
   eye.setFromAxisAngle(Y,bend);
   if(up)eye.multiply(q.setFromAxisAngle(Z,mem.wall*.82)); // on the wall of a halfpipe the hill is beside you
   if(air)eye.multiply(q.setFromAxisAngle(axis.set(Math.cos(p.axis),0,Math.sin(p.axis)),p.pitch*T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(over,1.2,2.2))));
   else if(!steady)eye.multiply(q.setFromAxisAngle(Z,(p.rail?-p.tip*.34:-(p.roll??p.edge)*.85)*.32));
-  eye.multiply(q.setFromAxisAngle(Y,(p.foot?0:p.yaw+front(p))+neck)).multiply(AROUND).multiply(q.setFromAxisAngle(X,mem.down-.12*behind-mem.tails+look.e));
+  eye.multiply(q.setFromAxisAngle(Y,(p.sled>0?p.yaw:p.foot?0:p.yaw+front(p))+neck)).multiply(AROUND).multiply(q.setFromAxisAngle(X,mem.down-.12*behind-mem.tails+look.e));
   cam.quaternion.copy(eye);
   r.head.updateWorldMatrix(true,false);
   cam.position.copy(r.head.localToWorld(to.set(0,.005*r.H,.074*r.H)));

@@ -655,7 +655,7 @@ function hud(p){
   const now=exit||!!ready||lip!==null&&lip<.24;
   const loaded=Math.abs(p.press)>.4?(p.press>0?'Nose':'Tail'):'';
   const balance=loaded?loaded+(rail?' press':' butter'):'';
-  const status=p.tumble?p.rise?'Getting up':'Down':p.seat>0&&!p.fix?p.seated?'Sitting':'Getting up':p.act?['','Vault','Over the rail','Climbing up'][p.act]:p.fly>.1?'Jump':p.hop?'Hop':p.crawling?'Crawling':p.fix?(p.fix.what==='boots'?(p.loose?'Buckling up':'Loosening your boots'):p.fix.what==='lift'?'Picking up':p.fix.what==='drop'?'Putting down':p.foot?(p.board?'Strapping in':'Clicking in'):(p.board?'Unstrapping':'Stepping out')):p.foot?(p.lost&3?'Find your gear, or press Gear back on':p.v>.3?p.wade>.5?'Wading':p.stepping>.5?p.run?'Running up the stairs':'Up the stairs':p.stepping<-.5?p.run?'Running down the stairs':'Down the stairs':p.duck>.12?'Ducking under':p.run?p.sprint>.6?'Sprinting':'Running':'Walking':p.haul?(p.board?'Carrying your board':'Carrying your skis'):'On foot'):air?((Math.abs(angle)>30||lean?lean+(Math.abs(angle)>30?(angle>0?'L ':'R ')+Math.abs(angle)+'°':''):'')+(p.grabbed?'  '+p.grabbed:'')).trim()||'Air '+p.airTime.toFixed(1)+' s':
+  const sled=p.sled>0, status=sled?p.sled<1?'Snowmobile':p.sledAir>.15?'Air '+p.sledAir.toFixed(1)+' s':p.sledV<-.3?'Reverse':p.v<.3&&p.sledGas<.1?'Snowmobile':p.sledGas>.9?'Full gas':p.sledGas<-.3?'Braking':'Snowmobile':p.tumble?p.rise?'Getting up':'Down':p.seat>0&&!p.fix?p.seated?'Sitting':'Getting up':p.act?['','Vault','Over the rail','Climbing up'][p.act]:p.fly>.1?'Jump':p.hop?'Hop':p.crawling?'Crawling':p.fix?(p.fix.what==='boots'?(p.loose?'Buckling up':'Loosening your boots'):p.fix.what==='lift'?'Picking up':p.fix.what==='drop'?'Putting down':p.foot?(p.board?'Strapping in':'Clicking in'):(p.board?'Unstrapping':'Stepping out')):p.foot?(p.lost&3?'Find your gear, or press Gear back on':p.v>.3?p.wade>.5?'Wading':p.stepping>.5?p.run?'Running up the stairs':'Up the stairs':p.stepping<-.5?p.run?'Running down the stairs':'Down the stairs':p.duck>.12?'Ducking under':p.run?p.sprint>.6?'Sprinting':'Running':'Walking':p.haul?(p.board?'Carrying your board':'Carrying your skis'):'On foot'):air?((Math.abs(angle)>30||lean?lean+(Math.abs(angle)>30?(angle>0?'L ':'R ')+Math.abs(angle)+'°':''):'')+(p.grabbed?'  '+p.grabbed:'')).trim()||'Air '+p.airTime.toFixed(1)+' s':
     rail?(balance||on.name)+' · '+(exit?'Pop off!':Math.ceil(end)+' m left'):
     balance?balance+(Math.abs(p.pivotTurn)>.3?' · '+Math.round(Math.abs(p.pivotTurn)*180/Math.PI)+'°':''):
     p.done?CONTEST?.on?'Finished':'Bottom of the mountain':p.v<.1&&!p.going?CONTEST?.on&&W.gated?'Get ready':(byKeys()?`${names().keys?'Press':'Push'} ${names().push} to start`:'Push up to start'):p.low?'Crouched':STOPS[p.stopping]?stopName(p):p.surge>.3?'Hard push':p.pumpT?'Pumping':p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':p.soft>.75?'Deep powder':p.soft>.3?'Off piste':CONTEST?.on?CONTEST.kind:STORY?.on?'Story':'Free ride';
@@ -667,13 +667,13 @@ function hud(p){
   const rep=p.review;
   put('repReadout',rep&&p.reviewTime>0&&!air&&!rail?
     (rep.miss?'Miss · ':'')+(rep.center===null?'':rep.center+'% centered · ')+rep.error+'° off · '+rep.hit.toFixed(1)+' m/s impact':'');
-  if(byKeys())drawHints(air?p.airTime>.4&&p.left<.6&&!p.plain&&!p.pipe&&!p.approach&&Math.abs(p.flip)<3?'land':'air':rail?'rail':p.foot?'foot':p.v<1&&!p.done?'stopped':p.way?p.way<0?'tail':'nose':'snow');
-  const directions=air?['Front','Back']:p.foot?['','']:p.low||rail?['Nose','Tail']:['Push','Brake'];
+  if(byKeys())drawHints(air?p.airTime>.4&&p.left<.6&&!p.plain&&!p.pipe&&!p.approach&&Math.abs(p.flip)<3?'land':'air':rail?'rail':sled?'sled':p.foot?'foot':p.v<1&&!p.done?'stopped':p.way?p.way<0?'tail':'nose':'snow');
+  const directions=air?['Front','Back']:sled?['Gas','Brake']:p.foot?['','']:p.low||rail?['Nose','Tail']:['Push','Brake'];
   for(let i=0;i<2;i++)if(arrows[i].textContent!==directions[i])arrows[i].textContent=directions[i];
-  view.classList.toggle('walking',!!p.foot);drawKit(p);drawTurn(p);SPOT.draw();
-  put('steerLabel',p.foot?'Walk':air?'Spin':p.combo?'Butter':p.low&&p.v>1.2?'Press':rail?'Balance':loaded?'Pivot':'Steer');
+  view.classList.toggle('walking',!!p.foot&&!sled);drawKit(p);drawTurn(p);SPOT.draw();
+  put('steerLabel',sled?'Steer':p.foot?'Walk':air?'Spin':p.combo?'Butter':p.low&&p.v>1.2?'Press':rail?'Balance':loaded?'Pivot':'Steer');
   put('popLabel',p.foot?'Look':air?(p.held&&p.grip?'':'Grab'):p.padPressure?(p.padPressure>0?'Nose':'Tail'):p.low?'Load':'Pop');
-  put('leftHint',p.foot?'Walk':air?'Spin ↔ Flip ↕\uFE0E':p.combo?'Turn to butter':p.low&&p.v>1.2?'↑ Nose · ↓ Tail\uFE0E':rail?Math.abs(p.tip)>.4||!p.board&&p.rail?.w>=.3&&Math.abs(Math.sin(p.yaw))>.8?'Keep the dot centred':'↑ Nose · ↓ Tail\uFE0E':p.gas>.35?'Tuck':STOPS[p.stopping]?stopName(p):'Carve ↔\uFE0E');
+  put('leftHint',sled?'Gas ↑ · Brake ↓ · Steer ↔\uFE0E':p.foot?'Walk':air?'Spin ↔ Flip ↕\uFE0E':p.combo?'Turn to butter':p.low&&p.v>1.2?'↑ Nose · ↓ Tail\uFE0E':rail?Math.abs(p.tip)>.4||!p.board&&p.rail?.w>=.3&&Math.abs(Math.sin(p.yaw))>.8?'Keep the dot centred':'↑ Nose · ↓ Tail\uFE0E':p.gas>.35?'Tuck':STOPS[p.stopping]?stopName(p):'Carve ↔\uFE0E');
   put('rightHint',p.foot?'Look around':air?(p.bone>.3?'Ease off to bring it back':p.twoTap?'2 taps: '+p.twoTap:p.grip?'Hold it out to tweak':'Push to grab'):p.low?'Lift to pop':p.padPressure?'In to pop':'Tap pop · Hold low');
   view.classList.toggle('air',air);view.classList.toggle('feet',!SCHOOL.busy&&!PARTY.on&&!!(padOn?pad()?.setup:keySet)?.feet&&!p.held);view.classList.toggle('rail',rail);view.classList.toggle('now',now&&!air&&!paused);
   // A press on snow has its own balance: right is too far over the end, left is sinking back down.
@@ -718,8 +718,8 @@ let HANDS=null; // what your hands can do on foot: handsui.js
 let kitKey='', rowsNow=[];
 function drawKit(p){
   const near=p.foot&&!p.haul&&Math.hypot(p.s-p.kit.s,p.x-p.kit.x)<=W.reach, b=p.board, gear=b?'board':'skis';
-  let rows=paused||SCHOOL.busy||p.fix||p.down||p.done&&!p.foot||PARTY.on?[]:p.tumble?[]:p.seated?[['sit','Stand up']]:p.crawling?[['crawl','Stand up']]:p.foot&&p.lost&3?[['jog',p.jog?'Walk':'Run'],['bindings','Gear back on'],['more','Hands']]:p.foot?[['jog',p.jog?'Walk':'Run'],...p.haul?[['haul','Put down '+gear],['bindings',b?'Strap in':'Click in']]:near?[['haul','Carry '+gear],['bindings',b?'Strap in':'Click in']]:[],['more','Hands']]:p.surface==='snow'&&p.v<.6&&!(byKeys()&&names().bindings&&names().rodeoL)/* the key bar says both */?[['bindings',b?'Unstrap':'Unclip skis'],['sit','Sit']]:[];
-  rowsNow=rows;
+  let rows=p.sled>0?[]:paused||SCHOOL.busy||p.fix||p.down||p.done&&!p.foot||PARTY.on?[]:p.tumble?[]:p.seated?[['sit','Stand up']]:p.crawling?[['crawl','Stand up']]:p.foot&&p.lost&3?[['jog',p.jog?'Walk':'Run'],['bindings','Gear back on'],['more','Hands']]:p.foot?[['jog',p.jog?'Walk':'Run'],...p.haul?[['haul','Put down '+gear],['bindings',b?'Strap in':'Click in']]:near?[['haul','Carry '+gear],['bindings',b?'Strap in':'Click in']]:[],['more','Hands']]:p.surface==='snow'&&p.v<.6&&!(byKeys()&&names().bindings&&names().rodeoL)/* the key bar says both */?[['bindings',b?'Unstrap':'Unclip skis'],['sit','Sit']]:[];
+  rowsNow=rows;const ride=!p.foot&&!paused&&!SCHOOL.busy&&!PARTY.on?W.sleds?.acts(p)[0]:null;if(ride)rows=[...rows,['sled',ride.label]];
   if(HANG&&!paused&&!SCHOOL.busy&&!PARTY.on)rows=HANG.rows(p,rows,false);HANG?.draw();
   if(PEOPLE&&!paused&&!SCHOOL.busy&&!PARTY.on)rows=PEOPLE.rows(p,rows,false);
   // With a keyboard the hints name the usual keys, so only what is in reach right now gets a button, with its key on it. `more` opens the hands panel (handsui.js).
@@ -741,10 +741,10 @@ function padState(p){
   else{
     for(const [k,t] of rowsNow)if(SIGNS[k])add(k,t,k==='haul'&&p.haul?'drop':k==='bindings'&&!foot?'unclip':t==='Stand up'?'stand':SIGNS[k][0],t==='Stand up'||t==='Gear back on'?7:SIGNS[k][1]);
     if(foot&&HANG){for(const a of HANG.acts(p))add(a.id,a.label,a.icon,a.rank,a.left);if(W.hang.busy)add('hangUp',W.hang.dancing?'Stop dancing':'Stand up','stand',2);}
-    else if(!foot){const o=W.hang?.beside;if(o)add('talkto','Talk to '+o.who.name,'talk',4);}
+    else if(!foot){for(const a of W.sleds?.acts(p)||[])add('sled',a.label,a.icon,a.rank);const o=W.hang?.beside;if(o)add('talkto','Talk to '+o.who.name,'talk',4);}
   }
   const list=acts.map((a,i)=>[a,i]).sort((a,b)=>b[0].rank-a[0].rank||a[1]-b[1]).slice(0,3).map(([a])=>a.left>1?[a.id,a.label,a.icon,a.left]:[a.id,a.label,a.icon]);
-  return {on:foot?'foot':'ride',acts:list,balls:W.life?.can&&!p.hang&&!p.item&&!(foot&&p.haul&&p.pole)?W.life.pocket:null,run:!!p.jog,held:!!W.life?.held,free:!(p.seated||p.crawling||p.hang||p.done&&!foot)};
+  return {on:foot?'foot':'ride',acts:list,balls:W.life?.can&&!p.hang&&!p.item&&!(foot&&p.haul&&p.pole)?W.life.pocket:null,run:!!p.jog,held:!!W.life?.held,free:!(p.sled>0||p.seated||p.crawling||p.hang||p.done&&!foot)};
 }
 function padPress(a){
   const p=W?.stats();if(!p)return;if(a==='run-'){if(ran){p.jog=p.run=performance.now()-ran.t<260&&!ran.was;ran=null;}return;}if(a==='ballx')return W.life?.unhold();
@@ -1793,7 +1793,8 @@ const doKey={
   hand:()=>{if(paused||!inHand())return;setPole({hand:-inHand().hand});if(W)Object.assign(W.stats(),{msg:(S.selfie?.on?'Camera':'Phone')+' in your '+(inHand().hand>0?'left':'right')+' hand',ttl:1.3});},
   back:()=>{if(!paused)W?.back(true);},eye:()=>setCamera('eye'),near:()=>setCamera('near'),mid:()=>setCamera('mid'),far:()=>setCamera('far'),action:()=>setCamera('action'),lens:()=>cameraSettings(),
   camera:()=>{const all=Object.keys(KEYS.views);setCamera(all[(all.indexOf(S.cam||'mid')+1)%all.length]);},
-  jog:()=>{if(paused||!W)return;const p=W.stats();p.jog=!p.jog;p.run=p.jog;},boots:()=>paused||W.boots(),bindings:()=>{if(paused||SCHOOL.busy)return;END.on?endDo.bindings():W.bindings();},haul:()=>paused||SCHOOL.busy||W.haul(),sit:()=>paused||SCHOOL.busy||W.sit(),crawl:()=>paused||SCHOOL.busy||W.crawl(),hop:()=>paused||SCHOOL.busy||W.hop(),regrip:()=>paused||SCHOOL.busy||W.regrip(),
+  sled:()=>{if(!paused&&!SCHOOL.busy)W?.sleds?.acts(W.stats())[0]?.run();},
+  jog:()=>{if(paused||!W)return;const p=W.stats();if(p.sled>0)return;p.jog=!p.jog;p.run=p.jog;},boots:()=>paused||W.boots(),bindings:()=>{if(paused||SCHOOL.busy)return;END.on?endDo.bindings():W.bindings();},haul:()=>paused||SCHOOL.busy||W.haul(),sit:()=>paused||SCHOOL.busy||W.sit(),crawl:()=>paused||SCHOOL.busy||W.crawl(),hop:()=>paused||SCHOOL.busy||W.hop(),regrip:()=>paused||SCHOOL.busy||W.regrip(),
   more:()=>doKey.hands(),hands:()=>{if(paused||SCHOOL.busy||PARTY.on||!W)return;if(!W.stats().foot){if(W.stats().v<1)Object.assign(W.stats(),{msg:'Step out first, then your hands are free',ttl:2});return;}HANDS?.toggle();},
   wave:()=>{if(!paused&&!SCHOOL.busy)HANDS?.greet();},
   record:toggleRec,ball:()=>{if(!paused&&!SCHOOL.busy)W?.life?.pitch();},

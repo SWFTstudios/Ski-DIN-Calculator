@@ -13,6 +13,7 @@ import { IDLES } from './handling.js';
 import {fluid,follow as follow_} from './fluid.js';
 import { lounging } from './lounge.js';
 import { shovelling } from './dig.js';
+import { drive, sledding } from './sled.js';
 import { deckAt } from './inside.js';
 import { villageOf } from './village.js';
 import { faceOf } from './feelings.js';
@@ -1384,12 +1385,12 @@ function down(p,course,dt,oldX,oldS){
 function tickSale(p){if(p.sold){p.sold=false;p.stats.yards=(p.stats.yards||0)+1;announce(p,'Yard sale!');}else if(p.lost&SKIS&&p.knew!==(p.lost&SKIS)){if(!p.yard)announce(p,popped(p.lost&SKIS,p));}p.knew=p.lost&SKIS;}
 function bend(p,what,time){p.fix={what,t:0,time};p.v=0;p.going=false;p.windup=null;}
 export function buckle(p){
-  if(p.fix)return;
+  if(p.fix||p.sled>0)return;
   if(!still(p)){announce(p,'Stop first to reach your boots');return;}
   bend(p,'boots',1.1);
 }
 export function bindings(p){
-  if(p.fix)return;
+  if(p.fix||p.sled>0)return;
   const kit=p.board?'board':'skis';
   if(!still(p)){announce(p,p.board?'Stop first to unstrap':'Stop first to step out');return;}
   if(p.foot){
@@ -1407,11 +1408,11 @@ const away=p=>Math.hypot(p.s-p.kit.s,p.x-p.kit.x)>NEARBY;
 function setDown(p,ride,course){const face=wrap(p.turn,2*pi);p.kit=ride?{s:p.s,x:p.x,turn:clamp(face,-1.35,1.35),heading:0}:{...restingPlace(p,course,face),heading:0};}
 // Hold it another way, or in the other hand. With nothing to carry, your hands go in your pockets.
 export function regrip(p){
-  if(!p.foot||p.fix||p.tumble||p.seated||p.crawling)return;
+  if(p.sled>0||!p.foot||p.fix||p.tumble||p.seated||p.crawling)return;
   if(p.haul)announce(p,(p.board?'Board ':'Skis ')+nextGrip(p));else{p.pockets=!p.pockets;announce(p,p.pockets?'Hands in your pockets':'Hands out');}
 }
 export function haul(p,course){
-  if(!p.foot||p.fix)return;
+  if(p.sled>0||!p.foot||p.fix)return;
   if(p.lost&SKIS){announce(p,'Walk to each ski to pick it up');return;}
   if(!p.haul&&away(p)){announce(p,'Walk back to your '+(p.board?'board':'skis'));return;}
   if(p.haul)setDown(p,false,course);
@@ -1472,6 +1473,7 @@ function effortful(p,dt,size){
 }
 // Walking in boots: a brisk 1.9 m/s, or a jog that grows to 5.6. Forward is away from the camera, uphill is slower, and nothing slides.
 function walk(p,course,dt){
+  if(p.sled>0){drive(p,course,dt,{tell:t=>announce(p,t),edge:()=>{const v=p.v;p.v=Math.abs(p.sledV);hem(p,course,dt);if(p.v<Math.abs(p.sledV))p.sledV=Math.sign(p.sledV)*p.v;else p.v=v;},off:(v,hit,side,says)=>thrown(p,course,v,hit,side,says)});return;}
   if(busy(p,course,dt,t=>announce(p,t))){p.yaw=p.turn;p.load=1;return;}
   const sat=p.seat>0||p.seated;posture(p,dt);
   const size=p.fix||sat?0:Math.min(1,Math.hypot(p.move,p.gas)), way=p.view+(p.own&&!course.open?p.behind:0)+Math.atan2(p.move,p.gas);
@@ -1511,6 +1513,16 @@ function floating(p,dt){
   const d=depthOf(p.soft)*clamp(sinks(p),.5,1.5), to=d*(.24-.36*clamp(p.v/15,0,1)+.1*pillow(p.s,p.x)*clamp(p.v/8,0,1)+.33*p.edge*p.edge+.07*clamp(p.load-1,-1,2)+.12*Math.abs(p.slash)*(1-.8*p.chop)-.05*p.chop+.34*p.plunge);
   p.sinkV+=((to-p.sink)*62-p.sinkV*6.4)*dt;p.sink=clamp(p.sink+p.sinkV*dt,-.17*d,(.44+.3*p.plunge)*d);
   if(d<.01)p.sink=p.sinkV=0;else if(p.sink<=-.17*d||p.sink>=(.44+.3*p.plunge)*d)p.sinkV=0;
+}
+/* Off the snowmobile, by a tree, a hard landing or a hill that is too steep to cross. The machine stays where it is, and your gear lies by you when you are up. */
+function thrown(p,course,v,hit,side,says){
+  const way=going(p), c=Math.cos(way), n=Math.sin(way), solid=says.startsWith('Into');
+  Object.assign(p,{sledS:p.s,sledX:p.x,sledW:way,sled:0,sledV:0,sledSlip:0,sledAir:0,sledP:0,sledR:0,sledLean:0,foot:false,flung:1,surface:'snow',lost:0,knew:0,kit:null});
+  // Over the bars you carry on the way you were going, a little to the side when something solid stopped the machine.
+  const go=Math.max(6.5,v*.8), push=solid?side*(1.5+.12*v):side*2.4;
+  const ok=fall(p,Math.max(9,v),hit,side,course,{vel:[go*n+push*c,Math.max(1.6,p.vy*.3+1.8),go*c-push*n],turn:[1.2*c,0,-1.2*n]});
+  if(!ok){Object.assign(p,{foot:true,flung:0,lost:0,knew:0,surface:'foot',kit:{s:p.s,x:p.x,turn:clamp(p.turn,-1.3,1.3),heading:0}});p.v=0;announce(p,says);return;}
+  p.v=go;p.impact=1;p.downSide=side;p.swing=0;p.rate=0;p.stats.falls++;down_(p,course);announce(p,says);
 }
 // The end of a free roam map. You are held a good way inside it, on snow, on foot or in the air, and lose the speed that was taking you out.
 function hem(p,course,dt){
@@ -2037,7 +2049,7 @@ const ROLL=10; // how quickly a body rolls from edge to edge, rad/s
 export function animateRide(p,r,course){r.spin.position.set(0,r.pivot,0);
   r.afoot=p.foot;let put=bodyOf(p);
   if(p.foot&&!p.tumble&&course?.height){ // on your feet, onfoot.js has the whole body. Bent over your boots or wading, the old way shows through.
-    const own=onFoot(p,course,r.H,hopping(p)), idle_=p.hangK||p.item||p.gestT?lounging(p,own):own, mine=p.spade>0?shovelling(p,idle_):idle_, w=Math.max(1-p.wade,p.spadeK||0)*(1-(p.fix?ease_(Math.sin(Math.min(1,p.fix.t/p.fix.time)*pi)*1.6)*bendOf(p):0));put=put?{...blend(mine,put,put.w),w:1-(1-w)*(1-put.w),limp:put.limp}:w>.001?{...mine,w}:null;
+    const own=onFoot(p,course,r.H,hopping(p)), idle_=p.hangK||p.item||p.gestT?lounging(p,own):own, mine=p.sled>0?sledding(p,own,r.H):p.spade>0?shovelling(p,idle_):idle_, w=Math.max(1-p.wade,p.spadeK||0,p.sled||0)*(1-(p.fix?ease_(Math.sin(Math.min(1,p.fix.t/p.fix.time)*pi)*1.6)*bendOf(p):0));put=put?{...blend(mine,put,put.w),w:1-(1-w)*(1-put.w),limp:put.limp}:w>.001?{...mine,w}:null;
   }const mine=faceOf(p,r.mood_||={},r.o.cm%7*.31+(r.board?.5:0));if(put&&p.foot&&!p.tumble){const o=mine;put={...put,nod:put.nod+o.nod+.16*o.slump,look:put.look+.7*o.look,cock:(put.cock||0)+o.tilt,lean:put.lean+.09*o.slump+.02*o.shake,twist:put.twist+.03*o.shake};}
   const held=p.doll&&put?.limp?limp(r,p.doll,put,put.limp):null;
   ride_(p,r,course,held?held.put:put);r.feel?.(mine);
@@ -2086,6 +2098,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     guarded(p,foot,1-(put?.w||0));
     foot.lofty=p.idle&&IDLES[Math.abs(p.idle)]?.habit?1:0;r.pose(foot);
     r.spin.rotation.set(0,p.yaw+(p.board&&kitting?front(p,true)*(step_?ease_(p.fix.t/p.fix.time*4):put.w):0),0);
+    if(p.sled>0){const k=ease_(p.sled);r.spin.rotation.set(-p.sledP*k,p.yaw,p.sledR*k);stoodUp(r);}else if(r.sat){r.spin.position.set(0,r.pivot,0);}r.sat=p.sled>0; // you and the machine tip together
     r.root.rotation.set(0,course?course.turned(p.s):0,0);
     if(put?.lay)laid(r,p.yaw,0,p.turn,put);
     r.root.position.set((course?course.centre(p.s):0)+p.x,p.y-.05*(1-(put?.w||0))-deep+(put?put.sink*put.w*r.H:0),p.s);
