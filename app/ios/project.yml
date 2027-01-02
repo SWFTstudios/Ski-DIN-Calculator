@@ -1,0 +1,35 @@
+# `xcodegen` makes STEEZ.xcodeproj from this. See docs/apps.md.
+name: STEEZ
+options: { bundleIdPrefix: com.swftstudios, deploymentTarget: { iOS: "16.4" } }
+settings:
+  base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "1.0.0", CURRENT_PROJECT_VERSION: "1", TARGETED_DEVICE_FAMILY: "1,2" }
+targets:
+  STEEZ:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - { path: Assets.xcassets }
+      - { path: ../www, type: folder, buildPhase: resources }
+      - { path: ../app.json, buildPhase: resources }
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: com.swftstudios.ride, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon }
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: "SWFT SNOW"
+        CFBundleName: "SWFT SNOW"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSApplicationCategoryType: public.app-category.sports-games
+        UILaunchScreen: { UIColorName: Night }
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSCameraUsageDescription: To scan your gear or a code. Nothing is filmed.
+        NSMicrophoneUsageDescription: To record your own voice for a film.
+        NSPhotoLibraryAddUsageDescription: To save your films and pictures.
+        ITSAppUsesNonExemptEncryption: false
+        GCSupportsControllerUserInteraction: true
