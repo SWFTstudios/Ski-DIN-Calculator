@@ -139,7 +139,7 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
   function pick(o,talks=false){focus=o;till=clock+(talks?18:12);if(talks)return;const g=social.gauge(o.id), n=note(o);n.hey=clock;social.saw(o.id,o.name);say(o,line(g<-.22?SAY.cold:g<-.06?SAY.wary:social.met(o.id)?SAY.yo:SAY.hey,{},rand),{asked:true});}
   const kept=()=>{if(focus&&(clock>till||!people.includes(focus)||far(focus)>30))focus=null;return focus;};
   function target(){const w=way(P)+course().turned(P.s)+(P.view||0);const f=kept();if(f&&aimed(hand(P,tall()),w,[{at:up(f.p),o:f}],1.3))return f;return aimed(hand(P,tall()),w,people.map(o=>({at:up(o.p),o})))?.o||null;}
-  const ready=()=>on.balls&&mode==='live'&&!(cool>0||P.toss>0||P.tumble>0||P.fix||P.rail||P.surface==='air'||P.item||P.haul&&P.foot&&P.pole);
+  const ready=()=>on.balls&&mode==='live'&&!(cool>0||P.toss>0||P.tumble>0||P.fix||P.rail||P.surface==='air'||P.item||P.haul&&P.foot&&P.pole||P.sled>0);
   /* Hold the button and the ring stays on one person: it closes in, the camera keeps them in the picture (`aim`, world.js) and the throw gets better.
      Let go to throw. A quick tap throws right away, as ever. Nothing turns you, only your eyes, and only while you hold. */
   let lock=null, got=-9, run=0, ranAt=-99;
@@ -201,7 +201,7 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
     for(const q of [P,...people.map(o=>o.f||o.p)])if(q.toss>0){q.toss+=dt/TOSS;if(q.toss>=1)q.toss=0;}
     for(const q of [P,...people.map(o=>o.f||o.p)])if(q.ouch>0){q.ouch+=dt/OUCH;if(q.ouch>=1)q.ouch=0;}
     seek();
-    if(on.solid&&!P.fix&&!P.hang&&!P.wall&&!P.pipe)for(const o of people)if(Math.abs(o.p.s-P.s)<4&&!(o.f&&(o.f.h||o.f.up>.1||o.f.with||o.f.meeting||o.f.swing||o.f.staff||P.foot)))touch(o,dt,!!match);
+    if(on.solid&&!(P.sled>0)&&!P.fix&&!P.hang&&!P.wall&&!P.pipe)for(const o of people)if(Math.abs(o.p.s-P.s)<4&&!(o.f&&(o.f.h||o.f.up>.1||o.f.with||o.f.meeting||o.f.swing||o.f.staff||P.foot)))touch(o,dt,!!match);
     if(on.solid)among(dt);
     if(match){if(match.settled&&settled!==match){settled=match;results(match);}}
     notice(dt,!match&&P.surface!=='air');if(!match&&!online)feuds(dt);

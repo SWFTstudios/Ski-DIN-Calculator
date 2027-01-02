@@ -66,6 +66,8 @@ export function mix(p,env){
   if(up){out.wind+=in_?.05:.2;out.windHz=in_?230:360;out.air*=in_?.4:1;out.glide+=.2*up.slide;}
   // The lift beside a made course has no moving chairs to listen to, so its cable and wheels are worked out from how near a tower is.
   if(env.lift&&!l){const n=clamp(env.lift.near);out.cable=.4*Math.sqrt(n);out.wheels=.45*n;out.cablePan=out.wheelsPan=clamp(env.lift.pan,-1,1);}
+  // A snowmobile: yours, or else the nearest one of a friend. Under its noise you hear little of the wind.
+  {const own=p.sled>0, o=own?sledSound(p):env.sled?.p?sledSound(env.sled.p):null, near=own?1:clamp(env.sled?.near||0);out.sled=o?o.gain*near:0;out.sledRate=o?.rate||1;out.sledHz=(o?.hz||800)*(own?1:.25+.75*near);out.sledPan=own?0:clamp(env.sled?.pan||0,-1,1);out.sledTrack=o?o.track*near:0;out.sledTrackRate=o?.trackRate||1;if(own){out.wind*=.6;out.rush*=.6;}}
   for(const k of ['lift','gun','other','party','fire','heli','crowd']){const o=env[k];out[k]=o?clamp(o.near):0;out[k+'Pan']=o?clamp(o.pan,-1,1):0;}
   return out;
 }
@@ -102,7 +104,7 @@ export function events(was,p){
   if(now.smashed>(was.smashed||0))out.push(['smash',1]);
   if(now.splats>(was.splats||0))out.push(['ball',clamp(p.splatK||.5,.1,1)]);
   /* Boots: a stroll is quiet, a run is loud and comes down nearly flat, and nothing is heard of a foot in the air. */
-  if(now.falls&&was.falls&&p.v>.12&&!(p.fly>0)&&!(p.prone>.5))now.falls.forEach((n,i)=>{if(n!==was.falls[i]+1)return;const toe=i%2, k=clamp(.2+.17*p.v,.2,1);out.push([toe?'toe':'heel',k*(toe?.78:1),{left:i<2}]);});
+  if(now.falls&&was.falls&&!(p.sled>0)&&p.v>.12&&!(p.fly>0)&&!(p.prone>.5))now.falls.forEach((n,i)=>{if(n!==was.falls[i]+1)return;const toe=i%2, k=clamp(.2+.17*p.v,.2,1);out.push([toe?'toe':'heel',k*(toe?.78:1),{left:i<2}]);});
   if(now.foot&&was.foot&&was.fly>0&&!(p.fly>0))for(const left of [true,false])out.push(['heel',left?.95:.8,{left}]);
   if(!now.foot&&now.surface==='snow'&&now.pin>was.pin+.3)out.push(['pole',.45]); // the poles bite
   if(was.fix&&!now.fix)out.push(['click',.7]);
@@ -156,6 +158,23 @@ export function whoops(rate,secs){
   for(let n=0;n<3;n++){const from=R()*secs, k=1+R()*.25, v=.05+R()*.04;for(let i=0;i<9;i++)put((from+i*.19+R()*.02)%secs,.22,t=>v*Math.exp(-t*19)*(Math.sign(Math.sin(6.2832*562*k*t))*.5+Math.sin(6.2832*845*k*t)+.4*Math.sin(6.2832*2240*k*t)*Math.exp(-t*40)));}
   return out;
 }
+/* A snowmobile's engine: two cylinders that fire in turn, 90 times a second here, never quite alike. Each bang rings in the pipe, and the track clatters
+   under it. Played slower it idles, played faster it screams (sledSound below). */
+const TWIN=90;
+const twin=R=>(a,rate)=>{
+  let ph=0, n=0, k=1, other=1, x=0, v=0, low=0;
+  for(let i=0;i<a.length;i++){
+    ph+=TWIN/rate*(1+.012*Math.sin(6.2832*2.7*i/rate));if(ph>=1){ph-=1;n++;other=n%2?1:.8;k=other*(.86+.28*R());}
+    const bang=k*Math.exp(-ph*5.5)*Math.min(1,ph*26), w=R()*2-1;low+=(w-low)*.2;
+    v+=(bang*(1+.5*w)-x*.055-v*.16);x+=v*.22; // the pipe
+    a[i]=Math.tanh(1.5*x)+.5*bang*Math.sin(6.2832*ph*2)+.16*low*(.4+bang)+.07*Math.sin(6.2832*ph*5+w*.3)*k;
+  }
+};
+/* What it plays at: the belt lets the engine run up at once with the throttle, and then the speed catches up with it. */
+export function sledSound(p){
+  const on=p.sled>=1?1:0, gas=clamp(p.sledGas||0), v=clamp(Math.abs(p.sledV||0)/30,0,1.2), air=p.sledAir>0?.25*gas:0, rev=clamp(.14*gas+.5*gas*Math.min(1,.45+v)+.36*v+air,0,1.15);
+  return {gain:on*(.3+.42*gas+.2*v), rate:.62+2.05*rev, hz:420+2600*rev+2400*gas, track:on*(p.sledAir>0?.25:1)*clamp(v*1.5), trackRate:.6+1.3*v};
+}
 // A lift cable: a low, buzzing note from the strands going over the wheels, never quite steady. 106 a second at 5 metres a second. Slower lifts play it slower.
 const strands=R=>(a,rate)=>{
   const f=5/STRAND, part=Array.from({length:9},(_,i)=>({h:i+1,k:1/(i+1)**.9*(.6+.7*R()),w:.13+.5*R(),o:R()*6.28}));let low=0;
@@ -184,7 +203,7 @@ export function song(rate,beat=60/118){
 
 /* The long sounds take up to a sixth of a second each to work out, which stopped the game a moment after your first touch. So a worker, which is this same
    file, makes them on the side. A saved video, and a browser without such workers, makes them on the spot. */
-const LONG={song:()=>song(22050),crowd:()=>murmur(22050,6.1),whoops:()=>whoops(22050,5.3),rotor:rate=>knit(rate,3.046,rotor(seeded(41))),strands:rate=>knit(rate,5.2,strands(seeded(43))),drone:rate=>knit(rate,4.1,drone(seeded(47)))};
+const LONG={song:()=>song(22050),crowd:()=>murmur(22050,6.1),whoops:()=>whoops(22050,5.3),rotor:rate=>knit(rate,3.046,rotor(seeded(41))),twin:rate=>knit(rate,2.5,twin(seeded(59))),strands:rate=>knit(rate,5.2,strands(seeded(43))),drone:rate=>knit(rate,4.1,drone(seeded(47)))};
 let helper, asks=0;const waiting=new Map();
 function made(ctx,names,then){
   const here=()=>then(names.map(n=>LONG[n](ctx.sampleRate))), off=/Offline/.test(ctx.constructor?.name)||typeof ctx.startRendering==='function';
@@ -233,6 +252,8 @@ export function makeDesk(ctx,out=ctx.destination){
   // Made the first time a helicopter comes near.
   const chopper=()=>once('heli',['rotor'],a=>{LOOPS.rotor=bufferOf(ctx,a);layer('heli','rotor',[filter('lowpass',300)]);});
   // Made the first time a real lift comes near.
+  // Somebody starts a snowmobile.
+  const motor=()=>once('sled',['twin'],a=>{LOOPS.twin=bufferOf(ctx,a);layer('sled','twin',[filter('lowpass',900)]);layer('sledTrack','crackle',[filter('bandpass',620,.6)]);});
   const cable=()=>once('cable',['strands','drone'],(a,b)=>{LOOPS.strands=bufferOf(ctx,a);LOOPS.drone=bufferOf(ctx,b);layer('cable','strands',[filter('lowpass',2600)]);layer('wheels','pink',[filter('bandpass',330,1.1)]);layer('motor','drone',[filter('lowpass',1100)]);});
   // Old phones feel every change to the graph, so a layer that has hardly moved is left alone.
   const told=new Map(), to=(param,x,t,k=.05)=>{const old=told.get(param);if(old!==undefined&&Math.abs(old-x)<=Math.max(Math.abs(old)*.012,1e-4))return;told.set(param,x);param.setTargetAtTime(x,t,k);}, set=(n,g,t,o={})=>{const l=L[n];to(l.gain.gain,g,t,o.k);if(o.hz)to(l.f.frequency,Math.min(o.hz,ctx.sampleRate*.45),t,.06);if(o.rate)to(l.src.playbackRate,o.rate,t,.06);if(o.pan!==undefined&&l.side)to(l.side.pan,o.pan,t,.08);};
@@ -260,6 +281,9 @@ export function makeDesk(ctx,out=ctx.destination){
     else puff(t,{sound:'pink',type:'bandpass',hz:420+120*R(),q:.7,gain:1.6*k*q,rise:.02,fall:.12});
   }
   const HIT={
+    // A snowmobile: the starter turns it over and it catches. Switched off, it coughs once and is still.
+    sledStart(t,k){for(let i=0;i<4;i++)puff(t+i*.075,{sound:'pink',type:'bandpass',hz:330+40*i,q:2,gain:.7*k,rise:.01,fall:.05});for(const [d,g] of [[.34,.7],[.43,1],[.5,.8],[.56,.7]]){tone(t+d,{hz:96,end:52,gain:.6*k*g,fall:.05,type:'triangle'});puff(t+d,{sound:'pink',hz:900,gain:.9*k*g,fall:.05});}},
+    sledStop(t,k){for(const [d,g] of [[0,.9],[.1,.6],[.24,.35]]){tone(t+d,{hz:70-60*d,end:38,gain:.5*k*g,fall:.06,type:'triangle'});puff(t+d,{sound:'pink',hz:600,gain:.6*k*g,fall:.06});}},
     pop(t,k){tone(t,{hz:170,end:80,gain:.32*k,fall:.06});puff(t,{hz:2600,gain:.42*k,fall:.09,end:700});},
     land(t,k,s){
       tone(t,{hz:lerp(95,70,k),end:38,gain:.95*k,fall:.09+.1*k});
@@ -346,7 +370,7 @@ export function makeDesk(ctx,out=ctx.destination){
       set('gun',m.gun*.3,t,{pan:m.gunPan,k:.1});if(have)placed('other','air_skis',m.other*.75,t,{pan:m.otherPan,rate:.95*slow,hz:(1500+7000*m.other)*slow});set('other',have?0:m.other*.35,t,{pan:m.otherPan,k:.08});
       if(m.lift>.12&&(chair-=dt)<0){chair=6.5;for(let i=0;i<8;i++)HIT.knock(t+.02+i*.11,m.lift*.4);} // a chair's grip going over the wheels of the tower
       // From far off you only hear the bass of the music. The rest comes in as you get close.
-      if(L.party)set('party',m.party**.8*.8,t,{hz:(160+9000*m.party**1.4)*slow,pan:m.partyPan,k:.2});if(m.crowd>.01&&!L.crowd)fans();if(L.crowd){set('crowd',m.crowd*(.16+.5*m.heat),t,{hz:(900+3600*m.crowd)*slow,pan:m.crowdPan,k:.15});set('whoops',m.crowd*Math.max(0,m.heat-.2)*.85,t,{hz:(1100+4200*m.crowd)*slow,pan:m.crowdPan,k:.12});}if(m.heli>.01&&!L.heli)chopper();if(L.heli)set('heli',m.heli**.9*1.5,t,{hz:(260+5200*m.heli**1.5)*slow,pan:m.heliPan,k:.12});if(have)placed('fire','air_fire',m.fire*.9,t,{pan:m.firePan,hz:3000+13000*m.fire,k:.15});set('fire',have?0:m.fire*.5,t,{pan:m.firePan,k:.15});set('blaze',have?0:m.fire*.45,t,{pan:m.firePan,k:.15});
+      if(L.party)set('party',m.party**.8*.8,t,{hz:(160+9000*m.party**1.4)*slow,pan:m.partyPan,k:.2});if(m.crowd>.01&&!L.crowd)fans();if(L.crowd){set('crowd',m.crowd*(.16+.5*m.heat),t,{hz:(900+3600*m.crowd)*slow,pan:m.crowdPan,k:.15});set('whoops',m.crowd*Math.max(0,m.heat-.2)*.85,t,{hz:(1100+4200*m.crowd)*slow,pan:m.crowdPan,k:.12});}if(m.sled>.01&&!L.sled)motor();if(L.sled){set('sled',m.sled*.62,t,{hz:m.sledHz*slow,rate:m.sledRate*slow,pan:m.sledPan,k:.05});set('sledTrack',m.sledTrack*.5,t,{rate:m.sledTrackRate*slow,pan:m.sledPan,k:.06});}if(m.heli>.01&&!L.heli)chopper();if(L.heli)set('heli',m.heli**.9*1.5,t,{hz:(260+5200*m.heli**1.5)*slow,pan:m.heliPan,k:.12});if(have)placed('fire','air_fire',m.fire*.9,t,{pan:m.firePan,hz:3000+13000*m.fire,k:.15});set('fire',have?0:m.fire*.5,t,{pan:m.firePan,k:.15});set('blaze',have?0:m.fire*.45,t,{pan:m.firePan,k:.15});
       to(dull.frequency,rate<1?Math.max(1400,18000*rate**1.6):18000,t,.08);
     },
     hit(name,k,snow,t){HIT[name]?.(t,k,snow);},
