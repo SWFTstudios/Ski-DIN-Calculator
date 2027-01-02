@@ -80,10 +80,10 @@ test('a new price makes a new payment page, and whoever was already paying keeps
   await w.tell('checkout.session.completed', w.paid('cs_0')); assert.equal(await hasGame(w.env, 'me'), true);
 });
 test('only an owner of the game can download it', async () => {
-  const w = world(GAME), files = { 'apps/STEEZ-mac.dmg': { size: 3, body: 'abc' } }; w.env.CLIPS = { head: async k => files[k] || null, get: async k => files[k] || null };
+  const w = world(GAME), files = { 'apps/SWFT-SNOW-mac.dmg': { size: 3, body: 'abc' } }; w.env.CLIPS = { head: async k => files[k] || null, get: async k => files[k] || null };
   const get = (path, id) => download(w.env, path, id && w.lite.prepare('SELECT * FROM users WHERE id = ?').get(id));
   assert.equal((await get('download/mac')).status, 401); assert.equal((await get('download/mac', 'me')).status, 403); await buy(w);
-  assert.deepEqual((await (await get('download', 'me')).json()).files, { mac: 3, windows: null }); const r = await get('download/mac', 'me'); assert.equal(await r.text(), 'abc'); assert.match(r.headers.get('content-disposition'), /STEEZ-mac\.dmg/);
+  assert.deepEqual((await (await get('download', 'me')).json()).files, { mac: 3, windows: null }); const r = await get('download/mac', 'me'); assert.equal(await r.text(), 'abc'); assert.match(r.headers.get('content-disposition'), /SWFT-SNOW-mac\.dmg/);
   for (const bad of ['download/windows', 'download/constructor', 'download/']) assert.equal((await get(bad, 'me')).status, 404);
   w.lite.exec("UPDATE users SET role = 'owner' WHERE id = 'you'"); assert.equal((await get('download/mac', 'you')).status, 200);
 });

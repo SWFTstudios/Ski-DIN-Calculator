@@ -108,7 +108,7 @@ export function asking(c,hill,now){
   return out;
 }
 export const fill=(t,o,course)=>t.replaceAll('{trail}',nameOf(course,o.run)).replaceAll('{who}',o.who).replaceAll('{me}',o.me);
-const HERE={laps:'Steez Mountain',jibline:'the Jib Line',superpipe:'the superpipe'};
+const HERE={laps:'SWFT Mountain',jibline:'the Jib Line',superpipe:'the superpipe'};
 export const nameOf=(course,run)=>{if(HERE[run])return HERE[run];const n=course.RUNS[run]?.name||run;return n.includes(' · ')?n.split(' · ').pop():n.split(',')[0];};
 /* What you get: {cash}, {meal} or {gear}. It turns with every favor, so it isn't always money. */
 export function thanks(c,o,has=()=>false){

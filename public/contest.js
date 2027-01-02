@@ -10,18 +10,18 @@ import {advance,loadPad,pilot,pop,release,spawn} from './freeride.js';
 import {SKILLS,around} from './crowd.js';
 const pi=Math.PI, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
-/* The competition in the story: Steez Mountain down to its last jump, against five people who live here. It is only ridden from the story, so no list has it. */
+/* The competition in the story: SWFT Mountain down to its last jump, against five people who live here. It is only ridden from the story, so no list has it. */
 export const JAM={event:{id:'jam',kind:'slopestyle',run:'laps',title:'Open Jam',about:'',from:4,to:1004,par:1700,big:812},names:['Rook','Cade','Dez','Wren','Fern']};
 /* The events. `from` and `to` are metres down the run. A judged event's `par` is what a run worth 50 points adds up to. */
 export const EVENTS=[
   {id:'bttrslopestyle',kind:'slopestyle',run:'bttrslopestyle',title:'Buttermilk Slopestyle',about:'Three rail sections, then three big jumps',from:4,to:564,par:1700},
-  {id:'steezslope',kind:'slopestyle',run:'laps',title:'Steez Mountain Slopestyle',about:'Small and medium jumps, good for a first contest',from:4,to:1004,par:1700},
+  {id:'steezslope',kind:'slopestyle',run:'laps',title:'SWFT Mountain Slopestyle',about:'Small and medium jumps, good for a first contest',from:4,to:1004,par:1700},
   {id:'rukaslope',kind:'slopestyle',run:'rukapark',title:'Ruka Night Slopestyle',about:'Three jump lines and rails under the floodlights',from:4,to:618,par:1800},
   // One jump. `jump` is where its ramp begins, `par` is what a trick worth 50 points adds up to.
   {id:'dreamair',kind:'bigair',run:'dreammaker',title:'Bear Booter Big Air',about:'Breckenridge, a 20 m jump',jump:862,from:752,to:962,par:620},
   {id:'freewayair',kind:'bigair',run:'freeway',title:'Freeway Big Air',about:'Breckenridge, a 26 m jump',jump:343,from:225,to:450,par:620},
   {id:'bttrair',kind:'bigair',run:'bttrbigair',title:'Buttermilk Big Air',about:'The biggest jump of all, more than two seconds in the air',jump:122,from:4,to:236,par:900},
-  {id:'steezbest',kind:'trick',run:'laps',title:'Steez Mountain Best Trick',about:'The last big jump, 18 m long',jump:812,from:690,to:912,par:620},
+  {id:'steezbest',kind:'trick',run:'laps',title:'SWFT Mountain Best Trick',about:'The last big jump, 18 m long',jump:812,from:690,to:912,par:620},
   {id:'rukabest',kind:'trick',run:'rukapark',title:'Ruka Night Best Trick',about:'The last jump under the floodlights',jump:476,from:360,to:572,par:620},
   {id:'bttrbest',kind:'trick',run:'bttrslopestyle',title:'Buttermilk Best Trick',about:'The last jump of the slopestyle course',jump:412,from:300,to:524,par:700},
   // Off the knuckle, past the big jump. These three need the Knuckle Hill run, and are only listed where it exists.
@@ -29,7 +29,7 @@ export const EVENTS=[
   {id:'knucklebig',kind:'knuckle',run:'knuckle',title:'Knuckle Huck',about:'Knuckle Hill, the big one beside the jump',jump:260,from:168,to:338,par:420},
   {id:'knucklelast',kind:'knuckle',run:'knuckle',title:'Last Knuckle Huck',about:'Knuckle Hill, right above the crowd at the finish',jump:470,from:378,to:545,par:420},
   {id:'bttrpipe',kind:'pipe',run:'bttrsuperpipe',title:'Buttermilk Superpipe',about:'22 ft walls, 173 m long',from:4,to:316,par:1600},
-  {id:'steezpipe',kind:'pipe',run:'superpipe',title:'Steez Superpipe',about:'22 ft walls, room for one more hit',from:4,to:330,par:2200},
+  {id:'steezpipe',kind:'pipe',run:'superpipe',title:'SWFT Superpipe',about:'22 ft walls, room for one more hit',from:4,to:330,par:2200},
   {id:'superstar',kind:'race',run:'superstar',title:'Superstar Sprint',about:'Steep and fast, 361 m down',from:4,to:940},
   {id:'rukafis',kind:'race',run:'rukafis',title:'Ruka Night Race',about:'Short and steep, under the floodlights',from:4,to:640},
   {id:'mileslalom',kind:'slalom',run:'tremflyingmile',title:'Flying Mile Slalom',about:'Tremblant, eleven gates down to the village',from:560,to:926},
@@ -106,9 +106,9 @@ export const SERIES=[
   {id:'air',title:'Big Air Series',about:'Three jumps, each bigger than the last',events:['dreamair','freewayair','bttrair'],names:FIELD.bigair},
   {id:'best',title:'Best Trick Series',about:'Three jumps, one great trick on each',events:['steezbest','rukabest','bttrbest'],names:FIELD.trick},
   {id:'knuckle',title:'Knuckle Huck Series',about:'Three knuckles, all float and style',events:['knucklewide','knucklebig','knucklelast'],names:FIELD.knuckle},
-  {id:'slope',title:'Slopestyle Series',about:'Steez Mountain, Ruka and Buttermilk',events:['steezslope','rukaslope','bttrslopestyle'],names:FIELD.slopestyle},
+  {id:'slope',title:'Slopestyle Series',about:'SWFT Mountain, Ruka and Buttermilk',events:['steezslope','rukaslope','bttrslopestyle'],names:FIELD.slopestyle},
   {id:'races',title:'Race Series',about:'Two sprints and the long way to town',events:['superstar','rukafis','payday'],names:FIELD.race},
-  {id:'cup',title:'STEEZ! Cup',about:'One of everything. Who is the best all-round rider?',events:['rukaslope','steezpipe','superstar','steezbest','freewayair'],names:['Juno','Cade','Moss','Dez','Rook']}
+  {id:'cup',title:'SWFT SNOW Cup',about:'One of everything. Who is the best all-round rider?',events:['rukaslope','steezpipe','superstar','steezbest','freewayair'],names:['Juno','Cade','Moss','Dez','Rook']}
 ];
 export const seriesOf=id=>SERIES.find(s=>s.id===id)||null;
 export const newSeries=(id,level)=>({id,level,at:0,results:[]});

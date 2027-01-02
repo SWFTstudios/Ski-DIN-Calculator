@@ -46,7 +46,7 @@ export function makeCarrier(cabin){
   const list=partsOf(cabin);if(!cabin){list.pop()[0].dispose();turn.position.set(...HINGE);root.add(turn);add(bar(),material([0,STEEL]),turn);}
   for(const p of list)add(p[0],material(p));
   // The name on the back of the chair, or on both sides of the cabin.
-  const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');x.fillStyle=LIME;x.beginPath();x.moveTo(26,0);x.lineTo(512,0);x.lineTo(486,128);x.lineTo(0,128);x.fill();x.fillStyle=INK;x.font='italic 800 118px "Barlow Condensed","Arial Narrow",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('STEEZ!',252,70);
+  const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');x.fillStyle=LIME;x.beginPath();x.moveTo(26,0);x.lineTo(512,0);x.lineTo(486,128);x.lineTo(0,128);x.fill();x.fillStyle=INK;x.font='italic 800 88px "Barlow Condensed","Arial Narrow",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('SWFT SNOW',252,70);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;const m=new THREE.MeshPhongMaterial({map:t,transparent:true,side:THREE.FrontSide});all.push(t);
   if(cabin)for(const s of [-1,1]){const o=add(new THREE.PlaneGeometry(1.3,.325),m);o.position.set(s*(R*.985+.012),FLOOR+.38,0);o.rotation.set(0,s*Math.PI/2,0);}
   else{const o=add(new THREE.PlaneGeometry(1.5,.375),m);o.position.set(0,Y+.42,-.385);o.rotation.set(.14,Math.PI,0,'YXZ');}

@@ -1,10 +1,10 @@
-# STEEZ! privacy (draft)
+# SWFT SNOW privacy (draft)
 
 Draft of December 27, 2026, for a lawyer to check. Not in force. The live page is the December 26 draft; what is new here is marked **New**.
 
-**New.** STEEZ! is run by [owner’s legal name, or the company once there is one], [postal address]. Write to hello@swftstudios.com.
+**New.** SWFT SNOW is run by [owner’s legal name, or the company once there is one], [postal address]. Write to hello@swftstudios.com.
 
-You can play STEEZ! without an account, and then everything you make stays on your device. We don’t sell your information and there are no ads.
+You can play SWFT SNOW without an account, and then everything you make stays on your device. We don’t sell your information and there are no ads.
 
 ## What we keep if you make an account
 

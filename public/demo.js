@@ -1,4 +1,4 @@
-/* The free demo: Steez Mountain, act one of the story, the lessons, and a list of things to try. How it works: docs/demo.md.
+/* The free demo: SWFT Mountain, act one of the story, the lessons, and a list of things to try. How it works: docs/demo.md.
    It is on at the address /demo, and everywhere for whoever may not play the full game (`full`, set by hub.js). No DOM, so tests can run it. */
 (function(root){
 'use strict';

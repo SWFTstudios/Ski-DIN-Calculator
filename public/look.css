@@ -1,4 +1,4 @@
-/* The STEEZ! look of the landing page (home.css) on every page of the app. Colours, type and shapes only: order and
+/* The SWFT SNOW look of the landing page (home.css) on every page of the app. Colours, type and shapes only: order and
    words stay with each page's own stylesheet. Loaded last. The phone controller has its own copy of the colours, pad.css. */
 :root body{
   --bg:light-dark(#f3f2ec,#0b0e0f);--ink:light-dark(#0b0e0f,#f3f2ec);--soft:light-dark(#465156,#c3cbce);--card:light-dark(#fff,#151b1d);--field:var(--card);--pale:light-dark(#e1e0d6,#1f282b);--line:light-dark(#aeb1a9,#44525a);
@@ -93,7 +93,7 @@
 
   /* Welcome and lessons */
   & #v-start{border-radius:6px 6px 0 0}
-  & #v-start .steez{font:italic 800 clamp(54px,17vw,72px)/.9 var(--race);letter-spacing:0;text-transform:uppercase}
+  & #v-start .steez{width:min(100%,300px);aspect-ratio:540/72;font-size:0;background:var(--ink);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 540 72'%3E%3Cg fill-rule='evenodd' transform='translate(16 0) skewX(-12)'%3E%3Cpath d='M10,0 54,0 54,16 19,16 19,26 44,26 54,36 54,62 44,72 0,72 0,56 35,56 35,46 10,46 0,36 0,10Z'/%3E%3Cpath d='M58,0 76,0 79,43 88,0 104,0 112,43 116,0 134,0 124,72 103,72 96,38 89,72 68,72Z'/%3E%3Cpath d='M138,0 186,0 186,17 158,17 158,29 182,29 182,46 158,46 158,72 138,72Z'/%3E%3Cpath d='M190,0 244,0 244,18 227,18 227,72 207,72 207,18 190,18Z'/%3E%3Cpath d='M276,0 320,0 320,16 285,16 285,26 310,26 320,36 320,62 310,72 266,72 266,56 301,56 301,46 276,46 266,36 266,10Z'/%3E%3Cpath d='M325,0 345,0 364,37 364,0 382,0 382,72 363,72 343,35 343,72 325,72Z'/%3E%3Cpath d='M397,0 434,0 444,10 444,62 434,72 397,72 387,62 387,10ZM407,17 407,55 424,55 424,17Z'/%3E%3Cpath d='M448,0 466,0 469,43 478,0 494,0 502,43 506,0 524,0 514,72 493,72 486,38 479,72 458,72Z'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat;rotate:-3deg;margin:10px 0 8px}
   & .lead{font:400 28px/1.1 var(--pen);color:var(--link)}
   & .plain{font:italic 800 20px/1.1 var(--race);text-transform:uppercase}
   & :is(#v-start,#v-learn) .wide1{font-size:25px}

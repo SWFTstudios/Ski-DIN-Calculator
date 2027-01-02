@@ -55,7 +55,7 @@ export function drawBib(g,id,n=256,back=false){
   g.fillStyle='#f4f3ee';g.fillRect(0,0,256,256);
   // Creases, so it reads as cloth.
   for(let i=0;i<5;i++){const y=30+i*48, l=g.createLinearGradient(0,y,0,y+26);l.addColorStop(0,'#0000');l.addColorStop(.5,'#0000000e');l.addColorStop(1,'#0000');g.fillStyle=l;g.fillRect(0,y,256,26);}
-  g.fillStyle=fill;g.fillRect(0,6,256,back?26:34);g.fillStyle=dark;g.font='italic 800 24px "Barlow Condensed","Arial Narrow",sans-serif';g.textBaseline='middle';g.textAlign='left';g.fillText('STEEZ!',20,back?20:24);g.textAlign='right';g.fillText('CONTEST',236,back?20:24);
+  g.fillStyle=fill;g.fillRect(0,6,256,back?26:34);g.fillStyle=dark;g.font='italic 800 24px "Barlow Condensed","Arial Narrow",sans-serif';g.textBaseline='middle';g.textAlign='left';g.fillText('SWFT SNOW',20,back?20:24);g.textAlign='right';g.fillText('CONTEST',236,back?20:24);
   const name=b.name||'RIDER';
   g.fillStyle=dark;g.textAlign='center';g.font=`italic 800 ${back?118:92}px "Barlow Condensed","Arial Narrow",sans-serif`;
   if(back){g.fillText(b.no,128,92);spray(g,name,b.style,[fill,dark,pop],14,138,228,92);}

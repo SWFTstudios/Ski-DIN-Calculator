@@ -251,7 +251,7 @@ const heard=new Map();export function callRealm(run,name){heard.set(run,tidyName
 export function realmRun(run){
   if(made.has(run))return made.get(run);const w=decode(run);if(!w)return undefined;
   const T=THEMES[w.theme], name=names.get(run)||lent.get(run)||heard.get(run)||'A friend’s world', long=longOf(w), first=w.routes.length>1?w.routes.reduce((a,r,i)=>r.level<w.routes[a].level?i:a,0):0;
-  const out={name,own:true,realm:true,land:run,open:true,start:'way'+(first+1),length:long,finish:long+1e3,float:T.float,cushion:T.cushion,credit:'A mountain built in STEEZ! by a player. Not a real place. You hang longer and land softer here than on real snow.',
+  const out={name,own:true,realm:true,land:run,open:true,start:'way'+(first+1),length:long,finish:long+1e3,float:T.float,cushion:T.cushion,credit:'A mountain built in SWFT SNOW by a player. Not a real place. You hang longer and land softer here than on real snow.',
     decor:{see:760,far:2300,made:true,title:name.toUpperCase().slice(0,18),lodge:'THE LODGE',signs:[],guns:[],nets:[],...T.decor}};
   if(made.size>6)made.delete(made.keys().next().value);made.set(run,out);return out;
 }

@@ -7,7 +7,7 @@ const logo=fs.readFileSync(at('public/home.html'),'utf8').match(/<symbol id="log
 const font=fs.readFileSync(require.resolve('@fontsource/archivo/files/archivo-latin-600-normal.woff2')).toString('base64');
 // The still is 3584 wide. Places it at `k` of its size with the point (x,y), the middle of the skier, at (cx,cy).
 const shot=(k,cx,cy,x=1772,y=716)=>`<img src="${still}" style="width:${3584*k}px;left:${cx-x*k}px;top:${cy-y*k}px;filter:brightness(1.22) saturate(1.08)">`;
-const word=(x,y,w,r=-5)=>`<svg viewBox="0 0 461 119" style="left:${x}px;top:${y}px;width:${w}px;color:#fff;transform:rotate(${r}deg);filter:drop-shadow(0 4px 10px #000a)"><use href="#logo"/></svg>`;
+const word=(x,y,w,r=-5)=>`<svg viewBox="0 0 540 72" style="left:${x}px;top:${y}px;width:${w}px;color:#fff;transform:rotate(${r}deg);filter:drop-shadow(0 4px 10px #000a)"><use href="#logo"/></svg>`;
 const shade=c=>`<div style="inset:0;background:${c}"></div>`;
 const art={
   'public/icon.png':[512,512,shot(.52,272,196)+shade('linear-gradient(0deg,#050912 20%,transparent 52%)')+word(38,358,434)],

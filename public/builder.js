@@ -178,7 +178,7 @@ export function makeBuilder(app){
   /* ---------- your parks, in the pause menu ---------- */
   const mine=run=>list.find(p=>p.run===run), link=p=>location.origin+'/play'+toHash(p.run,p.name);
   async function send(p){
-    if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:'STEEZ!',text:'Ride the park I built',url:link(p)});}catch(e){if(e.name==='AbortError')return;}
+    if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:'SWFT SNOW',text:'Ride the park I built',url:link(p)});}catch(e){if(e.name==='AbortError')return;}
     try{await navigator.clipboard.writeText(link(p));told='Link copied. Send it to a friend.';}catch{told=link(p);}
   }
   const count=p=>{const n=decode(p.run).items.length;return n===1?'1 piece':n+' pieces';};

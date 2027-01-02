@@ -1,10 +1,10 @@
-# STEEZ! terms (draft)
+# SWFT SNOW terms (draft)
 
 Draft of December 27, 2026, for a lawyer to check. Not in force and not on the site. Words in [brackets] are for the lawyer or the owner to fill in.
 
-These terms are an agreement between you and [owner's legal name, or the company once there is one], who runs STEEZ!. By making an account you agree to them. The [privacy page] says what we keep. The [shared mountain rules] are part of these terms if you ride there, or with people you don’t know on a world another player built.
+These terms are an agreement between you and [owner's legal name, or the company once there is one], who runs SWFT SNOW. By making an account you agree to them. The [privacy page] says what we keep. The [shared mountain rules] are part of these terms if you ride there, or with people you don’t know on a world another player built.
 
-## Who can use STEEZ!
+## Who can use SWFT SNOW
 
 - Anyone can play on their own without an account.
 - You must be 13 or older to have an account. Give your real month and year of birth when we ask.
@@ -17,7 +17,7 @@ When you give permission, you agree to these terms for your teen, and you confir
 
 ## It's a game
 
-STEEZ! is for fun and for learning how tricks work. It isn't coaching. It leaves things out, and something that works in the game can injure or kill you on snow. Skiing and snowboarding are dangerous. Ride within your ability, wear a helmet, learn from a qualified coach, and follow the signs and rules where you ride. Have a qualified technician set and test your bindings. Don't use a number from the game or its binding calculator without that check.
+SWFT SNOW is for fun and for learning how tricks work. It isn't coaching. It leaves things out, and something that works in the game can injure or kill you on snow. Skiing and snowboarding are dangerous. Ride within your ability, wear a helmet, learn from a qualified coach, and follow the signs and rules where you ride. Have a qualified technician set and test your bindings. Don't use a number from the game or its binding calculator without that check.
 
 ## Your account
 
@@ -27,7 +27,7 @@ STEEZ! is for fun and for learning how tricks work. It isn't coaching. It leaves
 
 ## What you make
 
-You own your films, clips, parks and worlds. You let us store, copy and show them, only to run STEEZ! and only to the people you choose, or to everyone if you send something to the gallery or put a race time on a board. That ends when you delete them, except for copies other people already saved. Only add things you made or are allowed to use, and ask the people in your videos first.
+You own your films, clips, parks and worlds. You let us store, copy and show them, only to run SWFT SNOW and only to the people you choose, or to everyone if you send something to the gallery or put a race time on a board. That ends when you delete them, except for copies other people already saved. Only add things you made or are allowed to use, and ask the people in your videos first.
 
 ## Don't
 
@@ -45,11 +45,11 @@ We don't check who players are, and we don't watch everything that happens. Repo
 
 ## Copyright
 
-If something on STEEZ! copies your work without permission, write to [copyright agent's name, address, phone and email] with: what was copied, where it is, how to reach you, a statement that you honestly believe the use isn't allowed, a statement under penalty of perjury that your notice is correct and that you own the work or act for the owner, and your signature. We close the accounts of people who do this repeatedly.
+If something on SWFT SNOW copies your work without permission, write to [copyright agent's name, address, phone and email] with: what was copied, where it is, how to reach you, a statement that you honestly believe the use isn't allowed, a statement under penalty of perjury that your notice is correct and that you own the work or act for the owner, and your signature. We close the accounts of people who do this repeatedly.
 
 ## No promises
 
-We work to keep STEEZ! running and your films safe, but we offer it as it is. As far as the law allows, we make no promises, stated or implied, including that it fits a purpose, is free of faults, or never loses anything. Keep a copy of the films you love.
+We work to keep SWFT SNOW running and your films safe, but we offer it as it is. As far as the law allows, we make no promises, stated or implied, including that it fits a purpose, is free of faults, or never loses anything. Keep a copy of the films you love.
 
 ## What we are responsible for
 

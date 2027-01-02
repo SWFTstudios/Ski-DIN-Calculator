@@ -39,8 +39,8 @@ export async function enter(env, req, user, b, now, origin) {
     if (c.them >= 3 || c.me >= 3 || c.app >= 300) return no('slow', 429);
     const token = random(32); await db.batch([db.prepare('INSERT INTO sends VALUES (?, ?)').bind(key, now), db.prepare('INSERT INTO sends VALUES (?, ?)').bind(mine, now),
       db.prepare('UPDATE shared_entry SET parent = ?, token = ?, asked = ?, allowed = NULL, parent_rules = NULL WHERE user_id = ?').bind(to, await sha(token), now, user.id)]);
-    try { await mail(env, to, 'Can your teen ride with other players on STEEZ!?', `${origin}/parent.html#${token}`, 'Read about it and decide', [
-      `Someone with the STEEZ! account ${veil(user.email)} says you are their parent or guardian.`, 'STEEZ! is a free ski and snowboard game. They want to ride with players they don’t know, up to eight at a time, on the shared mountain and on worlds other players built. There is no chat, and the game makes up everyone’s name.',
+    try { await mail(env, to, 'Can your teen ride with other players on SWFT SNOW?', `${origin}/parent.html#${token}`, 'Read about it and decide', [
+      `Someone with the SWFT SNOW account ${veil(user.email)} says you are their parent or guardian.`, 'SWFT SNOW is a free ski and snowboard game. They want to ride with players they don’t know, up to eight at a time, on the shared mountain and on worlds other players built. There is no chat, and the game makes up everyone’s name.',
       'They can’t do that unless you say yes. The link works for 7 days. If you do nothing, the answer is no. If you don’t know this person, ignore this email.']); }
     catch (x) { console.error('parent email failed', x?.code || x?.name); await db.prepare('UPDATE shared_entry SET token = NULL, parent = NULL, asked = NULL WHERE user_id = ?').bind(user.id).run(); return no('mail_off', 503); }
   } else if (b.agree !== undefined) {
@@ -52,8 +52,8 @@ export async function enter(env, req, user, b, now, origin) {
 export async function status(env, req, user) { const e = await row(env, user.id), need = await missing(env, req, user, e); return yes({ need, rules: RULES, ...need === 'waiting' ? { parent: e.parent } : {} }); }
 
 async function mail(env, to, subject, link, label, lines) {
-  const h = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), end = 'STEEZ! · hello@swftstudios.com';
-  await env.EMAIL.send({ from: { email: env.MAIL_FROM, name: 'STEEZ!' }, to, subject, text: `${lines.join('\n\n')}\n\n${label}:\n${link}\n\n${end}`,
+  const h = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), end = 'SWFT SNOW · hello@swftstudios.com';
+  await env.EMAIL.send({ from: { email: env.MAIL_FROM, name: 'SWFT SNOW' }, to, subject, text: `${lines.join('\n\n')}\n\n${label}:\n${link}\n\n${end}`,
     html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;color:#14181b;font-size:16px;line-height:1.5">${lines.map(l => `<p>${h(l)}</p>`).join('')}<p><a href="${h(link)}" style="display:inline-block;background:#14181b;color:#dbff71;padding:13px 24px;border-radius:6px;text-decoration:none;font-weight:700">${h(label)}</a></p><p style="color:#5a6268;font-size:14px">${end}</p></div>` });
 }
 
@@ -65,7 +65,7 @@ export async function parent(env, b, now, origin) {
   if (b.answer === 'yes') {
     if (b.adult !== true || b.rules !== RULES) return no('tick', 400);
     if (!e.allowed) { await env.DB.prepare('UPDATE shared_entry SET allowed = ?, parent_rules = ? WHERE user_id = ?').bind(now, RULES, e.user_id).run();
-      await mail(env, e.parent, 'You said yes to riding with other players on STEEZ!', link, 'See or take back your permission', [`You allowed the STEEZ! account ${who} to ride with players they don’t know, on the shared mountain and on worlds other players built.`, 'You can take that back at any time with the link below. Keep this email. If this wasn’t you, use the link to take it back now.']).catch(x => console.error('parent email failed', x?.code || x?.name)); }
+      await mail(env, e.parent, 'You said yes to riding with other players on SWFT SNOW', link, 'See or take back your permission', [`You allowed the SWFT SNOW account ${who} to ride with players they don’t know, on the shared mountain and on worlds other players built.`, 'You can take that back at any time with the link below. Keep this email. If this wasn’t you, use the link to take it back now.']).catch(x => console.error('parent email failed', x?.code || x?.name)); }
     return yes({ who, allowed: true, rules: RULES });
   }
   if (b.answer === 'no') { // the parent's address goes too: there is nothing left to use it for

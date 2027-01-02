@@ -22,7 +22,7 @@ for(const [size,view] of [['phone',{viewport:{width:402,height:874},hasTouch:tru
      if(dir)await p.screenshot({path:`${dir}/${size}-${n}.png`});};
     try{await p.goto(url+path);await p.waitForTimeout(900);await note(name);await then?.(p,note);}catch(e){console.error(name,String(e).slice(0,200));}await c.close();
   };
-  const me={name:'Steez',ready:true,intro:true,run:'laps'};
+  const me={name:'Rider',ready:true,intro:true,run:'laps'};
   ask(null,'/','landing');
   ask(null,'/play#start','welcome',async(p,note)=>{await p.click('[data-go=ski]');await note('welcome-level');await p.click('[data-go=how]');await note('welcome-controls');});
   ask(me,'/play#tricks','tricks',async(p,note)=>{await p.click('#filter');await note('tricks-filter');});

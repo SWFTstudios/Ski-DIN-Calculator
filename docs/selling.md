@@ -18,7 +18,7 @@ One payment on Stripe's own page unlocks the full game for one account: everythi
 - `ACCOUNT.full()` says whether this player may open everything. It answers at once from what the device remembers, also offline. The page hears a `steez-full` event when the answer changes.
 - `<button data-game>` opens the offer, anywhere in the game.
 - `window.STEEZ_APP` of `ios` or `android` hides the web purchase, because the App Store and Google Play have their own rules. Signing in there still unlocks what somebody owns.
-- Installers go in the `laps-clips` bucket as `apps/STEEZ-mac.dmg` and `apps/STEEZ-windows.exe`. Until a file is there, the page says "coming soon".
+- Installers go in the `laps-clips` bucket as `apps/SWFT-SNOW-mac.dmg` and `apps/SWFT-SNOW-windows.exe`. Until a file is there, the page says "coming soon".
 
 The check in the page keeps honest people out, no more: the game's files are public, and so is this repository. Only the downloads are checked by the server.
 
