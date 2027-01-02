@@ -405,7 +405,7 @@ async function start3d() {
     HELP = (await import('./helpui.js')).makeHelpUI({ state: () => S, save, redraw: () => redraw(), quiet: () => SCHOOL.busy || PARTY.on || !!CONTEST?.on || !!STORY?.on, choice, choose, note: $('handNote'), tip: $('helpTip') }); Object.assign(SET, HELP.set);
     COURSE = await import('./course.js'); { const steps = [loadTime, openBuilder, openContests, loadStory, loadCalls, loadSquad, () => loadFinds().catch(e => console.warn(e))]; for (const [i, f] of steps.entries()) { LOADING.stage('pieces', .3 + .7 * i / steps.length); await f(); } } LOADING.stage('world'); await new Promise(ok => setTimeout(ok, 30)); /* let the bar be drawn: the next step takes a moment */
     W = await LOADING.sure(async () => m.makeWorld($('canvas'), { hud, each: radioTick, cheer: (list, n) => FINDS?.cheer(list, n), taped, graphics: S.graphics || 'auto', helmetLamp: S.lamp !== 'off', arriving: o => ARRIVE.show(o), crossed, turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, hour: () => TIME.hour(), weather: { time: S.time || 'go', sky: S.sky }, input: (dt, p) => { padTick(); keys.feet(!!keySet?.feet && !SCHOOL.busy); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } })); W.meTag = meTag; tagFlag(); if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
-    W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.circle(S.circle !== false); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); await breath(); W.setMe(rider()); drawRide(); await breath(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots(Object.assign([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))], { seats: [0, 1, 2].map(() => GUESTS.tag()) })); SQUAD.sync(); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
+    W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.circle(spinPace()); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); await breath(); W.setMe(rider()); drawRide(); await breath(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots(Object.assign([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))], { seats: [0, 1, 2].map(() => GUESTS.tag()) })); SQUAD.sync(); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
     W.onDig = m => ONLINE.dig(m); // booters you shovel, for friends on the same mountain (dig.js)
     import('./handsui.js').then(m => { HANDS = m.makeHandsUI({ world: () => W, host: $('v-ride'), run: k => (HANG?.run[k] || doKey[k])?.(), hang: () => HANG, company: () => ONLINE.company, names, esc, open: clearPads }); }).catch(e => console.error(e));
     import('./peopleui.js').then(m => { PEOPLE = m.makePeopleUI({ world: () => W, choice, esc, state: () => S, save }); Object.assign(SET, PEOPLE.set); PEOPLE.apply(); }).catch(e => console.warn(e));
@@ -552,7 +552,7 @@ function drawTricks(){
 let COACH=null, STILLS=null, stillFrame=0, coachPhase='', coachPart='', coachMoments=[];
 // The lesson with the motion library's 3D rider (teach.js). Until it has loaded, and for the few tricks the game can't ride, the page shows the older demo.
 let TEACH=null;
-import('./teach.js').then(m=>{TEACH=m.makeTeach({world:()=>W,school:SCHOOL,thoughts:t=>chapters(t),care:t=>HOWTO.care(t),calm:matchMedia('(prefers-reduced-motion:reduce)').matches});if(view==='trick'){drawTrick();if(W)teach(location.hash.startsWith('#pov-'));}}).catch(e=>console.warn(e));
+import('./teach.js').then(m=>{TEACH=m.makeTeach({world:()=>W,spin:{pace:spinPace,set:spinCamera},school:SCHOOL,thoughts:t=>chapters(t),care:t=>HOWTO.care(t),calm:matchMedia('(prefers-reduced-motion:reduce)').matches});if(view==='trick'){drawTrick();if(W)teach(location.hash.startsWith('#pov-'));}}).catch(e=>console.warn(e));
 const taught=()=>!!TEACH?.can(byId[trickId]);
 // Shows or puts away the lesson on the stage, with the demo's own buttons the other way round.
 function teach(goggles){
@@ -949,6 +949,17 @@ function setPaused(v){
    A page can also have `show`, which says whether it is listed at all. Settings go through SET, so a page only lists its choices. */
 let goOn=true; // ride on when the menu shuts
 // `items` is {value: name}, or pairs when the values are numbers, which an object would put in its own order.
+/* The camera that goes round you by itself: off until you turn it on, at your own speed, and one choice for the menus, the Gear page, the trick tips
+   and the motion library (library.js reads the same two). `circle` is only on when it is true, so everyone who never chose gets a still camera. */
+const spinPace=()=>S.circle===true?S.circleSpeed||1:0, spinSays=()=>Math.round((S.circleSpeed||1)*100)+'%';
+function spinCamera(on,speed){S.circle=on;if(speed)S.circleSpeed=speed;keep();W?.circle(spinPace());TEACH?.spun();spinShown();}
+function spinShown(){
+  const on=S.circle===true;
+  $('spinOn').setAttribute('aria-pressed',on);$('spinFast').hidden=!on;
+  document.querySelectorAll('[data-spin]').forEach(el=>{el.value=(S.circleSpeed||1)*100;});document.querySelectorAll('[data-spin-says]').forEach(el=>{el.textContent=spinSays();});
+}
+document.addEventListener('input',e=>{if(e.target.matches?.('[data-spin]'))spinCamera(true,e.target.value/100);});
+$('spinOn').onclick=()=>spinCamera(S.circle!==true);spinShown();
 const choice=(key,label,items,now)=>`<fieldset class="choice"><legend>${label}</legend><div>${(Array.isArray(items)?items:Object.entries(items)).map(([v,n])=>`<button data-set="${key}" data-to="${v}" aria-pressed="${String(now)===v}">${n}</button>`).join('')}</div></fieldset>`;
 const choose=(key,label,items,now)=>`<label>${label}<select data-set="${key}">${Object.entries(items).map(([v,n])=>`<option value="${esc(v)}" ${String(now)===v?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
 const VOLUMES={off:'Off',low:'Low',mid:'Medium',high:'High'}, SNOWS={auto:'Automatic',packed:'Groomed',powder:'Powder',ice:'Icy',slush:'Slush'};
@@ -983,7 +994,7 @@ const SET={
   signs:v=>{S.signs=v;save();HUD.signs(v);},
   mini:v=>{S.mini=v;keep();},crowd:v=>{S.crowd=v;keep();W?.crowd(v);},marks:v=>{S.marks=v==='1';keep();},
   calm:v=>{S.calm=v==='auto'?undefined:v==='steady';keep();W?.motion(S.calm);},
-  circle:v=>{S.circle=v==='1'?undefined:false;keep();W?.circle(S.circle!==false);},
+  circle:v=>spinCamera(v==='1'),
   dry:v=>{S.dry=v==='1'||undefined;keep();W?.water(!S.dry,!S.rub);},
   rub:v=>{S.rub=v==='1'||undefined;keep();W?.water(!S.dry,!S.rub);},
   clear:v=>{S.clear=v==='1'||undefined;keep();W?.goggles(!S.clear);},
@@ -1125,7 +1136,8 @@ const MENU={
   camera:{title:'Camera',note:()=>KEYS.views[S.cam||'mid'],
     html:()=>`${choice('cam','View',KEYS.views,S.cam||'mid')}
       ${choice('calm','Camera movement',{auto:'Automatic',steady:'Steady',full:'Full'},S.calm==null?'auto':S.calm?'steady':'full')}
-      ${choice('circle','Camera circles you in menus',{1:'On',0:'Off'},S.circle===false?0:1)}
+      ${choice('circle','Spinning camera',{1:'On',0:'Off'},+(S.circle===true))}
+      ${S.circle===true?`<label class="shaker"><span>Spin speed<output data-spin-says>${spinSays()}</output></span><input type="range" data-spin min="25" max="400" step="25" value="${Math.round((S.circleSpeed||1)*100)}"></label>`:''}<small>Turns slowly round your rider in the menus, on the Gear page and in the trick tips. Off keeps the camera where you leave it.</small>
       <label class="shaker"><span>Camera shake<output>${shaky(W?.shake()??1)}</output></span><input type="range" id="rideShake" min="0" max="200" step="5" value="${Math.round((W?.shake()??1)*100)}"></label><small>None keeps the camera perfectly still behind you. 100% is steady hands, 200% is a wild filmer.</small>
       ${choice('clear','Goggles in first person',{0:'On',1:'Off'},+!!S.clear)}
       ${choice('dry','Water and fog on the goggles',{0:'On',1:'Off'},+!!S.dry)}
@@ -1299,8 +1311,8 @@ function rideOptions(first=''){
   const say=t=>{root.querySelector('.lookBar small').textContent=t;};
   if($('lookOn'))$('lookOn').onclick=()=>{root.classList.add('looking');look={};say(padOn?'Turn with the stick':desk?'Drag to turn, scroll to come closer':'Drag to turn, pinch to come closer');frame();$('lookBack').focus({preventScroll:true});};
   $('lookBack').onclick=home;
-  const circling=()=>{const on=S.circle!==false;$('lookCircle').setAttribute('aria-pressed',on);$('lookCircle').textContent=on?'Circling on':'Circling off';};circling();
-  $('lookCircle').onclick=()=>{S.circle=S.circle===false?undefined:false;keep();W?.circle(S.circle!==false);circling();};
+  const circling=()=>{const on=S.circle===true;$('lookCircle').setAttribute('aria-pressed',on);$('lookCircle').textContent=on?'Spin on':'Spin off';};circling();
+  $('lookCircle').onclick=()=>{spinCamera(S.circle!==true);circling();};
   $('lookShot').onclick=async()=>{
     const pic=await W?.photo();if(!pic){say('That didn’t work. Try again');return;}
     const file=new File([pic],'swft-snow-'+Date.now()+'.jpg',{type:'image/jpeg'});
@@ -1648,7 +1660,7 @@ function route() { if(location.hash!=='#ride'){if(BUILD?.on)BUILD.stop();if(REAL
   document.querySelectorAll('.dock a').forEach(a => a.getAttribute('href') === '#' + (coloring ? 'colors' : fitting || tuning || rigging ? 'me' : v === 'trick' || v === 'learn' ? 'tricks' : v === 'u' ? '' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (!same || t || fitting + tuning * 2 + rigging * 4 !== wasGear) scrollTo(0, v === 'tricks' ? route.y || 0 : 0); $('slow').setAttribute('aria-pressed', false); if (v === 'ride' && !lesson && W && (borrowed || W.currentRun() === 'academy') && W.currentRun() !== homeRun()) { borrowed = false; paused = false; goRun(homeRun()); } sync3d(); if (lesson) SCHOOL.begin(lesson); }
 addEventListener('scroll', () => { if (view === 'tricks') route.y = scrollY; }, { passive: true });
 
-function redrawAll() {
+function redrawAll() { W?.circle(spinPace()); spinShown();
   readSetups(); COLORS.show(S.colors);
   if (!view) return;
   if (view === 'trick') S.sport = byId[trickId].sport;
