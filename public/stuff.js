@@ -77,11 +77,28 @@ const table = i => `float[${NAMES.length}](${NAMES.map(k => STUFF[k][i].toFixed(
 export function gear({ side = THREE.FrontSide, more, key = '' } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side });
   m.onBeforeCompile = s => { s.uniforms.patches = { value: patches() };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float stuff;varying vec3 vAt,vOut;flat varying float vStuff;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt=position;vOut=normal;vStuff=stuff;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt,vOut;flat varying float vStuff;').replace('#include <color_fragment>', `#include <color_fragment>
-int k_=int(vStuff+.5);vec2 ux_,uy_;vec4 laid=lay(${table(0)}[k_],${table(1)}[k_],vAt,vOut,ux_,uy_);diffuseColor.rgb*=laid.b*1.275;`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(${table(3)}[k_]+(.5-laid.a)*.22,.08,1.);`).replace('#include <metalnessmap_fragment>', `float metalnessFactor=${table(4)}[k_];`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float stuff;varying vec3 vAt,vOut;flat varying float vStuff;varying float vGrain;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt=position;vOut=normal;vStuff=stuff;vGrain=fract(stuff+.02)-.02;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt,vOut;flat varying float vStuff;varying float vGrain;').replace('#include <color_fragment>', `#include <color_fragment>
+int k_=int(vStuff+.5);vec2 ux_,uy_;vec4 laid=lay(${table(0)}[k_],${table(1)}[k_],vAt,vOut,ux_,uy_);diffuseColor.rgb*=laid.b*1.275;
+// Hair is strands: a lock says how far round it each point is (the part of its stuff number after the point), and the strands run along it.
+float strand_=0.;if(k_==${NAMES.indexOf('hair')}&&vGrain>.004){ float g_=vGrain/.45,w_=fwidth(g_)*11.;strand_=(sin(g_*69.+sin(g_*17.+vAt.y*60.)*1.7)*.6+sin(g_*171.+vAt.y*35.)*.4)*clamp(1.-w_*.9,0.,1.);diffuseColor.rgb*=1.+.17*strand_; }`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(${table(3)}[k_]+(.5-laid.a)*.22-.16*strand_,.08,1.);`).replace('#include <metalnessmap_fragment>', `float metalnessFactor=${table(4)}[k_];`)
       .replace('#include <normal_fragment_maps>', `normal=press(normal,(laid.rg*255.-128.)/127.*${table(2)}[k_]*(gl_FrontFacing?1.:-1.),ux_,uy_);`)
       .replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\n' + LAY); shine(s); more?.(s); };
   m.customProgramCacheKey = () => 'gear' + key; return m;
+}
+
+/* How hollow a shape is at each of its points, for the shade that gathers in every fold of skin: nostrils, the corners of the eyes, the crease of an elbow.
+   P: points, I: triangles. Gives two numbers a point, in the units of P: how far the point lies under its close neighbours, and under the wider surface round it.
+   Below zero it stands out instead, like a cheekbone or a knuckle. Points in the same place count as one, so a seam in the picture leaves no line. */
+export function hollows(P, I, fine = 2, broad = 12) {
+  const n = P.length / 3, one = new Uint32Array(n), at = new Map(); for (let i = 0; i < n; i++) { const k = Math.round(P[i * 3] * 2e5) + ',' + Math.round(P[i * 3 + 1] * 2e5) + ',' + Math.round(P[i * 3 + 2] * 2e5), j = at.get(k); if (j === undefined) { at.set(k, i); one[i] = i; } else one[i] = j; }
+  const deg = new Uint32Array(n + 1), N = new Float32Array(n * 3);
+  for (let i = 0; i < I.length; i += 3) { const a = one[I[i]], b = one[I[i + 1]], c = one[I[i + 2]]; deg[a] += 2; deg[b] += 2; deg[c] += 2;
+    const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2], vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const q of [a, b, c]) { N[q * 3] += x; N[q * 3 + 1] += y; N[q * 3 + 2] += z; } }
+  const from = new Uint32Array(n + 1); for (let i = 0; i < n; i++) from[i + 1] = from[i] + deg[i]; const fill = from.slice(0, n), near = new Uint32Array(from[n]);
+  for (let i = 0; i < I.length; i += 3) { const a = one[I[i]], b = one[I[i + 1]], c = one[I[i + 2]]; near[fill[a]++] = b; near[fill[a]++] = c; near[fill[b]++] = a; near[fill[b]++] = c; near[fill[c]++] = a; near[fill[c]++] = b; }
+  let now = Float32Array.from(P), next = new Float32Array(n * 3); const out = new Float32Array(n * 2), keep = k => { for (let i = 0; i < n; i++) { const j = one[i] * 3, l = Math.hypot(N[j], N[j + 1], N[j + 2]) || 1; out[i * 2 + k] = ((now[j] - P[j]) * N[j] + (now[j + 1] - P[j + 1]) * N[j + 1] + (now[j + 2] - P[j + 2]) * N[j + 2]) / l; } };
+  for (let it = 1; it <= broad; it++) { for (let i = 0; i < n; i++) { const a = from[i], b = from[i + 1]; if (one[i] !== i || a === b) { next[i * 3] = now[i * 3]; next[i * 3 + 1] = now[i * 3 + 1]; next[i * 3 + 2] = now[i * 3 + 2]; continue; } let x = 0, y = 0, z = 0; for (let k = a; k < b; k++) { const j = near[k] * 3; x += now[j]; y += now[j + 1]; z += now[j + 2]; } const w = .5 / (b - a); next[i * 3] = now[i * 3] * .5 + x * w; next[i * 3 + 1] = now[i * 3 + 1] * .5 + y * w; next[i * 3 + 2] = now[i * 3 + 2] * .5 + z * w; }
+    [now, next] = [next, now]; if (it === fine) keep(0); } keep(1); return out;
 }

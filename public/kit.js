@@ -17,8 +17,8 @@ export const LOOK = { jacket: '#3a463f', pants: '#8b8673', helmet: '#2a2e2c', sk
 // What a part is made of comes from of() in stuff.js, or its colour, or else `base`.
 export function join(parts, base = 'plastic') {
   const pos = [], nor = [], col = [], idx = [], made = [], c = new THREE.Color();
-  for (const [g, tone] of parts) { const n = pos.length / 3, p = g.attributes.position, m = g.attributes.normal, own = guess(tone), k = stuffId(g.userData.stuff || (own === 'plastic' ? base : own)); c.set(tone);
-    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(m.getX(i), m.getY(i), m.getZ(i)); col.push(c.r, c.g, c.b); made.push(k); }
+  for (const [g, tone] of parts) { const n = pos.length / 3, p = g.attributes.position, m = g.attributes.normal, own = guess(tone), k = stuffId(g.userData.stuff || (own === 'plastic' ? base : own)), grain = g.userData.grain; c.set(tone);
+    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(m.getX(i), m.getY(i), m.getZ(i)); col.push(c.r, c.g, c.b); made.push(grain ? k + grain[i] : k); }
     if (g.index) for (const i of g.index.array) idx.push(n + i); else for (let i = 0; i < p.count; i++) idx.push(n + i); g.dispose(); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('stuff', new THREE.Float32BufferAttribute(made, 1)); g.setIndex(idx); return g;
 }

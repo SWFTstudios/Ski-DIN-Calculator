@@ -44,7 +44,8 @@ let coarse = false; // for the other people on the hill: the same cut with fewer
 function lock(pts, r, { flat = .55, tip = .12, lump = null, n = 6, seg = 0, root = .75 } = {}) {
   const c = new THREE.CatmullRomCurve3(pts.map(p => V(...p))), N = Math.ceil((seg || Math.max(6, pts.length * 2)) * (coarse ? .55 : 1)), rows = []; if (coarse) n = Math.min(n, 4);
   for (let i = 0; i <= N; i++) { const t = i / N, p = c.getPoint(t), T = c.getTangent(t), O = V(p.x - MID[0], Math.max(0, p.y - MID[1]), p.z - MID[2]); O.addScaledVector(T, -O.dot(T)); if (O.lengthSq() < 1e-8) O.set(0, 0, 1); O.normalize(); const B = V().crossVectors(T, O), w = r * mix(root, 1, ease(t * 5)) * mix(1, tip, ease((t - .35) / .65)) * (lump ? lump(t) : 1) * (i === N ? .15 : 1); rows.push([p, O, B, w]); }
-  return of('hair', sheet(n, N, (u, v) => { const [p, O, B, w] = rows[Math.round(v * N)], q = u * TAU, s = Math.cos(q) * w, o = Math.sin(q) * w * flat; return [p.x + B.x * s + O.x * o, p.y + B.y * s + O.y * o, p.z + B.z * s + O.z * o]; }, true));
+  const about = new Float32Array((n + 1) * (N + 1)); for (let i = 0; i < about.length; i++) about[i] = .01 + .44 * (1 - Math.abs(2 * (i % (n + 1)) / n - 1)); // how far about the lock: the strands in stuff.js run along it
+  const made = sheet(n, N, (u, v) => { const [p, O, B, w] = rows[Math.round(v * N)], q = u * TAU, s = Math.cos(q) * w, o = Math.sin(q) * w * flat; return [p.x + B.x * s + O.x * o, p.y + B.y * s + O.y * o, p.z + B.z * s + O.z * o]; }, true); made.userData.grain = about; return of('hair', made);
 }
 // Three strands over and under each other.
 function braid(pts, r, { turns = 9, tip = .5 } = {}) {

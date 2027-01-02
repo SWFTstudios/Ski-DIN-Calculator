@@ -3,7 +3,7 @@
    Sizes are in body heights until a rider's height is put in. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { piece } from './tailor.js';
-import { STUFF, LAY, patches, shine } from './stuff.js';
+import { STUFF, LAY, patches, shine, hollows } from './stuff.js';
 import { CUT } from './shape.js';
 const mix = (a, b, t) => a + (b - a) * t, ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, SPLAY = .2, ARM = .85;
 /* The figure this was made from had a head, and what is left of its chin stuck out of the throat as a round lump whenever the head turned. The throat is brought back to a
@@ -14,6 +14,7 @@ export const SLEEVE = .62; // where a T-shirt ends: this far down the upper arm
 
 /* The body at the size the clothes are cut to: H is the height, g the build. `worn` says what is on over it: { top, sleeve: how far down the arm it goes }.
    Wherever something is worn the body draws in a little, so it never shows through a fold. A bare forearm, neck or wrist keeps its true size. */
+const creases = {}; // the shade in the body's folds, worked out once
 export function cutBody(H, g, worn = {}, lite) {
   const { a, scale } = piece('body'), k = lite && a.lite_position ? 'lite_' : '', P = a[k + 'position'][0], N = a[k + 'normal'][0], F = a[k + 'wear'][0], n = P.length / 3, w = Math.sqrt(g), fat = mix(1, w, .7), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), wear = new Float32Array(n * 3);
   const B = a[k + 'bone'][0], S = a[k + 'share'][0], sl = Math.sin(SPLAY), cl = Math.cos(SPLAY), sa = Math.sin(ARM), ca = Math.cos(ARM);
@@ -30,7 +31,7 @@ export function cutBody(H, g, worn = {}, lite) {
     const slim = F[i * 2] < -3000 ? 1 - .25 * ease(.001, .012, F[i * 2 + 1] / 60000) : 1; // the face brings the skin of the neck down to the collar: what is above the collar here stays inside it
     pos[i * 3] = (X * side * slim - nx * tight) * H; pos[i * 3 + 1] = (Y - ny * tight) * H; pos[i * 3 + 2] = (.005 + (Z - .005) * slim - nz * tight) * H; nor[i * 3] = nx; nor[i * 3 + 1] = ny; nor[i * 3 + 2] = nz;
   }
-  const geo = new THREE.BufferGeometry(), set = (k, arr, m, norm) => geo.setAttribute(k, new THREE.BufferAttribute(arr, m, norm)); set('position', pos, 3); set('normal', nor, 3); set('wear', wear, 3); 
+  const geo = new THREE.BufferGeometry(), set = (k, arr, m, norm) => geo.setAttribute(k, new THREE.BufferAttribute(arr, m, norm)); set('position', pos, 3); set('normal', nor, 3); set('wear', wear, 3); set('cave', creases[k] ||= hollows(Float32Array.from(P, v => v * scale), a[k + 'index'][0]), 2);
   const bone = Uint8Array.from(B), share = Uint8Array.from(S); for (let i = 0; i < n; i++) { // the neck turns with the head, a little at its root and all the way under the jaw
     const y = P[i * 3 + 1] * scale, o = i * 4, at = bone.subarray(o, o + 4).indexOf(12); if (at < 0 || F[i * 2] > -3000 || y < .28) continue; const was = share[o + at], to = Math.round(255 * nape(y, P[i * 3] * scale, P[i * 3 + 2] * scale)), rest = 255 - was; let sum = 0;
     for (let j = o; j < o + 4; j++) if (j !== o + at) sum += share[j] = rest ? Math.floor(share[j] * (255 - to) / rest) : 0; share[o + at] = 255 - sum; }
@@ -48,25 +49,27 @@ export function bodyOf(look, { turn, elbow, within }) {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 }), u = { turn, elbow, within, bare: { value: new THREE.Color(look.skin) }, layer: { value: new THREE.Color(look.layer || '#33383f') }, tall: { value: look.H }, deeper: { value: look.layered ? .055 : 0 },  gaiter: { value: new THREE.Vector4(...new THREE.Color(look.mask || '#1b1e1d').toArray(), !look.base && ['tube', 'skull', 'bandana'].includes(look.face) ? 1 : 0) } }, [sl, ss] = STUFF.skin, [kl, ks] = STUFF.nylon;
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u, { patches: { value: patches() } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-attribute vec3 wear;uniform vec2 turn;uniform vec2 elbow;varying vec2 vWear;varying vec3 vRest,vFlat;
+attribute vec3 wear;attribute vec2 cave;varying vec2 vCave;uniform vec2 turn;uniform vec2 elbow;varying vec2 vWear;varying vec3 vRest,vFlat;
 vec3 rolled(vec3 v,vec3 k,float a){return v*cos(a)+cross(k,v)*sin(a)+k*dot(k,v)*(1.-cos(a));}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-vWear=wear.xy;vRest=position;vFlat=normal;float s_=position.x<0.?-1.:1.,roll_=(s_>0.?turn.x:turn.y)*smoothstep(1.12,1.95,wear.x)*step(wear.x,2.5);vec3 k_=vec3(-s_*${Math.sin(ARM).toFixed(5)},${Math.cos(ARM).toFixed(5)},0.);objectNormal=rolled(objectNormal,k_,roll_);`)
+vWear=wear.xy;vCave=cave;vRest=position;vFlat=normal;float s_=position.x<0.?-1.:1.,roll_=(s_>0.?turn.x:turn.y)*smoothstep(1.12,1.95,wear.x)*step(wear.x,2.5);vec3 k_=vec3(-s_*${Math.sin(ARM).toFixed(5)},${Math.cos(ARM).toFixed(5)},0.);objectNormal=rolled(objectNormal,k_,roll_);`)
       .replace('#include <begin_vertex>', 'vec3 o_=vec3(s_*elbow.x,elbow.y,0.),transformed=o_+rolled(position-o_,k_,roll_);');
     // Under cloth the body counts as a little further away than it is, so a fold that sinks into it still hides it.
     s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
 // So does a neck with a neck tube or bandana over it: when the head turns, the cloth stays on top of the throat.
 float deep_=max(wear.z*(.055+deeper*smoothstep(.06,.0,position.y/tall)),gaiter.w*.05*step(wear.x,-.5)*smoothstep(.27,.295,position.y/tall));if(deep_>0.){ vec4 far_=projectionMatrix*vec4(mvPosition.xyz*(1.+deep_*tall/length(mvPosition.xyz)),1.);gl_Position.z=far_.z/far_.w*gl_Position.w; }`).replace('#include <common>', '#include <common>\nuniform float tall,deeper;uniform vec4 gaiter;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWear;varying vec3 vRest,vFlat;uniform vec3 bare,layer;uniform vec4 gaiter;uniform float tall,within;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWear,vCave;varying vec3 vRest,vFlat;uniform vec3 bare,layer;uniform vec4 gaiter;uniform float tall,within;')
       .replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\n' + LAY)
       .replace('#include <color_fragment>', `#include <color_fragment>
 if(within>.5&&vWear.x<-.5&&vRest.y>.2*tall||gaiter.w<.5&&vWear.x<-.5&&vWear.y>-.0012&&vRest.y>.27*tall)discard; // above the collar the face brings its own neck
 float e_=vWear.y,w_=fwidth(e_)+1e-5,skin_=smoothstep(-w_,w_,e_);vec2 ux_,uy_,vx_,vy_;vec4 a_=lay(${sl}.,${ss.toFixed(3)},vRest,vFlat,ux_,uy_),b_=lay(${kl}.,${(ks * .6).toFixed(3)},vRest,vFlat,vx_,vy_);
 float joint_=smoothstep(.13,.0,abs(vWear.x-1.))*.5; // skin is a little redder over the elbow
 vec3 flesh_=bare*(.86+.18*a_.b/.784)*mix(vec3(1.),vec3(1.03,.9,.86),joint_)*(1.-.35*smoothstep(.007,0.,e_));
+// shade gathers in the folds of skin, and what stands out (knuckles of the spine, collar bones, the tendons of the wrist) catches a little more light
+float fold_=clamp(smoothstep(.0002,.0016,vCave.x)*.45+smoothstep(.001,.006,vCave.y)*.3,0.,.7),ridge_=smoothstep(.0004,.003,-vCave.x);flesh_*=mix(vec3(1.),vec3(.5,.36,.32),fold_)*(1.+.05*ridge_);
 float seam_=smoothstep(w_,0.,abs(e_+.006)-.0004)*.35;vec3 worn_=layer*(.7+.4*b_.b)*(1.-seam_);
 diffuseColor.rgb=mix(worn_,flesh_,skin_);if(gaiter.w>.5&&vWear.x<-.5&&vRest.y>.262*tall){ skin_=0.;diffuseColor.rgb=gaiter.rgb*(.7+.4*b_.b); } // the neck tube goes on down inside the collar`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.92,.6,skin_);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.92,clamp(.62+.12*fold_-.1*ridge_+(.5-a_.a)*.12,.4,.9),skin_);')
       .replace('#include <normal_fragment_maps>', 'normal=press(normal,mix((b_.rg-.502)*.55,(a_.rg-.502)*.3,skin_),mix(vx_,ux_,skin_),mix(vy_,uy_,skin_));')
       // Light goes a little way into skin and comes out red, the same as on the face
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
