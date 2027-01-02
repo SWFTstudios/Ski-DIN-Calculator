@@ -1,0 +1,51 @@
+name: New KIOSK merch
+# Once a day, looks at the KIOSK shop's own list. When a piece, a colour or a print has changed, it redraws the
+# wardrobe's KIOSK rack, runs the tests and opens a pull request. Nothing reaches players until that is merged.
+# Needs Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency: kiosk-merch
+jobs:
+  merch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: SWFTstudios/onlyatthekiosk-website
+          path: .shop
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: new
+        run: echo "merch=$(node tools/kiosk-new.mjs .shop)" >> "$GITHUB_OUTPUT"
+      - if: steps.new.outputs.merch == 'yes'
+        name: Redraw the rack
+        run: |
+          npm install --no-save --no-package-lock playwright@1.64.1
+          npx playwright install --with-deps chromium
+          node tools/kiosk.mjs .shop
+          node tools/thumbs.mjs --kiosk
+          node tools/kiosk-new.mjs .shop --save
+          node --test test/*.test.*
+      - if: steps.new.outputs.merch == 'yes'
+        name: Open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -B kiosk-merch
+          git add public/kiosk.js public/kiosk.webp public/kioskrack.webp tools/kiosk.seen
+          git commit -m 'Bring the latest KIOSK merch into the wardrobe'
+          git push --force origin kiosk-merch
+          if [ -z "$(gh pr list --head kiosk-merch --state open --json number --jq '.[].number')" ]; then
+            gh pr create --head kiosk-merch --title 'Bring the latest KIOSK merch into the wardrobe' --body 'The KIOSK shop changed a piece, a colour or a print, so the rack was redrawn from its list. The tests passed in the run that opened this. Merge it to show the change in the game.'
+          fi
