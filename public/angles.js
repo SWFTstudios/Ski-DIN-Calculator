@@ -20,6 +20,8 @@ const ANGLES=(()=>{
     lip:{group:'jump',name:'Square to the lip',about:'Straight out to the side of the jump, so the whole arc shows.',fill:.3,stand:{u:.35,down:0,out:13,high:1.5,every:5,at:.6},slack:.3},
     landing:{group:'jump',name:'Low at the landing',about:'Down on the snow by the landing, looking up at you.',lens:58,shake:.35,stand:{lead:.05,u:.96,down:4,out:2,high:.5,every:4,at:.9},slack:.45},
 
+    palm:{group:'jump',name:'Glove to lens',about:'Right in front of you and under you, very wide. You reach for the lens until the glove fills the corner.',lens:84,shake:.6,fly:true,reach:true,ride:[150,2.7,.8],trick:[[0,-.15,150,2.3,.6],[.25,0,142,1.1,.75],[.7,0,128,1.1,.75],[1,.15,140,2.4,.7]]},
+
     beside:{group:'rail',name:'Beside the rail',about:'Rides along next to you, comes closer for the trick and drops behind as you land.',lens:50,shake:.5,ride:[62,3.4,1.1],trick:[[0,-.5,72,3.3,1],[0,.1,88,2.8,.9],[.7,0,100,2.8,.9],[1,.5,48,3.4,1.1]]},
     down:{group:'rail',name:'Down the rail',about:'Stands behind the start and looks along it as you slide away.',lens:38,shake:.25,stand:{lead:.9,u:0,down:.8,out:.9,high:1.35,every:4,at:0},slack:.35},
     exit:{group:'rail',name:'Low at the end',about:'At knee height by the end of the rail, looking up.',lens:52,shake:.35,stand:{lead:.8,u:1,down:1.6,out:1.8,high:.42,every:4,at:.9},slack:.35},

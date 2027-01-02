@@ -31,6 +31,12 @@ test('What the page says matches the game',()=>{
   const {runs,table}=jump;runs.slice(1).forEach((r,i)=>{assert.ok(r.v>runs[i].v&&r.far>runs[i].far,'faster goes further');});
   assert.ok(runs[0].far<table&&runs.at(-1).flat&&runs.some(r=>r.far>table&&r.fall<2),'the slider has a short, a good and a long landing');
 });
+test('The jump seen both ways has its films, and its numbers make sense',()=>{
+  const S=vm.runInNewContext(read('public/homesame.js')+';HOMESAME');
+  for(const q of ['ski','board']){const d=S[q];for(const f of [`same-${q}.mp4`,`same-${q}.webp`])assert.ok(existsSync(new URL('../site/media/'+f,import.meta.url)),f);
+    assert.ok(Math.abs(d.rows.length/d.fps-d.secs)<.1,'a row for every moment of the film');assert.ok(d.at.length===5&&d.at.every((v,i)=>!i||v>d.at[i-1]),'run-in, pop, grab, landing in sight, landing');
+    for(const r of d.rows)assert.equal(r.length,35);const [off,land]=[d.at[1],d.at[4]];assert.equal(d.rows[off-2][31],0);assert.equal(d.rows.at(-1)[31],0);assert.ok(Math.max(...d.rows.map(r=>r[31]))>200,'the rider leaves the snow');assert.ok(Math.abs(d.rows[land][32]-540)<20,'and turns the 540 the page names');}
+});
 test('The training part has every picture it asks for, and its numbers are the rider\'s',()=>{
   const K=vm.runInNewContext(read('public/homecoach.js')+';HOMECOACH');
   for(const f of ['coach-model','coach-athlete','fit-ski','fit-board',...[145,160,175,190,205].map(cm=>'eyes-'+cm)])assert.ok(existsSync(new URL(`../site/media/${f}.webp`,import.meta.url)),f);
@@ -46,4 +52,15 @@ test('The flight has all its pictures, in both sizes, and the page asks for as m
     for(let c=0;c<8;c++){const b=readFileSync(new URL(`../site/media/flight-${kind}-${c}.bin`,import.meta.url)),n=b.readUInt32LE(0);let size=4+n*8;for(let i=0;i<n;i++){ids.push(b.readUInt32LE(4+i*8));const long=b.readUInt32LE(8+i*8);assert.equal(b.toString('latin1',size+8,size+12),'WEBP');size+=long;}assert.equal(size,b.length);}
     assert.deepEqual(ids.sort((a,b)=>a-b),[...Array(night+day).keys()],kind);assert.ok(existsSync(new URL(`../site/media/lens-${kind}.webp`,import.meta.url)));
   }
+});
+test('The opening jump has all its films, and its numbers match them',()=>{
+  const js=read('public/homedrop.js'), has=f=>assert.ok(existsSync(new URL('../site/media/'+f,import.meta.url)),f+' is missing');
+  for(const k of ['wide','tall']){has(`drop-${k}.webp`);for(const q of ['run','roll','spin','grab','flip'])has(`drop-${k}-${q}.mp4`);}
+  for(const [,w] of html.matchAll(/data-world="(\w+)"/g)){has(`world-${w}.webp`);has(`world-${w}.mp4`);}
+  const D=vm.runInNewContext('('+js.match(/const D=(\{.*?\});/)[1]+')'), lip=+js.match(/LIP=([\d.]+)/)[1], land=+js.match(/LAND=([\d.]+)/)[1];
+  assert.ok(Math.abs(D.run.length/10-lip)<.11,'a speed for every moment up to the lip');
+  for(const q of ['roll','spin','grab','flip']){assert.ok(D[q][Math.floor(land*10)-1][1]>0,q+' is still in the air');assert.equal(D[q][Math.ceil(land*10)+1][1],0,q+' has landed');}
+});
+test('The page only names a price when the server says it can be bought',()=>{
+  assert.ok(!/\$\d/.test(html),'no price is written into the page');assert.match(html,/id="price" hidden/);assert.match(read('public/home.js'),/if\(!me\?\.sale/);
 });

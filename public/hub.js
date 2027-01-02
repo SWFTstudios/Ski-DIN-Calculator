@@ -67,7 +67,7 @@ const ONLINE = makeOnline({
   esc, world: () => W, name: n => { if (n !== undefined && n !== S.name) { S.name = n; save(); if (W) W.meTag.firstChild.textContent = n; } return S.name; },
   me: () => PARTY.on ? PARTY.me() : ({ name: S.name, sport: own().sport, goofy: own().goofy, poles: polesOn(), run: W?.currentRun() || S.run || 'laps', look: { ...pickWear(own()), kit: own().kit, wear: WARDROBE.clean(own().wear) } }),
   flag: () => S.flag, dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }), lines: () => W?.hang.lines,
-  riding: () => view === 'ride', paused: () => paused, run: r => goRun(r),
+  riding: () => view === 'ride', paused: () => paused, run: r => goRun(r), places: () => places(), place: r => placeOf_(r), split: () => PARTY.on ? PARTY : null, voted: () => { PARTY.voted(); PHONE.fresh(); },
   ride: () => { clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setPaused(false); PARTY.ride(); }, clear: () => clearPads(),
   ghost: id => GHOSTS.got(id), guest: id => GUESTS.got(id), sheet: h => overRide(h), contest: id => CONTEST?.find(id), enter: (id, x) => CONTEST.among(id, x), back: () => { goOn = true; if (sheet.open) shut(); if (view === 'ride') setPaused(false); },
   race: o => RACE?.ask(o), raced: m => RACE?.heard(m), racing: () => !!RACE?.on, races: () => RACE_?.racesOn(W?.currentRun() || '') || [], clock: ms => RACE_?.clockText(ms) || '', up: o => ARRIVE.go(o), shared: () => ACCOUNT.shared(), signedIn: () => !!ACCOUNT.user(), signIn: n => ACCOUNT.signIn(n), call: (...a) => ACCOUNT.call(...a)
@@ -124,7 +124,7 @@ const storyLink = () => { if (location.hash !== '#story') return; toStory = true
 storyLink(); addEventListener('hashchange', () => { storyLink(); setTimeout(openStory); });
 let toPals = PALS.came(); if (toPals) history.replaceState(null, '', '/play#ride'); // a friend's link (pals.js)
 addEventListener('hashchange', () => { if (PALS.came()) { toPals = true; history.replaceState(null, '', '/play#ride'); setTimeout(openPals); } });
-function openPals() { if (!toPals && !(PALS.waiting() && ACCOUNT.user() && view === 'me') || !W || !S.intro || SCHOOL.busy || sheet.open) return; toPals = false; if (view !== 'ride') { location.hash = 'ride'; setTimeout(() => rideOptions('pals'), 60); } else rideOptions('pals'); }
+function openPals() { if (!toPals && !(PALS.waiting() && ACCOUNT.user() && view === 'me') || !W || SCHOOL.busy || sheet.open) return; toPals = false; if (view !== 'ride') { location.hash = 'ride'; setTimeout(() => rideOptions('pals'), 60); } else rideOptions('pals'); }
 function openStory() { if (!toStory || !STORY || !W || !S.intro) return; toStory = false; if (view !== 'ride') { location.hash = 'ride'; setTimeout(() => rideOptions('story'), 60); } else rideOptions('story'); }
 // What the story needs to know about the rest of the game: your phone, contests you rode, and people you met.
 function storyFacts() {
@@ -430,8 +430,17 @@ function demoTick(p) {
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
 let picked = 0;
+// Everywhere you can go, for moving a group: [{id, name, runs: [[run, name], ...]}], real mountains with all their trails and then the made-up ones.
+let places_ = null;
+function places() {
+  if (!W) return []; const may = k => !DEMO.on || DEMO.hill(k), now = W.currentRun();
+  places_ ||= [...COURSE.MOUNTAINS.map(m => ({ id: m.id, name: m.name, runs: COURSE.trailsOf(m.id).flatMap(g => g[1]) })), ...Object.entries(COURSE.RUNS).filter(([k, r]) => !r.school && !COURSE.mountainOf(k)).map(([k, r]) => ({ id: k, name: r.name, runs: [[k, r.name]] }))].sort((a, b) => (b.runs.length > 1) - (a.runs.length > 1)); // the real mountains first
+  const all = places_.map(p => ({ ...p, runs: p.runs.filter(([k]) => may(k)) })).filter(p => p.runs.length).map(p => p.runs.length > 1 ? p : { ...p, runs: [[p.runs[0][0], p.name]] }); // one way down needs no name of its own
+  return all.some(p => p.runs.some(([k]) => k === now)) ? all : [{ id: 'here', name: W.runs()[now] || 'This mountain', runs: [[now, W.runs()[now] || 'This mountain']] }, ...all];
+}
+const placeOf_ = run => { for (const p of places()) for (const [k, n] of p.runs) if (k === run) return p.runs.length > 1 ? `${p.name}, ${n}` : n; return W?.runs()[run] || 'another mountain'; };
 async function goRun(r) {
-  if (!W || !COURSE.wayOf(r)) return false; if (DEMO.on && !DEMO.hill(r)) { toFull(); return false; } if (PARTY.on && COURSE.RUNS[r]?.open) r = COURSE.RUNS[COURSE.RUNS[r].start] ? COURSE.RUNS[r].start : 'freeway'; const mine = ++picked; // free roam follows one rider at a time
+  if (!W || !COURSE.wayOf(r)) return false; if (DEMO.on && !DEMO.hill(r)) { toFull(); return false; } const mine = ++picked;
   if (r === W.currentRun()) return true;
   try { await W.fetchRun(r); } catch (e) { console.warn(e); return false; }
   if (mine !== picked) return true;
@@ -651,6 +660,7 @@ function hud(p){
     balance?balance+(Math.abs(p.pivotTurn)>.3?' · '+Math.round(Math.abs(p.pivotTurn)*180/Math.PI)+'°':''):
     p.done?CONTEST?.on?'Finished':'Bottom of the mountain':p.v<.1&&!p.going?CONTEST?.on&&W.gated?'Get ready':(byKeys()?`${names().keys?'Press':'Push'} ${names().push} to start`:'Push up to start'):p.low?'Crouched':STOPS[p.stopping]?stopName(p):p.surge>.3?'Hard push':p.pumpT?'Pumping':p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':p.soft>.75?'Deep powder':p.soft>.3?'Off piste':CONTEST?.on?CONTEST.kind:STORY?.on?'Story':'Free ride';
   put('surface',paused?'Paused':rail?status:centered?'Ride on or pop':now?(ready&&Math.abs(side)>.6?(side>0?'← Pop!':'Pop! →'):'Pop!'):lip!==null&&lip<1.1?(p.gas>.35?'Tucked, wait for the lip':'Tuck in'):status);
+  HUD.calm(!rail&&!now&&!balance&&!p.foot&&!p.tumble&&!p.fix&&!(lip!==null&&lip<1.1)&&(!air||p.airTime<.35));
   recording(p);TIME?.tick();STORY?.tick(p);CALLS?.tick(p);demoTick(p);SQUAD?.tick(p);FAVORS?.tick(p);PATROL?.tick(p);
   // The trail you came onto is already the top line, so it isn't said twice.
   put('called',performance.now()<saidTill?saidWhat:p.ttl>0&&!HUD.says(p.msg)&&!(trailKey&&W.atlas().course.trails?.some(t=>t.title===p.msg))?p.msg:'');
@@ -688,10 +698,12 @@ $('turnOff').onclick=()=>W.takeTurn();
 let mini=null, marks=null, trailKey='';
 let GOAL=null, saidWhat='', saidTill=0; // the waypoint you set on the big map (waypoint.js), until you get there. It points the way and steers nothing.
 const said=t=>{saidWhat=t;saidTill=performance.now()+3200;};
+// The signs to other trails are something you ask for, and never up in a contest. 'on' is from before that, when everybody had them.
+const miniNow=()=>['signs','off'].includes(S.mini)?S.mini:'map';
 function guide(on,w,h){
   if(!mini)return;const show=on&&view==='ride'&&!SCHOOL.busy&&!PARTY.on, ride=show?W.atlas():null;
-  mini.draw(ride,S.mini||'on',w,h,marks.draw(ride,S.marks!==false,w,h));
-  const t=show?mini.trail:null, key=t?t.level+t.title:'';if(key!==trailKey){trailKey=key;drawName();}document.body.classList.toggle('mapped',!$('miniMap').hidden);
+  mini.draw(ride,miniNow()!=='signs'?miniNow():CONTEST?.on||RACE?.on?'map':'on',w,h,marks.draw(ride,S.marks!==false,w,h));
+  const t=show?mini.trail:null, key=t?t.level+t.title:'';if(key!==trailKey){trailKey=key;drawName();HUD.named();}document.body.classList.toggle('mapped',!$('miniMap').hidden);
 }
 // The line over your status: the trail you are on, or who is riding what where there is no trail map.
 // The line over "Press W to start" says who you ride with, also when a friend joins or the group ends.
@@ -757,6 +769,7 @@ const STUDIO=makeStudio({mirror:()=>!!S.mirror,
   sheet:(h,closed)=>{openSheet(h);if(closed)sheet.addEventListener('close',closed,{once:true});},
   leave:()=>location.hash='ride', changed:()=>recording(), phones:()=>PHONE,
   keepClip:async file=>{clips.unshift(await CLIPS.add(file,'line','landed',ACCOUNT.owner()));CLOUD.run();},
+  rideLevel:v=>SOUND?.under?.(v),
   // saving to the account: save(file,{poster},tell), room() -> {used,total} or null, projects.all/save/open/remove
   pro:OFFER,
   cloud:{save:CLOUD.save,room:CLOUD.room,projects:CLOUD.projects},
@@ -1062,7 +1075,7 @@ const MENU={
   map:{title:'Map',show:()=>!SCHOOL.busy&&!!PICK&&!!mini?.now,note:()=>GOAL&&GOAL.hill===mini.now?.id?GOAL.name:'',html:()=>PICK.big(),wire:el=>PICK.wireBig(el,()=>$('menuBack').click())},
   mountain:{title:'Where to ride',show:()=>!SCHOOL.busy,note:()=>W?.runs()[W.currentRun()]||'',html:()=>PICK&&W?PICK.html():'<p data-wait>The mountains are still loading.</p>',wire:el=>{if(PICK&&W)PICK.wire(el);else pickWait=()=>{if(el.querySelector('[data-wait]')){el.innerHTML=PICK.html();PICK.wire(el);}};}},
   hill:{title:'On the hill',show:()=>!SCHOOL.busy,
-    html:()=>`${W&&!PARTY.on?choice('mini','Small map while you ride',{on:'Map and trail signs',map:'Map only',off:'Off'},S.mini||'on'):''}
+    html:()=>`${W&&!PARTY.on?choice('mini','Small map while you ride',{map:'Map only',signs:'Map and trail signs',off:'Off'},miniNow())+'<small>Friends show with their first letter, your crew as amber dots.</small>':''}
       ${PARTY.on?'':choice('crowd','Other riders on the hill',{real:'Like real life',busy:'Busy',few:'A few',off:'Nobody'},S.crowd||'real')+'<small>Like real life follows how many people each resort really sees: more on easy trails and near the base, hardly anyone far from the lifts. In a group, friends see the same ones. They stay away while a ghost is showing. Nobody keeps your friends’ riders away too.</small>'}
       ${PARTY.on?'':choice('marks','Markers on jumps, rails and trees',{1:'On',0:'Off'},+(S.marks!==false))}
       ${PARTY.on?'':choice('arrive','Arrive by lift or helicopter',{full:'The whole way',short:'Just the end',off:'Off'},S.arrive||'full')+'<small>Lifts on the real mountains, a helicopter in the backcountry. Any press skips it, and a place you have been to plays only the end.</small>'}
@@ -1802,7 +1815,7 @@ function readSetups(){
 }
 /* Controllers. The browser only tells you when asked, so ask once a frame while one is connected. */
 const reader=makePadReader(thumbAxes), padSets=new Map(), padPlay=makePadPlay(padKeys);
-let padSpot=false, padOn=false, padAt=-1, padLoop=0, navAt=0, navWay='', navHeld=true;
+let padSpot=false, padVote=false, padOn=false, padAt=-1, padLoop=0, navAt=0, navWay='', navHeld=true;
 const allPads=()=>{try{return [...navigator.getGamepads?.()||[]].filter(p=>p?.connected&&(p.axes.length||p.buttons.length));}catch{return [];}};
 function padInfo(p){let i=padSets.get(p.id);if(!i){const who=SETUPS.identify(p,S.padmaps), setup=CONTROLS.padSetup(who);padSets.set(p.id,i={who,setup,names:SETUPS.names(setup)});}return i;}
 // The one touched last is the one in use.
@@ -1825,6 +1838,7 @@ function padTick(){
   if(view!=='ride'||!W||camPanel.open)return;
   if(touched)usePad(true);
   if(!padOn)return;
+  if(ONLINE.asked||padVote){const b=n=>{const i=SETUPS.translate('b'+n,now.who.raw);return now.who.kind!=='radio'&&i&&padValue(now.pad,i)>.5;}, yes=b(15), no=b(14);if((yes||no)&&!padVote)ONLINE.ballot(yes);padVote=yes||no;if(padVote)return;} // left and right answer the group while it asks
   if(padSpot&&!read.down.includes('spot'))SPOT.up();padSpot=read.down.includes('spot');
   for(const a of read.pressed){
     if(a==='pop'&&SCHOOL.press())return;
@@ -1902,7 +1916,7 @@ const PHONE=makePhone({
     list:()=>{const l=HANG?.choices||HANDS?.choices;return l?{title:l.title,bye:l.bye,list:l.list.slice(0,16).map(([t,m])=>[String(t).slice(0,120),m])}:null;},
     choose:i=>{if(paused)return;HANG?.choices?HANG.choose(i):HANDS?.choices&&HANDS.choose(i);}},
   act:{drive,load:(x,y)=>W?.load(x,y),thumb:(x,y)=>W?.thumb(x,y),release:()=>W?.release(),cancel:()=>W?.cancel(),turn:(x,y,held)=>W?.turn(x,y,held),centre:()=>W?.centre(),wipe:()=>W?.rub()}, wipes:()=>!!W?.rubs, press:()=>SCHOOL.press(),
-  views:KEYS.views, view:v=>{if(v)setCamera(v);return S.cam||'mid';},
+  views:KEYS.views, view:v=>{if(v)setCamera(v);return S.cam||'mid';}, vote:()=>ONLINE.asked?{text:`${ONLINE.vote.by} wants to go to ${placeOf_(ONLINE.vote.run)}`}:null, ballot:yes=>ONLINE.ballot(yes),
   state:()=>view!=='ride'||!W?'away':sheet.open||paused||camPanel.open?'paused':$('finish').hidden?'ride':'over',
   say:msg=>{if(W&&view==='ride')Object.assign(W.stats(),{msg,ttl:2.4});},
   using:on=>{document.body.classList.toggle('phoneOn',on);if(on){keys.clear();padKeys.clear();keyDown.clear();if(padOn){padOn=false;document.body.classList.remove('padOn');}}$('keyBar').dataset.v='';},
@@ -1923,7 +1937,7 @@ const PARTY=makeParty({
   me:()=>{SQUAD?.me();return {name:S.name,sport:S.sport,goofy:S.goofy,poles:polesOn(),look:{...pickWear(S),kit:S.kit,wear:WARDROBE.clean(S.wear)}};}, colours:k=>pickWear({skin:BLANK.skin,...KITS[k]}),
   dress:c=>({sport:c.sport,goofy:c.goofy,poles:c.poles,...lookOf(dressed({...pickWear(BLANK),...c.look}))}),
   run:v=>goRun(v), back:()=>{W.setMe(rider());W.view(S.cam||'mid');clearPads();setPaused(false);},
-  rumble:()=>shaking(), pads:()=>allPads(), pad:()=>padOn?pad()?.pad:null, padInfo, keyFor:c=>Object.hasOwn(keyFor,c)?keyFor[c]:'', menuKey:()=>pad()?.names.pause||'The menu button'
+  rumble:()=>shaking(), buzz:()=>S.rumble, places:()=>places(), padSaved:who=>S.padmaps?.[who.key], pads:()=>allPads(), pad:()=>padOn?pad()?.pad:null, padInfo, keyFor:c=>Object.hasOwn(keyFor,c)?keyFor[c]:'', menuKey:()=>pad()?.names.pause||'The menu button'
 });
 let tabbed=false; // only someone moving through the buttons with Tab wants Space to press one
 addEventListener('keydown',e=>{
@@ -1933,6 +1947,7 @@ addEventListener('keydown',e=>{
   if(view!=='ride'||!W||sheet.open||camPanel.open||BUILD?.on||REALM?.on)return;
   if(HELI?.on&&!paused){const way={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[e.code];if(way){e.preventDefault();moveFocus(way);return;}if(keyFor[e.code]!=='pause')return;}
   if(PARTY.on){if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&PARTY.press(e,true))e.preventDefault();return;}
+  if(ONLINE.asked&&!paused&&!e.repeat&&(e.code==='KeyY'||e.code==='KeyN')&&!e.metaKey&&!e.ctrlKey&&!e.altKey){e.preventDefault();ONLINE.ballot(e.code==='KeyY');return;} // an answer for the group (online.js)
   if(e.metaKey||e.ctrlKey||e.altKey){clearPads();return;} // the browser keeps its own shortcuts, and may never send the key-up
   if(!paused&&(HANDS?.key(e,moveFocus)||HANG?.key(e)||PEOPLE?.key(e)||e.code==='Enter'&&!keyFor.Enter&&!tabbed&&!e.repeat&&W.stats().foot&&HANG?.press(W.stats()))){e.preventDefault();return;}
   const does=Object.hasOwn(keyFor,e.code)?keyFor[e.code]:'', play=does&&SETUPS.DO[does][1], act=does&&!play?does:'', on=e.target.closest?.('button,a,input,select');

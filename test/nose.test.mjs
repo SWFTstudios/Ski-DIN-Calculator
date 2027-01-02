@@ -74,12 +74,13 @@ test('Pulling back in a tail press or butter leans you back and never brakes, ho
   // Let the press go but keep the stick back: a moment to let go of it, and then it is asking to stop.
   const p=ride(hill,{pressure:-1,gas:-1});advance(p,hill,.6);p.pressure=0;advance(p,hill,.3);assert.ok(p.brake<.05);advance(p,hill,1);assert.ok(p.brake>.8);
 });
+// Riding along the back is about 6 degrees over, so 24 by a third of the press means the chest went first.
 test('The chest leads into a press and nothing jumps going in, holding, popping off or landing',()=>{for(const end of [1,-1]){
   const hill=plainSlope(9),r=makeRider({sport:'ski'}),p=ride(hill),v=new T.Vector3();let last=null,most=0,lead=false;
   for(let i=0;i<180;i++){
     p.pressure=i>20&&i<80?end:0;p.gas=end<0&&i>35&&i<60?-1:0;if(i===70)pop(p,hill);
     advance(p,hill,1/60);animateRide(p,r,hill);r.root.updateMatrixWorld(true);
-    if(i<40&&end>0&&p.press>.2&&p.press<.4&&r.touch.body.back>27)lead=true;
+    if(i<40&&end>0&&p.press>.2&&p.press<.4&&r.touch.body.back>24)lead=true;
     const now=[r.head,...r.hands].map(h=>h.getWorldPosition(new T.Vector3()).sub(v.set(p.x,p.y,p.s)));
     if(last)now.forEach((n,k)=>{most=Math.max(most,n.distanceTo(last[k]));});
     last=now;
