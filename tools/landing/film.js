@@ -1,5 +1,6 @@
 // Films real runs of the game for the landing page, using the game's own physics, riders and film crew cameras.
 //   node tools/landing/film.js <out folder> '<json job>'
+// keep:'ride.json' writes the ride itself down instead of filming it (coachshots.js opens it in the game).
 // job: {run, kit, board, goofy, seed, pace, bag:[{spin,grab}], from, secs, w, h, cam, size, rate, fps, grade, soft, find, start, slices, look, shot}
 //   walk:1 goes on foot instead, and walk:2 runs.  haul:1 carries the skis or the board.
 //   lesson:'360safety' draws the trick library's demo of that trick instead, `frames` pictures from `lo` to `hi`, seen from `orbit`.
@@ -55,7 +56,7 @@ const W=makeWorld(document.getElementById('c'),{hud(){},taped(){},hear(){},run:J
 W.setMe(look);W.setBots(friends.map(f=>({sport:f.board?'board':'ski',goofy:!!f.goofy,cm:176,kg:72,skin:f.skin||'#8a5a3c',...WARDROBE.kit(f.kit),...f.wear,name:'',ids:[],bag:[],air:[{}],lane:0,pace:12,el:document.createElement('b')})));
 await new Promise(r=>setTimeout(r,1500));
 if(friends.length){W.dressBots();await W.rivals(friends.map((_,i)=>i));} // friends get a whole body before the first picture
-if(J.lesson){W.setBots([]);W.show?.();W.demo(TRICKS.byId[J.lesson].motion,()=>{});W.run(false);W.size(J.w,J.h);const cv=document.getElementById('c'),f=document.createElement('canvas');f.width=J.w;f.height=J.h;
+if(J.lesson){W.begin();W.setBots([]);W.show?.();W.demo(TRICKS.byId[J.lesson].motion,()=>{});W.run(false);W.size(J.w,J.h);const cv=document.getElementById('c'),f=document.createElement('canvas');f.width=J.w;f.height=J.h;
   for(let i=0;i<8&&J.zoom;i++){W.camera('zoom');break;}
   window.shoot=d=>{W.seek(d);f.getContext('2d').drawImage(cv,0,0,J.w,J.h);return f.toDataURL('image/jpeg',.95);};window.ready=true;throw 0;}
 let want=null;const tricks=W.film(take,{step:()=>want,drawn(){},fps:()=>0});W.run(false);W.size(J.w,J.h);
@@ -93,7 +94,7 @@ window.sound=async(from,to)=>{
   const pcm=new Int16Array(L.length*2);for(let n=0;n<L.length;n++){pcm[2*n]=Math.max(-1,Math.min(1,L[n]))*32767;pcm[2*n+1]=Math.max(-1,Math.min(1,R[n]))*32767;}
   const u=new Uint8Array(pcm.buffer);let x='';for(let n=0;n<u.length;n+=32768)x+=String.fromCharCode(...u.subarray(n,n+32768));return btoa(x);
 };
-window.reset=()=>{last=null;};window.tricks=tricks;window.len=take.length;window.ready=true;
+window.reset=()=>{last=null;};window.take=take;window.tricks=tricks;window.len=take.length;window.ready=true;
 </script>`;
 // clean:1 takes away what is only there to help you ride: the little flags, the dye on the lips and the size signs.
 const tidied=s=>[['drawFlags(flags, all);',''],["const dye = M('#3f7fe0', { ","const dye = M('#3f7fe0', { visible: false, "],["const sign = place(f.s - 3,","const sign = place(-900,"],['for (const o of decor.signs) sign(...o);','']].reduce((s,[a,b])=>{if(!s.includes(a))throw Error('film.js: '+a+' is gone from mountain.js');return s.replace(a,b);},s);
@@ -107,6 +108,7 @@ http.createServer((q,r)=>{const u=q.url.split('?')[0];if(u==='/'){r.setHeader('c
   let up=false;p.on('pageerror',e=>{if(!e?.message||e.message==='0')return;console.log('page:',e.message,(e.stack||'').split('\n')[1]||'');if(!up)process.exit(1);});p.on('console',m=>m.type()==='error'&&console.log(m.text().slice(0,300)));
   await p.goto('http://localhost:'+this.address().port);await p.waitForFunction('window.ready',null,{timeout:45000});up=true;
   fs.mkdirSync(out,{recursive:true});const save=(n,d)=>fs.writeFileSync(path.join(out,n),Buffer.from(d.split(',')[1],'base64'));
+  if(job.keep)return fs.writeFileSync(job.keep,await p.evaluate(()=>JSON.stringify(window.take,(k,v)=>ArrayBuffer.isView(v)?{kind:v.constructor.name,all:[...v]}:v))),console.log(JSON.stringify(await p.evaluate('window.said'))),process.exit();
   if(job.lesson){for(let i=0;i<job.frames;i++)save(String(i).padStart(4,'0')+'.jpg',await p.evaluate(d=>window.shoot(d),job.lo+(job.hi-job.lo)*i/(job.frames-1)));}
   else if(job.find){const T=job.times?job.times.map(t=>({off:t,best:t,land:t,name:'at'})):await p.evaluate('window.tricks.map(t=>({off:t.off,best:t.best,land:t.land,rail:t.rail,name:t.name}))');console.log('length',await p.evaluate('window.len'),JSON.stringify(await p.evaluate('window.said')),'fell',await p.evaluate('window.fell||0'));
     for(const [i,t] of T.entries()){console.log(i,t.name,t.rail?'rail':'',t.off.toFixed(1),t.best.toFixed(2),t.land.toFixed(1));for(const cam of job.cams||[job.cam]){await p.evaluate(()=>window.reset());save(`${String(i).padStart(2,'0')}-${cam.replace(':','-')}.jpg`,await p.evaluate(([t,c])=>window.shoot(t,c),[t.best,cam]));}}}
