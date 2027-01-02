@@ -1,6 +1,7 @@
 /* Brings the KIOSK clothing line into the wardrobe: node tools/kiosk.mjs <folder of the onlyatthekiosk-website repo> (needs Playwright and internet for the lettering).
    It reads the shop's own list (js/kiosk-content.js) and draws each piece's real print with the shop's own artwork (js/kiosk-mockups.js).
-   Writes public/kiosk.js (the list) and public/kiosk.webp (the prints). Then run: node tools/thumbs.mjs --kiosk, for the pictures on the rack. */
+   Writes public/kiosk.js (the list) and public/kiosk.webp (the prints). Then run: node tools/thumbs.mjs --kiosk, for the pictures on the rack.
+   .github/workflows/kiosk.yml does all of this every day and opens a pull request when the shop has something new. */
 import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright'), shop = path.resolve(process.argv[2] || '../onlyatthekiosk-website'), out = path.join(import.meta.dirname, '../public');
 const TYPES = { tee: 'top', hoodie: 'top', crew: 'top', longsleeve: 'top', cap: 'hat', beanie: 'hat', chain: 'neck' }, CELL = 256, COLS = 4;
