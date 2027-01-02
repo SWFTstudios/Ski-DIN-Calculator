@@ -320,6 +320,9 @@ fieldset{border:0;padding:0;margin:0}legend{padding:0}.kits{display:grid;grid-te
 #gust{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 60%,#fffffff2,#f3f8fce0);opacity:0;transition:opacity .5s ease-out;z-index:1}#gust.on{opacity:.92;transition:opacity .11s}
 #onto{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}#finish #onto p{grid-column:1/-1;margin:0;font-size:13px;color:var(--soft)}
 #onto button{display:grid;gap:3px;align-content:center;min-height:56px;padding:8px;text-align:left;border-radius:12px;font-size:14px;line-height:1.15;overflow-wrap:anywhere}#onto b{font-weight:700}#onto small{font-size:12px;opacity:.75}
+/* signing in, three short steps */
+.steps{display:flex;gap:6px;margin:0 0 14px}.steps i{flex:1;height:6px;border-radius:3px;background:var(--line)}.steps .on{background:var(--key,#dbff71);box-shadow:inset 0 0 0 1px #0003}
+.goRow .main{flex:1;min-height:58px}.codeIn{font-size:34px!important;letter-spacing:10px;text-align:center;margin-top:5px;min-height:66px}
 /* The camera that goes round by itself: its switch, and its speed while it is on, on the picture where you look at your gear. */
 #spinBar{display:none;position:absolute;left:12px;bottom:12px;z-index:2;align-items:center;gap:10px;max-width:calc(100% - 24px)}body:is([data-view=me],[data-view=u]) #spinBar{display:flex;flex-direction:row-reverse}
 #spinOn{flex:none;background:#14181bd9;color:#fff;border:0;border-radius:10px;padding:8px 16px}#spinOn[aria-pressed=true]{background:var(--hot);color:#14181b}

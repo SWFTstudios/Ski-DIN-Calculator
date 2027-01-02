@@ -7,15 +7,15 @@ function world(set = {}) {
   const lite = new DatabaseSync(':memory:'), dir = new URL('../migrations/', import.meta.url); for (const f of readdirSync(dir).sort()) lite.exec(readFileSync(new URL(f, dir), 'utf8'));
   lite.exec("INSERT INTO users (id, email, created) VALUES ('me', 'kai@b.co', 0), ('you', 'c@d.co', 0)");
   const st = (sql, a = []) => ({ bind: (...b) => st(sql, b), first: async () => lite.prepare(sql).get(...a) ?? null, all: async () => ({ results: lite.prepare(sql).all(...a) }), run: async () => ({ meta: { changes: Number(lite.prepare(sql).run(...a).changes) } }) });
-  const pages = new Map(), asked = [];
-  globalThis.fetch = async (url, o) => { const path = url.replace('https://api.stripe.com/v1/checkout/sessions', ''); asked.push([o.method, path, o]); const id = path.split('/')[1];
-    if (!path) { const f = Object.fromEntries(new URLSearchParams(o.body)), s = { id: 'cs_' + pages.size, status: 'open', payment_status: 'unpaid', livemode: false, url: 'https://pay/' + pages.size, amount_subtotal: +f['line_items[0][price_data][unit_amount]'], amount_total: 1999, currency: f['line_items[0][price_data][currency]'], payment_intent: null, metadata: { sells: f['metadata[sells]'], user: f['metadata[user]'], cents: f['metadata[cents]'] } }; pages.set(s.id, s); return Response.json(s); }
+  const pages = new Map(), asked = [], back = [];
+  globalThis.fetch = async (url, o) => { if (url.endsWith('/v1/refunds')) { back.push(new URLSearchParams(o.body).get('payment_intent')); return Response.json({ id: 're_1' }); } const path = url.replace('https://api.stripe.com/v1/checkout/sessions', ''); asked.push([o.method, path, o]); const id = path.split('/')[1];
+    if (!path) { const f = Object.fromEntries(new URLSearchParams(o.body)), s = { id: 'cs_' + pages.size, status: 'open', payment_status: 'unpaid', livemode: false, url: 'https://pay/' + pages.size, amount_subtotal: +f['line_items[0][price_data][unit_amount]'], amount_total: 1999, currency: f['line_items[0][price_data][currency]'], payment_intent: null, metadata: { sells: f['metadata[sells]'], user: f['metadata[user]'], guest: f['metadata[guest]'], cents: f['metadata[cents]'] } }; pages.set(s.id, s); return Response.json(s); }
     const s = pages.get(id); if (path.endsWith('/expire')) s.status = 'expired'; return Response.json(s); };
-  const env = { DB: { prepare: s => st(s) }, LIMIT: { limit: async () => ({ success: true }) }, PAY: 'test', STRIPE_KEY: 'rk_test_1', STRIPE_HOOK: SECRET, ...set };
+  const env = { DB: { prepare: s => st(s), batch: async l => { for (const x of l) await x.run(); } }, LIMIT: { limit: async () => ({ success: true }) }, PAY: 'test', STRIPE_KEY: 'rk_test_1', STRIPE_HOOK: SECRET, ...set };
   const go = async (path, body = {}, user) => { const r = await pay(new Request('https://x/api/' + path, { method: 'POST' }), env, path, user && lite.prepare('SELECT * FROM users WHERE id = ?').get(user), body, now, 'https://x'); return { status: r.status, ...await r.json() }; };
   const tell = async (type, object, { live = false, secret = SECRET, at = now } = {}) => { const body = JSON.stringify({ type, livemode: live, data: { object } }), t = Math.floor(at / 1000); return (await hook(new Request('https://x', { method: 'POST', body, headers: { 'stripe-signature': `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}` } }), env, now)).status; };
   const paid = id => Object.assign(pages.get(id), { status: 'complete', payment_status: 'paid', payment_intent: 'pi_' + id });
-  return { lite, env, go, tell, pages, paid, asked };
+  return { lite, env, go, tell, pages, paid, asked, back };
 }
 
 test('nothing is sold unless it is switched on, and a real key never works in test mode', () => {
@@ -86,6 +86,34 @@ test('only an owner of the game can download it', async () => {
   assert.deepEqual((await (await get('download', 'me')).json()).files, { mac: 3, windows: null }); const r = await get('download/mac', 'me'); assert.equal(await r.text(), 'abc'); assert.match(r.headers.get('content-disposition'), /SWFT-SNOW-mac\.dmg/);
   for (const bad of ['download/windows', 'download/constructor', 'download/']) assert.equal((await get(bad, 'me')).status, 404);
   w.lite.exec("UPDATE users SET role = 'owner' WHERE id = 'you'"); assert.equal((await get('download/mac', 'you')).status, 200);
+});
+// Through the whole server, the way a browser with cookies does it.
+const browser = w => { let jar = ''; w.env.LIMIT = { limit: async () => ({ success: true }) }; w.env.ORIGIN = 'https://x';
+  return async (path, body) => { const r = await api(new Request('https://x/api/' + path, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), headers: { origin: 'https://x', 'content-type': 'application/json', ...(jar ? { cookie: jar } : {}) } }), w.env); const c = r.headers.get('set-cookie'); if (c) jar = c.split(';')[0]; return { status: r.status, ...await r.json() }; }; };
+const guest = async (w, go, email) => { const { url } = await go('pay/buy', { item: 'game', adult: true }), id = [...w.pages.keys()].at(-1), body = new URLSearchParams(w.asked.findLast(x => x[1] === '')[2].body); assert.ok(url); w.paid(id).customer_details = { email }; return { id, token: body.get('success_url').split('#')[1] }; };
+test('somebody new pays first, and the email from the payment makes their account and signs them in once', async () => {
+  const w = world(GAME), go = browser(w); assert.equal((await go('pay/buy', { item: 'game' })).error, 'adult'); const { id, token } = await guest(w, go, ' New@B.co ');
+  const r = await go('pay/look', { token }); assert.deepEqual([r.paid, r.signed, r.again, r.who, r.item], [true, true, false, 'new@b.co', 'all']);
+  const me = await go('me'); assert.equal(me.user.email, 'new@b.co'); assert.equal(me.user.game, true); await w.tell('checkout.session.completed', w.pages.get(id)); assert.equal(w.lite.prepare('SELECT COUNT(*) n FROM purchases').get().n, 1); assert.deepEqual(w.back, []);
+  const other = await browser(w)('pay/look', { token }); assert.deepEqual([other.signed, other.who], [false, 'n•••@b.co'], 'the address of the page lets nobody else in');
+});
+test('before the payment arrives the page says so, and signs nobody in', async () => {
+  const w = world(GAME), go = browser(w), { id, token } = await guest(w, go, 'new@b.co'); Object.assign(w.pages.get(id), { payment_status: 'unpaid' }); assert.equal((await go('pay/look', { token })).paid, false); assert.equal((await go('me')).user, null);
+});
+test('paying with an email that has an account opens the game there, but only its owner gets in', async () => {
+  const w = world(GAME), go = browser(w), { token } = await guest(w, go, 'kai@b.co'), r = await go('pay/look', { token });
+  assert.deepEqual([r.paid, r.signed, r.who], [true, false, 'k•••@b.co']); assert.equal((await go('me')).user, null); assert.equal(await hasGame(w.env, 'me'), true);
+});
+test('paying twice for the same account sends the second payment back', async () => {
+  const w = world(GAME); await buy(w); const go = browser(w), { id, token } = await guest(w, go, 'kai@b.co'), r = await go('pay/look', { token });
+  assert.deepEqual([r.again, r.signed], [true, false]); await w.tell('charge.refunded', { payment_intent: 'pi_' + id, refunded: true }); await w.tell('checkout.session.completed', w.pages.get(id));
+  assert.deepEqual(w.back, ['pi_' + id]); assert.equal(await hasGame(w.env, 'me'), true);
+});
+test('a mistyped email lets its real owner in later, and the one who typed it out', async () => {
+  const w = world(GAME), payer = browser(w), owner = browser(w), { token } = await guest(w, payer, 'real@b.co'); assert.equal((await payer('pay/look', { token })).signed, true);
+  const key = 'ab'.repeat(32), hash = (await import('node:crypto')).createHash('sha256').update(key).digest('hex'), cols = w.lite.prepare('PRAGMA table_info(logins)').all(), row = Object.fromEntries(cols.filter(c => c.notnull || c.pk).map(c => [c.name, /INT/i.test(c.type) ? 0 : 'x'])); Object.assign(row, { email: 'real@b.co', token_hash: hash, expires: Date.now() + 1e6 });
+  w.lite.prepare(`INSERT INTO logins (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`).run(...Object.values(row));
+  assert.equal((await owner('verify', { token: key })).user.email, 'real@b.co'); assert.equal((await payer('me')).user, null); assert.equal((await owner('me')).user.game, true); assert.equal((await payer('pay/look', { token })).signed, false);
 });
 test('the mark stays on the picture, moves at each cut, and keeps off the speed and the trick', () => {
   for (const [w, h] of [[1920, 1080], [1080, 1920], [1080, 1080], [1080, 1350], [1440, 1080]]) { const u = Math.min(w, h) / 100, at = [0, 1, 2].map(i => MARK.spot(w, h, i));

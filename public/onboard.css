@@ -146,3 +146,8 @@ body:not(.keys) #v-ride.air #school[data-phase=drill]:not(:has(.moves)) :is(.lab
 body[data-lesson=run] :is(#leftHint,#rightHint){display:none!important}
 #v-ride #school[data-phase=drill]{padding:8px 12px 10px 14px;background:#0b0e0fb3}#school[data-phase=drill] .thumb i.hold::before{width:12px;height:12px}#school[data-phase=drill] .thumb i.tap::before{width:8px;height:8px}#school[data-phase=drill] #labSay{margin-top:3px;text-align:left}#school[data-phase=drill] .acts{flex-wrap:nowrap;margin-top:6px}#school[data-phase=drill] .acts button{font-size:15px;padding:4px 8px}#school[data-phase=drill] .acts .main{font-size:20px}
 #school[data-phase=drill] .labKeys b{order:-1}#school .tag{text-shadow:none}
+/* the two taps before the first ride */
+.sports{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sports button{display:grid;padding:0;overflow:hidden;border:3px solid var(--ink);background:var(--ink);color:#fff;text-align:center}
+.sports img{display:block;width:100%;aspect-ratio:.92;object-fit:cover}.sports b{padding:12px 4px 13px;font:italic 800 clamp(21px,6.2vw,27px)/1 var(--race,Archivo);text-transform:uppercase}.sports button:is(:hover,:active,:focus-visible){border-color:var(--key)}.sports button:is(:hover,:active) b{background:var(--key);color:var(--onkey)}
+.startAlt{display:flex;flex-wrap:wrap;justify-content:center;gap:0 20px}
+.pick1.sign{grid-template-columns:44px 1fr;column-gap:16px;align-items:center;min-height:84px;border-color:var(--ink)}.sign i{grid-row:1/3;width:34px;height:34px;justify-self:center;background:#1f8a46;border-radius:50%}.sign i.some{background:#1c62c9;border-radius:3px}.sign i.advanced{background:#14181b;border-radius:2px;rotate:45deg;scale:.84;box-shadow:0 0 0 2px #fff8}
