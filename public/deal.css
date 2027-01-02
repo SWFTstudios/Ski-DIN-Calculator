@@ -1,0 +1,21 @@
+/* Buying the full game: one picture, one price, one button. Used by the sheet in the game (offer.js), get.html and pro.html. */
+.deal{display:grid;gap:14px;text-align:center}
+dialog:has(>.deal){padding-top:0;padding-inline:0}dialog>.deal{padding-inline:18px}
+.dealPic{position:relative;overflow:hidden;height:clamp(150px,28svh,250px);background:#3b3560;border-radius:6px}
+dialog>.deal>.dealPic{margin-inline:-18px;border-radius:0}
+.dealPic img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 62%}@media(min-width:460px){.dealPic img{object-position:50% 48%}}
+.dealPic button{position:absolute;top:10px;right:10px;width:44px;height:44px;min-height:0;padding:0;border:0;border-radius:50%!important;background:#14181bcc;color:#fff;font:600 24px/1 system-ui}
+.deal :is(h1,h2){margin:0!important;font-size:clamp(38px,11vw,52px)!important}.deal p{margin:0}
+.dealPrice{display:flex;align-items:baseline;justify-content:center;gap:10px;font-size:17px}.dealPrice b{font:italic 800 44px/1 var(--race)}
+.dealShots{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.deal .dealShots li{margin:0;font-weight:650;font-size:14.5px;line-height:1.2}.dealShots li::before{content:none!important}
+.dealShots img{display:block;width:100%;aspect-ratio:1.25;object-fit:cover;border-radius:6px;margin-bottom:6px}
+/* The one place to tap. The ring around it beats a few times, then rests. */
+.deal .dealGo{width:100%;min-height:64px;display:flex;align-items:center;justify-content:center;gap:.25em;font-size:27px!important;text-decoration:none}
+.dealGo::after{content:"";position:absolute;inset:-5px;border:3px solid var(--key);border-radius:8px;transform:skewX(-10deg);opacity:0;pointer-events:none;animation:dealBeat 1.5s ease-out 5}
+@keyframes dealBeat{0%{opacity:.9;inset:-2px}100%{opacity:0;inset:-13px}}@media(prefers-reduced-motion:reduce){.dealGo::after{animation:none}}
+.dealLaw,.dealNote{font-size:14px;line-height:1.45;color:var(--soft)}.dealLaw a{color:inherit;font-weight:650;text-decoration:underline}
+.dealAlt{display:flex;flex-wrap:wrap;justify-content:center;gap:0 22px}.deal .dealAlt :is(a,button){border:0;background:none;color:var(--ink);min-height:44px;padding:6px;font-size:16px;font-weight:600;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center}
+.deal .msg:empty{display:none}.dealTest{padding:8px 12px;border:2px dashed currentColor;font-size:14px}
+main.dealPage{max-width:520px;margin:auto;padding:16px 16px calc(40px + var(--dock));line-height:1.5}@media(min-width:900px){main.dealPage{padding-top:110px}}
+main.dealPage [hidden]{display:none!important}

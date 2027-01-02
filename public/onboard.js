@@ -9,15 +9,15 @@ function makeOnboard(app){
   const HOLD=350; // ms before a press can cut a demonstration short, so the end of the last try doesn't
 
   /* ---------- the welcome ---------- */
-  let page='hello', chosen='', tried=new Set(), padName='';
+  let page='hello', picked=false, tested=false, chosen='', tried=new Set(), padName='';
   const WAY={touch:['Touchscreen','Two thumbs, on a phone or tablet'],keys:['Keyboard','On a computer, with or without a mouse'],pad:['Game controller','PlayStation, Xbox and most others']};
   const found=()=>app.pads()?'pad':app.desk?'keys':'touch', kind=()=>chosen||found();
-  const big=(id,title,text,extra='')=>`<button class="pick1" data-go="${id}" ${extra}><b>${title}</b><span>${text}</span></button>`;
+  const sign=(id,title,text)=>`<button class="pick1 sign" data-go="${id}"><i class="${id}" aria-hidden="true"></i><b>${title}</b><span>${text}</span></button>`;
   const PAGES={
-    hello:()=>`<h1 class="steez">SWFT SNOW</h1><p class="lead">Ride your way.</p><p>Learn tricks. Find your style. Own the mountain.</p>
-      <button class="main wide1" data-go="sport">Let’s get riding</button><button class="plain" data-go="skip">Already know how to play? Skip tutorial</button><button class="plain" data-signin>I have an account</button><button class="plain" data-langs>Language · ${LANG.LIST[LANG.id]}</button>`,
-    sport:()=>`<h2>Choose your sport</h2>${big('ski','Skiing','Two skis, and poles if you like')}${big('board','Snowboarding','One board, sideways')}<small>You can swap any time.</small>`,
-    level:()=>`<h2>How experienced are you?</h2>${big('beginner','Beginner','Teach me everything from scratch.')}${big('some','Intermediate','I know the basics. Teach me some tricks.')}${big('advanced','Advanced','Take me straight to the mountain.')}`,
+    // Two taps and you ride: a picture of each sport, then how hard, with the signs every ski hill uses.
+    hello:()=>`<h1 class="steez">SWFT SNOW</h1><h2>Tap to choose</h2><div class="sports">${[['ski','Skiing'],['board','Snowboarding']].map(([id,n])=>`<button data-go="${id}"><img src="/art/start-${id}.webp" alt=""><b>${n}</b></button>`).join('')}</div>
+      <div class="startAlt"><button class="plain" data-signin>I have an account</button><button class="plain" data-langs>Language · ${LANG.LIST[LANG.id]}</button></div>`,
+    level:()=>`<h2>How experienced are you?</h2>${sign('beginner','Beginner','Teach me everything from scratch.')}${sign('some','Intermediate','I know the basics. Teach me some tricks.')}${sign('advanced','Advanced','Take me straight to the mountain.')}<button class="plain" data-go="how">Playing with a controller?</button>`,
     how:()=>{
       const k=kind(), w=k==='touch'?words('touch',{},!!app.state().mirror):words(k,k==='pad'?app.padNames():app.keyNames()), c=(a,s)=>chip(w,a,s);
       const jobs=[['steer','Steer',[['left'],['right']]],['go','Speed up, slow down',[['push'],['brake']]],['pop','Pop, to jump',[['pop']]]];
@@ -26,24 +26,23 @@ function makeOnboard(app){
       ${k==='touch'?`<div class="tryPads ${app.state().mirror?'flip':''}"><button data-pad="steer" aria-label="Test the steering pad"><i>Steer</i></button><button data-pad="pop" aria-label="Test the pop pad"><i>Pop</i></button></div>`:''}
       ${k==='pad'?`${PAD_VIEW.diagram(app.controller().setup)}${app.controller().who.kind==='phone'?'':`<button data-calibrate>${app.controller().setup.cal?'Calibrated. Do it again':'Calibrate the sticks'}</button><small>Ten seconds. It finds where your sticks rest and how far they reach.</small>`}`:''}
       <ul class="jobs">${jobs.map(([id,n,acts])=>`<li data-job="${id}" class="${tried.has(id)?'ok':''}"><b>${n}</b><span>${acts.map(a=>c(...a)).join('')}</span><em aria-label="${tried.has(id)?'Works':'Not tried yet'}">${tried.has(id)?'✓':''}</em></li>`).join('')}</ul>`}
-      <p class="status" id="allGood" role="status">${tried.size===3?'Everything works.':''}</p><button class="main wide1" data-go="ride">${app.state().level==='advanced'?'Go to the mountain':'Start riding'}</button>`;
+      <p class="status" id="allGood" role="status">${tried.size===3?'Everything works.':''}</p><button class="main wide1" data-go="${picked?'ride':'level'}">${!picked?'Next':app.state().level==='advanced'?'Go to the mountain':'Start riding'}</button>`;
     }
   };
   const CONNECT=`<details open><summary>PlayStation</summary><p>Hold the <b>PS</b> and <b>Create</b> buttons (<b>Share</b> on a PS4 controller) until the light flashes. Then pick the controller in your device’s Bluetooth settings.</p></details>
     <details><summary>Xbox</summary><p>Turn the controller on and hold the pairing button on its top edge until the Xbox light flashes. Then pick it in your Bluetooth settings.</p></details>
     <details><summary>With a cable</summary><p>Plug it in. Most USB controllers work.</p></details><p><b>Then press any button on it.</b> This page notices by itself.</p>`;
   function drawStart(){
-    const el=$('v-start'), at=['hello','sport','level','how'].indexOf(page);
-    el.innerHTML=`${at?`<div class="startBar"><button data-go="${['','hello','sport','level'][at]}" aria-label="Back">‹</button><i style="--n:${at/3}"></i></div>`:''}${PAGES[page]()}`;
+    const el=$('v-start'), at=['hello','level','how'].indexOf(page);
+    el.innerHTML=`${at?`<div class="startBar"><button data-go="${['','hello','level'][at]}" aria-label="Back">‹</button><i style="--n:${at/2}"></i></div>`:''}${PAGES[page]()}`;
     el.scrollTop=0;scrollTo(0,0);
   }
   function go(to){
     const s=app.state();
     if(to==='ski'||to==='board'){s.sport=to;app.save();app.redraw();to='level';}
-    else if(['beginner','some','advanced'].includes(to)){s.level=to;s.simple=to==='beginner';const n={beginner:1,some:2,advanced:4}[to];s.help={pop:n,rails:n,balance:n,air:n};s.assist=n===4?'intermediate':'beginner';app.save();tried.clear();to='how';}
-    else if(to==='skip'){finish(false);location.hash='ride';return;}
-    else if(to==='ride'){const lesson={beginner:'welcome',some:'jump'}[s.level];finish(true);location.hash=lesson?'lesson-'+lesson:'ride';return;}
-    page=to;drawStart();
+    else if(['beginner','some','advanced'].includes(to)){s.level=to;s.simple=to==='beginner';const n={beginner:1,some:2,advanced:4}[to];s.help={pop:n,rails:n,balance:n,air:n};s.assist=n===4?'intermediate':'beginner';app.save();tried.clear();picked=true;to=app.pads()&&!tested?'how':'ride';}
+    if(to==='ride'){const lesson={beginner:'welcome',some:'jump'}[s.level];finish(true);location.hash=lesson?'lesson-'+lesson:'ride';return;}
+    if(to==='how')tested=true;page=to;drawStart();
     const h=$('v-start').querySelector('h1,h2');h.tabIndex=-1;h.focus({preventScroll:true});
   }
   function finish(taught){

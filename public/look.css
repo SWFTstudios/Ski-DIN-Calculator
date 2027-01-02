@@ -93,7 +93,7 @@
 
   /* Welcome and lessons */
   & #v-start{border-radius:6px 6px 0 0}
-  & #v-start .steez{width:min(100%,300px);aspect-ratio:461/119;font-size:0;background:var(--ink);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 461 119'%3E%3Cg transform='translate(29 2) skewX(-14)'%3E%3Cpath d='M1 75H33V87Q33 93 41 93T49 86Q49 80 42 77L15 62Q1 54 1 34Q1 0 43 0Q82 0 82 32V39H50V30Q50 23 42 23T34 30Q34 35 41 39L68 54Q82 62 82 81Q82 115 40 115Q1 115 1 85Z'/%3E%3Cpath d='M78 2H160V30H137V113H102V30H78Z'/%3E%3Cpath d='M163 2H233V29H197V44H229V70H197V86H233V113H163Z'/%3E%3Cpath d='M237 2H307V29H271V44H303V70H271V86H307V113H237Z'/%3E%3Cpath d='M311 2H389V26L350 86H389V113H310V89L349 29H311Z'/%3E%3Cpath d='M393 2H430L425 78H397ZM395 83H426V113H395Z'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat;rotate:-3deg;margin:10px 0 8px}
+  & #v-start .steez{font:italic 800 clamp(54px,17vw,72px)/.9 var(--race);letter-spacing:0;text-transform:uppercase}
   & .lead{font:400 28px/1.1 var(--pen);color:var(--link)}
   & .plain{font:italic 800 20px/1.1 var(--race);text-transform:uppercase}
   & :is(#v-start,#v-learn) .wide1{font-size:25px}
