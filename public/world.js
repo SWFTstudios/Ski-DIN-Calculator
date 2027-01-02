@@ -27,7 +27,7 @@ import {bibColour} from './bib.js';
 import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt,mountainOf} from './course.js';
 import {spotAt} from './city.js';
 import {clipBoxes,makeClip} from './rooms.js';
-import {PLACES,rejoin,begin,bodies,gone,howMany,place as findSpot,spotOf,step as rideOn,suits} from './crowd.js';
+import {PLACES,rejoin,begin,bodies,gone,turnUp as onTheirs,howMany,place as findSpot,spotOf,step as rideOn,suits} from './crowd.js';
 import {makeSocial,hillId} from './social.js';
 import {makeCrowdLife} from './crowdlife.js';
 import {secsOf} from './gestures.js';
@@ -651,10 +651,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function crewOut(dt){
     for(let i=0;i<born.length;i++){
       const b=bots[i];if(!b.lead||b.gone)continue;b.by=null;
-      if(!b.out){const far=Math.hypot(b.p.s-P.s,b.p.x-P.x);b.lost=far>75&&unseen(b.p.s,b.p.x)||b.stood>9&&P.v>3||far>260||P.foot&&far>40&&unseen(b.p.s,b.p.x)?(b.lost||0)+dt:0;if(b.lost>1.5){b.out=true;b.shown=false;b.wait=0;b.lost=0;}}
-      if(!b.out||(b.wait-=dt)>0||P.sled>0)continue; // nobody on skis keeps up with a snowmobile: they turn up again once you are off it
+      if(!b.out){const far=Math.hypot(b.p.s-P.s,b.p.x-P.x);b.lost=far>75&&unseen(b.p.s,b.p.x)||b.stood>9&&P.v>3||far>260||P.foot&&!(P.sled>0)&&far>40&&unseen(b.p.s,b.p.x)?(b.lost||0)+dt:0;if(b.lost>1.5){b.out=true;b.shown=false;b.wait=0;b.lost=0;}}
+      if(!b.out||(b.wait-=dt)>0)continue;
       const at=rejoin(b,i,course,P,unseen);if(!at){b.wait=.6;if((b.tries=(b.tries||0)+1)>4)b.first=false;continue;}
-      begin(b,course,at);b.p.v=at.v;b.p.vy=at.v*b.p.grade/Math.hypot(1,b.p.grade);b.rel=undefined;b.r?.caked.clear();b.out=b.first=false;b.tries=0;
+      begin(b,course,at);b.p.v=at.v;b.p.vy=at.v*b.p.grade/Math.hypot(1,b.p.grade);b.rel=undefined;onTheirs(b,course);b.r?.caked.clear();b.out=b.first=false;b.tries=0;
     }
   }
   // Right beside you, waiting for you to push off.
@@ -790,9 +790,9 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   doable.add(p=>sleds.acts(p));
   // Yours, those of friends, and the ones by the lifts.
   function sledShow(){
-    sledView.under(P,me);if(!course.open){sledView.parked([]);return;}
-    const out=[P,...[...friends.values()].filter(f=>f.here).map(f=>f.p)].map(parkedBy).filter(Boolean), by=(o,far)=>out.some(q=>Math.hypot(q.s-o.s,q.x-o.x)<far)||P.sled>0&&Math.hypot(P.s-o.s,P.x-o.x)<far;
-    sledView.parked([...out,...split.on||solo||match?[]:sleds.ready().filter(o=>!by(o,1.4))].filter(o=>Math.hypot(o.s-cam.position.z,course.centre(o.s)+o.x-cam.position.x)<260).slice(0,12));sledView.lit(!!mountain.dark);
+    sledView.under(P,me);for(const b of bots)if(b.r)sledView.under(b.p,b.r);if(!course.open){sledView.parked([]);return;}
+    const out=[P,...[...friends.values()].filter(f=>f.here).map(f=>f.p),...others.map(b=>b.p)].map(parkedBy).filter(Boolean), far_=others.filter(b=>b.p.sled>=1&&!b.p.tumble&&!b.r?.root.visible&&b.gap>3.6).map(b=>({s:b.p.s,x:b.p.x,w:(b.p.base||0)+b.p.turn})), by=(o,far)=>out.some(q=>Math.hypot(q.s-o.s,q.x-o.x)<far)||P.sled>0&&Math.hypot(P.s-o.s,P.x-o.x)<far;
+    sledView.parked([...far_,...out,...split.on||solo||match?[]:sleds.ready().filter(o=>!by(o,1.4))].filter(o=>Math.hypot(o.s-cam.position.z,course.centre(o.s)+o.x-cam.position.x)<260).slice(0,16));sledView.lit(!!mountain.dark);
   }
   const sledSnow=(p,few=false)=>{const deep=Math.max(0,Math.min(1,(course.snow(p.s,p.x)-DEEP)/.35));roost(p,{x:course.centre(p.s)+p.x,y:mountain.ground(p.s,p.x),spray,clouds,deep,few});};
   // Snow off the blade, onto the pile.
@@ -846,7 +846,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if(!spot||!b.first&&toPal(spot.s,spot.x)<80){b.wait=.4+Math.random();b.tries=(b.tries||0)+1;if(b.tries>6)b.first=false;continue;}
       begin(b,course,spot,b.first);b.r?.caked.clear();b.out=b.first=false;b.tries=0;n++;
     }
-    for(const b of bots){if(b.out)continue;if(!b.by){if(b.waits){b.resting=.5;if(P.v>1.2||P.done)b.waits=false;}if(!lend(b,dt,people))rideOn(b,course,dt,people);b.shown=true;}else if(!b.shown)continue;if(b.gap<45&&b.r?.root.visible){plume(b.p,b.r,dt);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);snowIn(b.p,b.r,dt);}}
+    for(const b of bots){if(b.out)continue;if(!b.by){if(b.waits){b.resting=.5;if(P.v>1.2||P.done)b.waits=false;}if(!lend(b,dt,people))rideOn(b,course,dt,people);b.shown=true;const on=b.step_;if(on?.fresh&&!on.puff){on.puff=true;if(b.gap<90)for(let i=0;i<4;i++)spray(course.centre(b.p.s)+b.p.x,mountain.ground(b.p.s,b.p.x)+.2,b.p.s,8,Math.cos(i*1.57)*2.2,Math.sin(i*1.57)*2.2,1.3,.7);}}else if(!b.shown)continue;if(b.gap<45&&b.r?.root.visible){plume(b.p,b.r,dt);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);snowIn(b.p,b.r,dt);}}
     others=bots.filter(b=>!b.out&&b.shown);
     // A friend costs as much to draw as a computer rider with a full body, so they come out of the same allowance.
     crowd.draw(others,course,Math.max(1,Math.max(P.v<.5?4:0,bodies({phone:device.phone,step}))-pals.length));
@@ -970,7 +970,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     const town=nearest(villageOf(course),p.s,p.x), way=p.turn+(course.open?p.base||0:0), from=(o,reach)=>{const a=o.s-p.s,b=o.x-p.x,d=Math.hypot(a,b),r=b*Math.cos(way)-a*Math.sin(way);return {near:Math.max(0,1-d/reach)**2,pan:-r/(d+3)};}, sounds=(kind,reach)=>town?.far<300?loudest(town.base.pieces.filter(o=>o.kind===kind).map(o=>from(o,reach))):null;
     const quiet=o=>o&&den?{...o,near:o.near*.3}:o;
     to(p,{cheers:p===P?cues?[...cheers||[],...cues.splice(0)]:cheers:null,rate:slowed,party:partyOn?quiet(sounds('stage',150)):null,fire:den?.S.fire?from((([s,x])=>({s,x}))(den.outof(den.S.fire.x,den.S.fire.z)),14):sounds('fire',13),cut:!!f?.cut||turned,indoor,inside,den:!!den,under:p.foot&&!(p.sled>0)?underfoot(course,p.s,p.x,p.y,{cold:!!mountain.dark||['night','dusk'].includes(now_?.time),fires:!den&&town?.far<90?town.base.pieces.filter(o=>o.kind==='fire'):[],plants}):null,town:!!(course.city||course.street),base:!indoor&&!den&&town?Math.min(1,Math.max(0,1.24-town.far/105)):0,woods:course.open&&course.woods?([[0,0],[30,0],[-30,0],[0,30],[0,-30]].reduce((n,[a,b])=>n+course.woods(p.s+a,p.x+b),0)/2.5):undefined,storm:indoor||den||!now_?0:now_.wind-1,down:p.s/course.finish,off:Math.abs(p.x)-half,soft:course.snow(p.s,p.x),
-      sled:loudest([...friends.values()].filter(f=>f.here&&f.p.sled>0).map(f=>({...from(f.p,130),p:f.p}))),
+      sled:loudest([...[...friends.values()].filter(f=>f.here).map(f=>f.p),...others.map(b=>b.p)].filter(p=>p.sled>0).map(p=>({...from(p,130),p}))),
       heli:arrivals.on?arrivals.loud(cam.position,hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,crowd:venue.on?venue.noise(cam.position,hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,lifts:course.open&&course.view?.lines?liftEar.step(course.view.lines,course.view.phase,cam.position.toArray(),hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,seat:arrivals.seat(),lift:indoor||course.open||course.city||p.s>course.finish+14?null:pass(6+Math.round((p.s-6)/56)*56,-half-9.5,48),
       gun:loudest(course.decor.guns.map(s=>pass(s,course.half(s)+3.2,34))),
       other:loudest([...bots,...friends.values()].filter(b=>b.r?.root.visible&&b.p.surface==='snow'&&b.p.v>1).map(b=>{const o=pass(b.p.s,b.p.x,22);o.near*=Math.min(1,b.p.v/12)*(.5+Math.abs(b.p.edge)+b.p.brake);return o;}))});

@@ -2011,7 +2011,7 @@ export function pilot(p,course,mind,dt,avoid=[]){
     mind.trick=mind.bag[Math.floor(Math.random()*mind.bag.length)];mind.swing=Math.random()*6;
   }
   const f=mind.goal, gap=f?f.s-p.s:99;
-  let tx=f&&gap<62?f.x:Math.sin(p.s*.045+mind.swing)*course.half(p.s)*.45, brake=0;
+  let tx=f&&gap<62?f.x:mind.keepTo??Math.sin(p.s*.045+mind.swing)*course.half(p.s)*.45, brake=0;
   for(const o of avoid)if(o!==p&&o.s>p.s-1&&o.s-p.s<p.v*1.1+3&&Math.abs(o.x-p.x)<1.5&&o.surface!=='air'){if(gap>18)tx=p.x+(p.x>=o.x?3:-3);if(o.v<p.v)brake=.4;}
   p.move=clamp((tx-p.x)*(gap<62?.16:.09)-p.turn*.5,-.75,.75);
   const pace=f?.kind==='rail'&&gap<62?Math.min(mind.pace,10):f?.kind==='knuckle'&&gap<62?Math.min(mind.pace,12.5):mind.pace; // rails are short: come at them slower

@@ -26,3 +26,16 @@ The story, contests, races, lessons, split screen and online groups. Starting on
 - They must stay the first four in the list: saved replays find riders by their place. A replay keeps the crew as they were (`crew` in the take).
 
 To try it on a preview without playing the story, open `/play#try-crew`.
+
+## Where they ride
+
+`public/convoy.js` gives each of them a place: ahead, beside or behind you, a few metres to the left or the right. Your line stays yours, on skis, boards and snowmobiles.
+
+- Your line is the way you have been going. In turns it is as wide as you swing, and it ends about four seconds ahead of you. They stay off it, at least 2.6 m to the side, or 3.8 m on snowmobiles.
+- They only change sides behind you, and come past you only once they are out to the side.
+- If they would reach the spot where your ways meet just before you, they turn along with you or brake and let you go first.
+- On a trail your turns fill from edge to edge, there is no room beside you: then they ride well ahead or stay behind.
+- Nothing steers or slows you. If you turn into where one of them is riding, they get out of the way as well as they can.
+- On your snowmobile they all get one, by the same rules as yours ([snowmobiles](snowmobiles.md)), with a little more power so they can catch up. They look for a way without trees, people or cliffs several times a second.
+
+`test/convoy.test.mjs` counts everybody who crosses your track within the 2.5 seconds before you get there.
