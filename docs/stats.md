@@ -5,7 +5,7 @@ In `public/stats.js` and `src/stats.js`, and plain sums in `src/tally.js`.
 | | Who is counted | What it leaves on the device |
 |---|---|---|
 | Cloudflare Web Analytics | Everybody | Nothing |
-| Visits to apps (`/api/tally`): totals a day of front page visits, presses on "Get the app" and first openings as an app. Shown on `/review.html` | Everybody, on the real site only | `steez-kept`, so an app is added once |
+| Visits to apps (`/api/tally`): totals a day of front page visits, presses on "Get the app" and "Join the beta testers", and first openings as an app. Shown on `/review.html` | Everybody, on the real site only | `steez-kept`, so an app is added once |
 | Google Analytics on the front page | Everybody, unless they said no in the game or send Global Privacy Control | Google's `_ga` cookies |
 | PostHog and Google Analytics in the game and on the other pages | Only someone of 16 or older who said yes | `steez-stats` (a random number), Google's `_ga` cookies |
 

@@ -38,6 +38,7 @@ document.querySelectorAll('[data-app]').forEach(a=>a.addEventListener('click',as
   if(done)return; if(file){e.preventDefault();location.href=file;return;} if(!ask)return;
   e.preventDefault();const p=ask;ask=null;try{p.prompt();await p.userChoice;}catch{}state();
 }));
+document.querySelectorAll('[data-beta]').forEach(a=>a.addEventListener('click',()=>add('beta')));
 state();add('visit');
 // The films above take their room late and push this part down, so hold on to it until the page is still or someone scrolls.
 const hold=()=>{let left=40;const stop=()=>{left=0;},f=()=>{if(left--<1)return;const y=$('app').getBoundingClientRect().top;if(Math.abs(y)>4)scrollTo({top:scrollY+y,behavior:'instant'});setTimeout(f,60);};for(const n of ['wheel','touchstart','keydown','pointerdown'])addEventListener(n,stop,{once:true,passive:true});f();};
