@@ -2,6 +2,7 @@
    Axes: +z downhill, +y up. In body space the chest faces +z and the rider's left is +x. */
 import { GRIPS, BESIDE, sideOf, wayOf } from './handling.js';
 import { makeCaked, cake } from './caked.js';
+import { makeSnowman } from './snowman.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { sculpt, clothe, clothOf, BONES, SPINE, MARKS } from './body.js';
 import { ready, cutCloth, topOf, onRack, pictureOf, LOWS, VESTS, beneath, opens, piece as shapeOf } from './tailor.js';
@@ -1145,7 +1146,19 @@ export function makeRider(o) {
     });
   }
   const wipeInverse=new THREE.Matrix4();
-  function inside(on) { head.visible = !on; scarf.visible = !!on; within.value = on ? 1 : 0; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; carried.forEach(m => { m.visible = !on; }); }
+  /* Snowed in while you stand about (snowman.js): `k` is how far, 0 to 1, and `wind` which way it blows in the world. Made the first time it is needed.
+     Call after posing. `burst` gives back where the snow was, for the pieces that fly off. */
+  let snowed = null; const ice_ = { hip: hipAt, neck: V(), head: V(), turn: 0, look: 0, wind: V(), goggles: true }, iceWay = V(), iceTurn = new THREE.Quaternion();
+  function ice(k, wind) {
+    if (!(k > .015)) { if (snowed?.on) snowed.show(0); return; }
+    if (!snowed) { snowed = makeSnowman(H); body.add(snowed.group); snowed.head.visible = head.visible; }
+    const b = bones[12], yaw = q => { iceWay.set(0, 0, 1).applyQuaternion(q); return Math.atan2(iceWay.x, iceWay.z); };
+    torso.updateMatrix(); ice_.neck.set(0, L.torso, 0).applyMatrix4(torso.matrix); ice_.head.copy(head.position).applyMatrix4(torso.matrix); ice_.turn = yaw(torso.quaternion); ice_.look = yaw(b.quaternion);
+    ice_.wind.set(0, 0, 0); if (wind) ice_.wind.copy(wind).applyQuaternion(body.getWorldQuaternion(iceTurn).invert()); ice_.goggles = !(gone & 16) && C.eyes !== 'none';
+    snowed.show(k, ice_); caked.cover(k * 2.4);
+  }
+  const burst = () => { const at = snowed?.on ? snowed.lumps() : []; snowed?.show(0); return at; };
+  function inside(on) { head.visible = !on; if (snowed) snowed.head.visible = !on; scarf.visible = !!on; within.value = on ? 1 : 0; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; carried.forEach(m => { m.visible = !on; }); }
   /* Moves a point that sits inside the rider's legs, or closer to them than `room` metres, out to where it is clear. World space, in place.
      Folded over a grab or a nose press, a knee can come right up to the eyes. */
   const limbA = V(), limb = V(), out_ = V();
@@ -1274,7 +1287,7 @@ export function makeRider(o) {
   const bite = p => { const n = pressOf(p); return n.fold ? n.end * standAt(n.angle, n.end).out * n.fold : 0; }; // the weight moves there as the chest does
   // A contest bib over whatever is worn (bib.js), or none. An open jacket goes over the front of it, so the shirt underneath carries that half.
   const bib = id => Object.entries(mats).forEach(([k, m]) => { const u = MARKS.get(m), in_ = k.endsWith(' '); if (u) { u.mark.value = printOf(in_ ? ajar ? id : undefined : id || C.mark, in_ ? undefined : C.flag); u.bibbed.value = id ? 1 : 0; } });
-  return { plank: plankOf, ride: ridesBoth(rides(plankOf, real), onFeet.ride), onFeet, into, clamps, binds, shells, cuffs, bib, boots, packs, coat, get deck() { return deck; }, meeting, meetAt, driven, tips, prods, boom, stick: aimStick, camera, cell, bite, root, spin, inner, body, head, windows, joints, bones15, strip, piece, feel: emote, sole: base + .07, soles, parts, caked, poles, pose, diagram, inside, clear, wipeLens, wiper, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, get limbs() { return limbsOf(fig, L); }, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); sheet?.sheet.value.dispose(); frame?.dispose(); root.removeFromParent(); } };
+  return { plank: plankOf, ride: ridesBoth(rides(plankOf, real), onFeet.ride), onFeet, into, clamps, binds, shells, cuffs, bib, boots, packs, coat, get deck() { return deck; }, meeting, meetAt, driven, tips, prods, boom, stick: aimStick, camera, cell, bite, root, spin, inner, body, head, windows, joints, bones15, strip, piece, feel: emote, sole: base + .07, soles, parts, caked, ice, burst, poles, pose, diagram, inside, clear, wipeLens, wiper, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, get limbs() { return limbsOf(fig, L); }, dispose() { snowed?.dispose(); geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); sheet?.sheet.value.dispose(); frame?.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */
