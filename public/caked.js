@@ -50,12 +50,14 @@ export function makeCaked(){
       if(on.shins<.03)high*=Math.exp(-dt);
       send();
     },
+    /* Being snowed in (snowman.js): nowhere on you is there less than `k`. */
+    cover(k){if(!(k>0))return;const to={crown:1,dust:.95,arms:.9,front:.7,back:.7,left:.5,right:.5,seat:.6,shins:.9,knees:.7,hands:1};for(const n of NAMES)on[n]=Math.max(on[n],to[n]*Math.min(1,k));high=Math.max(high,.8*Math.min(1,k));send();},
     clear(){for(const k of NAMES)on[k]=0;high=0;was='';send();},
     set(o){Object.assign(on,o);high=o.high??high;send();}
   };
 }
 
-const NOISE=`float ch(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+export const NOISE=`float ch(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float cn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(ch(i),ch(i+vec3(1,0,0)),f.x),mix(ch(i+vec3(0,1,0)),ch(i+vec3(1,1,0)),f.x),f.y),mix(mix(ch(i+vec3(0,0,1)),ch(i+vec3(1,0,1)),f.x),mix(ch(i+vec3(0,1,1)),ch(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
 // Which part of the clothes a point belongs to, from where it is on the resting body: hips at the origin, x to the left, z the way the chest faces.
 const WORN=`vec3 q_=position/cakeTall,n_c=normalize(normal+1e-5);float arm_=smoothstep(.115,.15,abs(q_.x))*smoothstep(-.02,.05,q_.y),leg_c=(1.-arm_)*smoothstep(.02,-.05,q_.y),up_=1.+q_.y/cakeLeg;
