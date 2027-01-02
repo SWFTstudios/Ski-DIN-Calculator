@@ -57,6 +57,7 @@ import {makeGhosts,makeLine,openLine} from './ghostline.js';
 import {makeMarker,rewind} from './marker.js';
 import {SUN,makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
 import {makeWet,makeBreath} from './wet.js';
+import {icing,makeShards,SAYS as SNOWED} from './snowman.js';
 import {seenThrough,hasLens} from './headgear.js';
 import {soft as softHat} from './wear.js';
 import {CHOICES,PLAIN,STEPS,guess,makeTuner,pixels,roof} from './graphics.js';
@@ -283,8 +284,21 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if (thick > .15 && Math.abs(gone) > .06) spray(x, y + Math.abs(gone), z, gone < 0 ? 2 : 1, Math.sin(yaw) * p.v * .7, Math.cos(yaw) * p.v * .7, gone < 0 ? .75 : .45, soft);
     }
   }
+  /* Standing still in a storm you slowly turn into a snowman, and moving bursts it (snowman.js). Friends and replays bring their own number, so for them `live` is off. */
+  const shards = makeShards(scene), roofed = p => !!den && p === P || !!course.city?.roof && course.city.roof(p.s, p.x, p.y + 1) < 1e6;
+  function snowIn(p, r, dt, live = true) {
+    const was = r.iced || 0, got = live ? icing(p, dt, roofed(p) ? 0 : outside.fall || 0) : '', k = p.iced || 0;
+    if (got === 'done' && p === P) { p.msg = SNOWED; p.ttl = 5; }
+    if (k < was - .1 && was > .12) {
+      const at = r.burst(); if (Math.abs(p.s - r.icedAt) > 3) at.length = 0; // put somewhere else, not broken out
+      if (p.msg === SNOWED) p.ttl = 0; const way = p.turn + (course.open ? p.base || 0 : course.turned(p.s)), vx = Math.sin(way) * p.v, vz = Math.cos(way) * p.v;
+      shards.burst(at, vx, vz, was); for (const [x, y, z, big] of at) spray(x, y, z, Math.ceil(7 * was), vx * .5, vz * .5, .9 + big, .6);
+      if (p === P && at.length) (cues ||= []).push(['scoop', .5 + .5 * was], ['bite', .4 * was]);
+    }
+    r.iced = k; r.icedAt = p.s; r.ice(k, outside.wind);
+  }
   function mark(p = P, r = me, own = mine, dt = 1 / 60) {
-    steps(p, r, own, dt); r.caked.step(dt, p, p.surface === 'air' ? 0 : depthOf(p.foot || p.tumble > 0 ? course.snow(p.s, p.x) : p.soft), outside.fall || 0);
+    steps(p, r, own, dt); r.caked.step(dt, p, p.surface === 'air' ? 0 : depthOf(p.foot || p.tumble > 0 ? course.snow(p.s, p.x) : p.soft), outside.fall || 0); snowIn(p, r, dt, !(reel && p === P));
     const sled = p.sled >= 1;
     if (trench(p, r, own) || p.surface !== 'snow' && !sled || p.v < .4 || p.sledAir > 0) { own.last = null; return; }
     if (!sled !== !own.sled) { own.sled = sled; own.last = null; }
@@ -491,7 +505,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(f.cut)me.rest();
     drawGhost(f);
     // Snow is thrown up 60 times a second of the ride, however many pictures are drawn in that time.
-    if(f.cut){reel.owed=0;reel.was=null;}
+    if(f.cut){reel.owed=0;reel.was=null;me.iced=P.iced||0;me.ice(me.iced,outside.wind);}
     else if(dt>0){
       if(reel.was===null)reel.was=was;reel.owed+=dt*60;
       for(let i=0;i<4&&reel.owed>.999;i++){reel.owed--;effects(reel.was);reel.was=P.surface;}
@@ -832,7 +846,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if(!spot||!b.first&&toPal(spot.s,spot.x)<80){b.wait=.4+Math.random();b.tries=(b.tries||0)+1;if(b.tries>6)b.first=false;continue;}
       begin(b,course,spot,b.first);b.r?.caked.clear();b.out=b.first=false;b.tries=0;n++;
     }
-    for(const b of bots){if(b.out)continue;if(!b.by){if(b.waits){b.resting=.5;if(P.v>1.2||P.done)b.waits=false;}if(!lend(b,dt,people))rideOn(b,course,dt,people);b.shown=true;}else if(!b.shown)continue;if(b.gap<45&&b.r?.root.visible){plume(b.p,b.r,dt);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);}}
+    for(const b of bots){if(b.out)continue;if(!b.by){if(b.waits){b.resting=.5;if(P.v>1.2||P.done)b.waits=false;}if(!lend(b,dt,people))rideOn(b,course,dt,people);b.shown=true;}else if(!b.shown)continue;if(b.gap<45&&b.r?.root.visible){plume(b.p,b.r,dt);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);snowIn(b.p,b.r,dt);}}
     others=bots.filter(b=>!b.out&&b.shown);
     // A friend costs as much to draw as a computer rider with a full body, so they come out of the same allowance.
     crowd.draw(others,course,Math.max(1,Math.max(P.v<.5?4:0,bodies({phone:device.phone,step}))-pals.length));
@@ -874,7 +888,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // Once you are down and have had a moment to watch, the rest of the field is ridden to the end quickly, out of sight.
     if(match.over&&match.since>(match.race?3:1.6)&&!match.settled){late=1;match.settle(5);}
     venue.open(match.t,dt);venue.brush([P,...match.rivals.filter(r=>!r.stands).map(r=>r.b.p)],dt);others=match.turns?match.rivals.filter(r=>r.stands).map(r=>r.b):late?[]:match.rivals.filter(r=>r.b.went<match.way.long+70).map(r=>r.b);
-    for(const b of bots){b.shown=others.includes(b);if(b.shown&&dt&&b.gap<45&&b.r?.root.visible){plume(b.p,b.r,dt);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);}}
+    for(const b of bots){b.shown=others.includes(b);if(b.shown&&dt&&b.gap<45&&b.r?.root.visible){plume(b.p,b.r,dt);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);snowIn(b.p,b.r,dt);}}
     if(others.length)crowd.draw(others,course,Math.max(3,bodies({phone:device.phone,step})));else crowd.hide(bots);
   }
   // Everyone to the gate for the next run, you included.
@@ -893,7 +907,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       const bare=f.p.foot||f.p.flung>0;if(f.bare!==bare){f.bare=bare;f.r.equip(!bare);}
       f.p.clicks=f.r.onFeet.quick;f.r.clamps(closed(f.p,f.p.clicks));
       dropped(f.p,dt);animateRide(f.p,f.r,course);carry(f.p,f.r);shovel(f.p,f.r);strew(f.p,f.r);
-      if(dt&&f.gap<45){plume(f.p,f.r,dt);steps(f.p,f.r,f.mark||={},dt);f.r.caked.step(dt,f.p,f.p.surface==='air'?0:depthOf(course.snow(f.p.s,f.p.x)),outside.fall||0);}
+      if(dt&&f.gap<45){plume(f.p,f.r,dt);steps(f.p,f.r,f.mark||={},dt);f.r.caked.step(dt,f.p,f.p.surface==='air'?0:depthOf(course.snow(f.p.s,f.p.x)),outside.fall||0);snowIn(f.p,f.r,dt,false);}
       if(clear&&f.r.root.position.distanceTo(cam.position)<3.6)f.r.root.visible=false; // nobody blocks the view
       sledView.under(f.p,f.r);
     });
@@ -987,7 +1001,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // How hard it snows, 0 to 1. In a storm the same breeze blows harder.
     { const w = arrivals.gust(feet.x, feet.y, feet.z); if (w) outside.wind.x += 9 * w, outside.wind.z += 5 * w; }
     outside.fall = open && now_ ? now_.fall : 0; if (open && now_) outside.wind.multiplyScalar(now_.wind); if (outside.fall) flakes.step(dt, outside.wind, outside.fall); outside.snow = mode === 'ride' ? snowAt : null;
-    clouds.step(dt); prints.age(dt, outside.fall);
+    clouds.step(dt); prints.age(dt, outside.fall); shards.step(dt, outside.snow);
     for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; const soft = q[5] || pk[i * 3] > .5, drag = Math.exp(-(soft ? 3.2 : .7) * dt); q[0] *= drag; q[2] *= drag; q[1] = q[1] * drag - (q[5] ? -.35 : soft ? 4 : 9.8) * dt; if (soft) pk[i * 3] += dt * 1.6; pk[i * 3 + 1] = Math.min(1, q[3] * (soft ? 1.5 : 5)) * (soft ? q[4] : .95); pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = pgm.attributes.grain.needsUpdate = true;
   }
   // Which way a rider is going in the world, [across, up, downhill], for looking past the trees.
@@ -1024,7 +1038,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         const own=solo?airSlow:me.o.slow>1&&!match&&!friends.size?me.o.slow:1, slow=Math.max(own,view==='action'?action.slow:1), to=slow>1&&P.surface==='air'&&!P.float&&!P.slip&&P.airTime>.12&&P.left>.12||solo&&airSlow>1&&P.rail&&!P.slip?1/slow:1;rate=running?rate+(to-rate)*(1-Math.exp(-real*(to<1?9:16))):1;if(rate>.98)rate=1;dt*=rate;
         const go=still||!running||gate?0:dt;
         const film=still||!running?0:dt;if(arrivals.step(film)){fit(P,me);kit();arrivals.aboard(film);me.shadow.visible=false;}
-        else{player(go);if(running&&!still){atTurn(dt);nightfall(dt);}}
+        else{player(go);if(gate&&running&&!still&&!match)snowIn(P,me,dt);if(running&&!still){atTurn(dt);nightfall(dt);}}
         if(running&&!still)each?.(dt,P);
         company(still || !running ? 0 : dt);if(!solo)haunts.step(still||!running||gate?0:dt,device.phone||step<PLAIN?2:4);
         if (running && !still && !arrivals.holds()) { if (match) contest_(dt); else if (solo||race||haunts.here||crowded==='off'&&!bots.some(b=>b.lead&&!b.gone)) empty(); else others_(dt); living(dt); if (tape) { tape.add(dt, P, bots, course); if (tape.full) endTape(); } }
@@ -1104,7 +1118,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if (!still || f) { if (dressedAt !== clock || !handView()) me.cloth(dt, outside); if (!stuck) me.stick(dt, mode === 'ride' ? snowAt : null); stuck = false; if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r?.root.visible && b.r.cloth(dt, outside)); }
     // Water on your goggles, and the glove that wipes them.
     lensWet=null;
-    if(watery&&wear&&hasLens(me.o,P.lost)&&firstView()&&!split.on){if(f?.cut)wet.reset();lensWet=wet.step(f||running&&!gate?dt:0,P,{fall:outside.fall||0,near:me.wiper(cam),auto:selfWipe&&eased<2,calm:still||(calm??reduced.matches)});me.wipeLens(cam,lensWet.hand,lensWet.k,lensWet.x);}
+    if(watery&&wear&&hasLens(me.o,P.lost)&&firstView()&&!split.on){if(f?.cut)wet.reset();lensWet=wet.step(f||running&&!gate?dt:0,P,{fall:outside.fall||0,near:me.wiper(cam),auto:selfWipe&&eased<2&&!(P.iced>.3),calm:still||(calm??reduced.matches)});me.wipeLens(cam,lensWet.hand,lensWet.k,lensWet.x);}
     if(mode==='ride'&&me&&!split.on){const b=breathe(f||running?dt:0,P,me,!firstView());if(lensWet)lensWet.breath=b;}
 
     sky(); snowing(cam, cut ? 0 : real); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead)); shine();
