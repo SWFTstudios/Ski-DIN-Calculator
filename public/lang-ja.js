@@ -251,7 +251,7 @@ const JA = {
   'Stay online': 'オンラインのまま', 'Solo · {0}': 'ソロ · {0}', 'Split screen · # players': '画面分割 · #人', 'Split screen · # player': '画面分割 · #人', 'Who is playing?': '誰がプレイする？', 'Friends online': 'オンラインのフレンド',
   'Leave split screen': '画面分割をやめる', 'Trick tip': 'トリックのコツ', 'Trick tips': 'トリックのコツ', 'For real life': '実際の雪山で', '<1>Trick tip</1> For real life': '<1>トリックのコツ</1> 実際の雪山で',
   'Learn a trick here, then land it in real life.': 'ここで覚えて、実際の雪山で決めよう。', 'Use trick tips as an aid on the mountain, to help you land your tricks. They are only assistance. Always get help from a professional.': 'トリックを決めるための、雪山での手助けとして使ってください。あくまで補助です。必ずプロの指導を受けてください。', 'For real life too': '実際の雪山でも', 'Use this tip as an aid on the mountain, to help you land your trick. It is only assistance. Always get help from a professional.': 'トリックを決めるための、雪山での手助けとして使ってください。あくまで補助です。必ずプロの指導を受けてください。', 'On real snow': '本物の雪で', 'Back to all tricks': '全トリックに戻る',
-  'Bigger picture': '画像を大きく', 'How to see it': '見え方', 'Any angle': '好きな角度', 'Goggles': 'ゴーグル', 'No jacket': 'ジャケットなし', 'Joints': '関節',
+  'Bigger picture': '画像を大きく', 'How to see it': '見え方', 'Any angle': '好きな角度', 'Goggles': 'ゴーグル', 'POV': 'POV', 'No jacket': 'ジャケットなし', 'Joints': '関節',
   'Angles': '角度', 'Look closer': 'くわしく見る', 'Think': '意識', 'Read more': 'もっと読む', 'Slow': 'スロー', 'Previous moment': '前の場面',
   'Next moment': '次の場面', 'Moment in the trick': 'トリックの場面', 'Your feet': '足元', 'When to grab': 'グラブのタイミング', 'What to think': '意識すること', 'Do it in the game': 'ゲームでやってみる',
   'Practice it': '練習する', 'How to do it': 'やり方', 'Moments of the trick': 'トリックの各場面', 'Whole trick': 'トリック全体', 'Under your feet': '足の裏', 'Every joint': 'すべての関節',

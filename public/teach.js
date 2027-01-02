@@ -22,7 +22,7 @@ const RAIL={steps:['Steps','<path d="M9 6h11M9 12h11M9 18h11M4 5l1-.6V8M3.6 11h1
   think:['Think','<path d="M9 18h6M10 21h4M8 14.5C4.5 11.5 6 4 12 4s7.5 7.5 4 10.5c-.8.7-1 1.5-1 2H9c0-.5-.2-1.3-1-2Z"/>'],
   more:['Read more','<path d="M5 6h14M5 12h14M5 18h9"/>']};
 const drawn=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-const VIEWS=[['dressed','Rider','Any angle'],['goggles','Goggles','First person'],['body','Body','No jacket'],['joints','Joints','Angles']];
+const VIEWS=[['dressed','Rider','Any angle'],['goggles','POV','First person'],['body','Body','No jacket'],['joints','Joints','Angles']];
 const HOLD=1.3, SLOW=.35; // how long the picture stands still on the moment itself, and how slowly a single moment plays
 // "In the game": how long each control is shown, how fast the ride plays on, and the camera behind the rider, so left is left.
 const SHOW=1.7, EASY=.45, BEHIND=Math.PI-.45;
