@@ -105,6 +105,11 @@ input,select,textarea{font-size:max(16px,1em)}
 #v-ride #miniMap{--map:92px;position:absolute;z-index:1;left:max(12px,env(safe-area-inset-left));top:calc(var(--safe) + 148px);width:var(--map);height:var(--map);padding:0;border:3px solid #14181b;border-radius:50%;background:#eef4fa;box-shadow:0 0 0 1px #fff8,0 4px 14px #0b18304d;overflow:hidden}
 #miniMap canvas{display:block;width:100%;height:100%}#v-ride #miniMap[hidden],#ways[hidden],#ways span[hidden]{display:none}
 #v-ride:has(#crew:not([hidden])) #miniMap{left:auto;right:max(12px,env(safe-area-inset-right));top:calc(var(--safe) + 254px)}
+/* The names of the summits in view (summits.js): a plain sign on a thin line down to the top itself. */
+#peaks{position:absolute;inset:0;overflow:hidden;pointer-events:none}#peaks[hidden],#peaks button[hidden]{display:none}
+#peaks button{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:1px;min-height:40px;align-content:center;padding:4px 9px;border:0;border-radius:6px;background:#0b0e0fc4;color:#fff;font:700 14px/1.1 Archivo,system-ui;white-space:nowrap;pointer-events:auto;cursor:pointer;will-change:transform}
+#peaks small{font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}#peaks button::after{content:"";position:absolute;left:calc(50% + var(--x,0px));top:100%;width:1.5px;height:var(--d,12px);background:#fff;box-shadow:0 0 3px #0b0e0f}
+#peaks button.low::after{top:auto;bottom:100%}#peaks button.goal{background:var(--acc,#ceff29);color:#0b0e0f}#peaks button:focus-visible{outline:3px solid var(--acc,#ceff29)}
 #ways{position:absolute;inset:0;overflow:hidden}
 #ways span{--c:#1f63e0;position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;max-width:min(46vw,250px);min-height:28px;padding:3px 9px 3px 7px;border-radius:6px;background:#0b0e0fdb;color:#fff;font:700 13px/1.1 Archivo,system-ui;white-space:nowrap;will-change:transform}
 #ways em{overflow:hidden;text-overflow:ellipsis;font-style:normal}#ways small{font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
