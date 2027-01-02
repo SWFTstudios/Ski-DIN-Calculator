@@ -23,3 +23,9 @@ ducking and carrying. Nothing from them ships here; `walks.js` has its own sourc
 - **Binding angles**: `STANCES` in `shapes.js`, sources in `setup-sources.md`.
 
 The riding numbers are our choice, by eye. The recordings have no skiers in them.
+
+## Body measurements
+
+The drawn body (`cutBody` in anatomy.js) is checked against the 2012 US Army body survey, men and women together, as parts of body height: waist breadth 16.5 in a hundred
+(the figure had 14.5), chest depth about 14, forearm 5.3 at its thickest (had 4.5). Hips, thighs, calves, upper arms and the distance between the shoulder joints already matched.
+The changes are made on the cutting body, before the sliders, so every build keeps them.
