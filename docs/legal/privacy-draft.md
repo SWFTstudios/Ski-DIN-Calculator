@@ -33,7 +33,7 @@ We use this to decide who may go in, to keep people apart, and to look into repo
 
 **New.** Cloudflare counts visits to our pages for everyone: which page, how fast it loaded, the kind of browser and device, the country, and the site you came from. It does this without cookies and without a number that follows you.
 
-If you are 16 or older and say yes, we also count how the game is played: the pages and menus you open, the lessons you finish, the mountains you ride, skis or snowboard, your points, and whether the game loads. This goes to PostHog and Google Analytics under a random number kept on your device. We never send your name, email, account, age, height, weight, films or anything you typed. We don’t use it for ads, and we don’t let Google use it for ads.
+If you are 16 or older and say yes, we also count how the game is played: the pages and menus you open, the main buttons you press, the lessons you finish, the mountains you ride, skis or snowboard, your points, and whether the game loads. This goes to PostHog and Google Analytics under a random number kept on your device. We never send your name, email, account, age, height, weight, films or anything you typed. We don’t use it for ads, and we don’t let Google use it for ads.
 
 - We ask once, and ask your age first. We don’t keep the date, only on your device that the answer was no.
 - If you say no, or are under 16, none of this second kind is counted.

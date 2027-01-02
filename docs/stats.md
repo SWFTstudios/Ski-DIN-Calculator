@@ -11,7 +11,7 @@ Two kinds, in `public/stats.js` and `src/stats.js`.
 
 The ids are in `vars` in `wrangler.jsonc`: `CF_BEACON`, `POSTHOG_KEY` (starts with `phc_`), `POSTHOG_REGION` (`us` or `eu`) and `GA_ID` (starts with `G-`). All are public. An empty one is off, and while PostHog and Google are both empty nobody is asked anything. Branch previews don't get them, so testing never lands in the real numbers.
 
-In PostHog, switch on "Discard client IP data". In Google Analytics, leave Google signals off and turn off enhanced measurement, which would count page changes by their full address.
+In PostHog, switch on "Discard client IP data". In Google Analytics, leave Google signals off. Google Tag Manager's GTM-W944ZQVZ is the same Google tag as G-PT6RJ1W8XK, so don't add it as well.
 
 ## The question
 
@@ -19,8 +19,10 @@ Asked once, on a later visit, when the ride is ready and nothing else is on scre
 
 ## What is sent
 
-Only the events and fields in `EVENTS` in `src/stats.js`: page, loaded, load_failed, menu, run, lesson, welcome. To add one, name it there and call `STATS.hit('name', { field })`. Values are numbers or short plain words. Never send anything a player typed.
+Only the events and fields in `EVENTS` in `src/stats.js`: page, loaded, load_failed, menu, run, lesson, welcome, click. A button or link with `data-count="get-mac"` counts its own clicks, no script needed. To add one, name it there and call `STATS.hit('name', { field })`. Values are numbers or short plain words. Never send anything a player typed.
 
 The part of an address after the # can hold a sign-in code, a friend's name or a whole built world. So pages are counted by a fixed list of names, a mountain a player built is only "built", and Cloudflare's script isn't loaded at all when the address holds more than a plain page name.
+
+Google's script runs in an empty hidden page, `public/count.html`. With enhanced measurement on, as it is by default, it would report links, forms and full addresses by itself; in there it finds nothing. It counts one page view when it starts, which is why `startGoogle` names that page after the first one and `hit` doesn't send it again.
 
 PostHog's counts go through `/api/stats` on our own Worker, so PostHog gets no address of the player.
