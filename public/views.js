@@ -16,7 +16,7 @@ const clamp=T.MathUtils.clamp, ease=(v,to,k,dt)=>v+(to-v)*(1-Math.exp(-k*dt));
 const SHOT={near:[3.5,1.35,4,1.1,17,54], mid:[6,2.15,5,1.15,10,48], far:[11.5,4.3,7,1,9,46]};
 
 export function makeLook(){
-  const look={a:0,e:0,x:0,y:0,idle:9,home:false};
+  const look={a:0,e:0,x:0,y:0,idle:9,home:false,back:false};
   look.turn=(da,de,eye)=>{look.a+=da;look.e+=de;look.idle=0;look.home=false;look.limit(eye);};
   // A mouse or finger dragged this many pixels.
   look.swipe=(dx,dy,eye,foot,k=1)=>look.turn(dx*(eye?.004:-.006)*k,dy*(eye?.004:.005)*k,eye&&!foot);
@@ -33,6 +33,9 @@ export function makeLook(){
   };
   // Keeps somebody in the middle for as long as you hold the throw (crowdlife.js), and only then. `to` is where they are, from the way you go.
   look.follow=(to,dt,eye,foot)=>{const off=Math.atan2(Math.sin(to-look.a),Math.cos(to-look.a));look.a+=off*(1-Math.exp(-6*dt));look.idle=0;look.home=false;look.limit(eye,foot);};
+  /* Looking back, for as long as `back` is held: the camera is on the other side of you. `a` itself stays as it was, because that is also which way
+     is forward when you walk, and where the camera returns to. In your goggles it is the head that turns instead (p.peek in neck.js). */
+  look.seen=(eye,foot)=>look.back&&!(eye&&!foot)?{...look,a:look.a+(look.a>0?-Math.PI:Math.PI)}:look;
   return look;
 }
 /* Someone riding behind you with a camera. They go over everything you went over, a moment later: still down on the ramp when you leave
@@ -271,7 +274,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
   // A landscape lens needs more downward pitch to catch the tails while riding switch.
   const tails=!r.board&&!air?.245*behind*T.MathUtils.smoothstep(cam.aspect,.62,1.4):0;
   mem.tails=ease(mem.tails??tails,tails,8,dt);
-  mem.wall=ease(mem.wall??0,p.wall||0,12,dt);const up=Math.abs(mem.wall)>.01, tilt=p.sled>0?p.sledP*.7:p.foot?0:Math.atan(course.pitch(p.s+3,p.x))*Math.cos(mem.wall), over=Math.abs(p.pitch);
+  mem.wall=ease(mem.wall??0,p.wall||0,12,dt);const up=Math.abs(mem.wall)>.01, tilt=p.sled>0?p.sledP*.7:p.foot?0:Math.atan(course.pitch(p.s+3,p.x))*Math.cos(mem.wall)*(p.peek?Math.cos(p.yaw+front(p)+p.neck-p.turn):1), over=Math.abs(p.pitch);
   mem.down=ease(mem.down,(air?-.34:p.foot?p.act?p.act===2?p.actT<.8?-.85:-.3:p.actT<.5?-.66:-.3:p.fly>0?-.34:p.sled>0?-.34:-.14-.12*Math.abs(p.stepping||0):-.27-GLIMPSE*(p.chop||0)-(r.board?.18:.1)*inDeep(p))+tilt*(air?.8:1),6,dt);
   eye.setFromAxisAngle(Y,bend);
   if(up)eye.multiply(q.setFromAxisAngle(Z,mem.wall*.82)); // on the wall of a halfpipe the hill is beside you

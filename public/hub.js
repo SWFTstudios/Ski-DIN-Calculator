@@ -1004,7 +1004,7 @@ const afresh=()=>SCHOOL.busy?SCHOOL.restart():CONTEST?.again()||W?.resetRun();
 const HOW=[
   ['Getting going','Push up to get going, then the hill does the work. Up tucks and bends your legs. Down slows you. Sideways carves.'],
   ['More speed','Push, let go and push again for a harder push. On a board, or over bumps, that pumps with your legs.'],
-  ['Looking around','Drag anywhere on the picture, off the two pads, to swing the camera around you. In first person it turns your head. Let go while you’re moving and it comes back behind you. Standing still, it stays where you left it. The round camera button switches between POV, near, mid, far and action.'],
+  ['Looking around','Drag anywhere on the picture, off the two pads, to swing the camera around you. In first person it turns your head. Let go while you’re moving and it comes back behind you. Standing still, it stays where you left it.</p><p>To look back, put a finger down on the picture and keep it still. You see who and what is behind you until you lift it. The round camera button switches between POV, near, mid, far and action.'],
   ['Slowing and stopping','How far you pull the steer pad down picks the stop. A little is a speed check, over and over while you hold it, and a quick flick is just one. Half way is a slow pizza, or a heel slide on a board. All the way at speed is a hockey stop with a wall of spray. Under about 20 km/h, skis pizza. Steer as you pull to pick the side.'],
   ['Kinds of snow','Groomed snow is fast, grips best and stops you shortest. Off piste is lumpy and slides out sooner. In deep powder you sink in, turns come round slower and a pizza hardly works, but it floats once you have speed. It lies along the edges of every outdoor run and on the open faces between the parks.'],
   ['Popping','Tap to pop. Hold to crouch, then lift to pop higher. It adds to your tuck. Lift right as you reach the lip for a perfect pop: the gauge lights up at the right moment. Nothing pops until you let go. Still holding at the lip? You just ride off it.'],
@@ -1803,7 +1803,7 @@ const SPOT=(()=>{
 const doKey={
   spot:()=>SPOT.down(),
   hand:()=>{if(paused||!inHand())return;setPole({hand:-inHand().hand});if(W)Object.assign(W.stats(),{msg:(S.selfie?.on?'Camera':'Phone')+' in your '+(inHand().hand>0?'left':'right')+' hand',ttl:1.3});},
-  eye:()=>setCamera('eye'),near:()=>setCamera('near'),mid:()=>setCamera('mid'),far:()=>setCamera('far'),action:()=>setCamera('action'),lens:()=>cameraSettings(),
+  back:()=>{if(!paused)W?.back(true);},eye:()=>setCamera('eye'),near:()=>setCamera('near'),mid:()=>setCamera('mid'),far:()=>setCamera('far'),action:()=>setCamera('action'),lens:()=>cameraSettings(),
   camera:()=>{const all=Object.keys(KEYS.views);setCamera(all[(all.indexOf(S.cam||'mid')+1)%all.length]);},
   sled:()=>{if(!paused&&!SCHOOL.busy)W?.sleds?.acts(W.stats())[0]?.run();},
   jog:()=>{if(paused||!W)return;const p=W.stats();if(p.sled>0)return;p.jog=!p.jog;p.run=p.jog;},boots:()=>paused||W.boots(),bindings:()=>{if(paused||SCHOOL.busy)return;END.on?endDo.bindings():W.bindings();},haul:()=>paused||SCHOOL.busy||W.haul(),skins:()=>paused||SCHOOL.busy||W.skins(),sit:()=>paused||SCHOOL.busy||W.sit(),crawl:()=>paused||SCHOOL.busy||W.crawl(),hop:()=>paused||SCHOOL.busy||W.hop(),regrip:()=>paused||SCHOOL.busy||W.regrip(),
@@ -1828,7 +1828,7 @@ function readSetups(){
 }
 /* Controllers. The browser only tells you when asked, so ask once a frame while one is connected. */
 const reader=makePadReader(thumbAxes), padSets=new Map(), padPlay=makePadPlay(padKeys);
-let padSpot=false, padVote=false, padOn=false, padAt=-1, padLoop=0, navAt=0, navWay='', navHeld=true;
+let padSpot=false, padBack=false, padVote=false, padOn=false, padAt=-1, padLoop=0, navAt=0, navWay='', navHeld=true;
 const allPads=()=>{try{return [...navigator.getGamepads?.()||[]].filter(p=>p?.connected&&(p.axes.length||p.buttons.length));}catch{return [];}};
 function padInfo(p){let i=padSets.get(p.id);if(!i){const who=SETUPS.identify(p,S.padmaps), setup=CONTROLS.padSetup(who);padSets.set(p.id,i={who,setup,names:SETUPS.names(setup)});}return i;}
 // The one touched last is the one in use.
@@ -1853,10 +1853,12 @@ function padTick(){
   if(!padOn)return;
   if(ONLINE.asked||padVote){const b=n=>{const i=SETUPS.translate('b'+n,now.who.raw);return now.who.kind!=='radio'&&i&&padValue(now.pad,i)>.5;}, yes=b(15), no=b(14);if((yes||no)&&!padVote)ONLINE.ballot(yes);padVote=yes||no;if(padVote)return;} // left and right answer the group while it asks
   if(padSpot&&!read.down.includes('spot'))SPOT.up();padSpot=read.down.includes('spot');
+  if(padBack&&!read.down.includes('back'))W.back(false);padBack=read.down.includes('back');
   for(const a of read.pressed){
     if(a==='pop'&&SCHOOL.press())return;
     if(HANG?.open){if(a==='pop')HANG.press(W.stats());else if(a!=='pause')HANG.cycle(a==='rodeoL'?-1:1);else HANG.key({code:'Escape'});return;}
     if(a==='pop'&&!$('finish').hidden){$('again')?.click();return;}
+    if(a==='back'&&!read.down.includes(a)){if(!paused)W.back('flip');continue;}
     if(!SETUPS.DO[a][1]){if(a==='pause'&&!END.card)rideOptions();else doKey[a]();if(sheet.open||paused)return;}
   }
   if(paused)return;
@@ -1928,7 +1930,7 @@ const PHONE=makePhone({
     state:()=>END.on&&!W?.stats().foot?{on:'ride',acts:[['restart','New run','again'],...lastTake?[['record','Edit clip','film']]:[],...W.hang.there?[['bindings','Hang out','unclip']]:[]],balls:padNow?.balls??null,free:true}:padNow,
     list:()=>{const l=HANG?.choices||HANDS?.choices;return l?{title:l.title,bye:l.bye,list:l.list.slice(0,16).map(([t,m])=>[String(t).slice(0,120),m])}:null;},
     choose:i=>{if(paused)return;HANG?.choices?HANG.choose(i):HANDS?.choices&&HANDS.choose(i);}},
-  act:{drive,load:(x,y)=>W?.load(x,y),thumb:(x,y)=>W?.thumb(x,y),release:()=>W?.release(),cancel:()=>W?.cancel(),turn:(x,y,held)=>W?.turn(x,y,held),centre:()=>W?.centre(),wipe:()=>W?.rub()}, wipes:()=>!!W?.rubs, press:()=>SCHOOL.press(),
+  act:{drive,load:(x,y)=>W?.load(x,y),thumb:(x,y)=>W?.thumb(x,y),release:()=>W?.release(),cancel:()=>W?.cancel(),turn:(x,y,held)=>W?.turn(x,y,held),back:on=>W?.back(on&&!paused),centre:()=>W?.centre(),wipe:()=>W?.rub()}, wipes:()=>!!W?.rubs, press:()=>SCHOOL.press(),
   views:KEYS.views, view:v=>{if(v)setCamera(v);return S.cam||'mid';}, vote:()=>ONLINE.asked?{text:`${ONLINE.vote.by} wants to go to ${placeOf_(ONLINE.vote.run)}`}:null, ballot:yes=>ONLINE.ballot(yes),
   state:()=>view!=='ride'||!W?'away':sheet.open||paused||camPanel.open?'paused':$('finish').hidden?'ride':'over',
   say:msg=>{if(W&&view==='ride')Object.assign(W.stats(),{msg,ttl:2.4});},
@@ -1974,7 +1976,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{
   if(PARTY.on){PARTY.press(e,false);return;}
-  if(keyFor[e.code]==='spot')SPOT.up();
+  if(keyFor[e.code]==='spot')SPOT.up();if(keyFor[e.code]==='back')W?.back(false);
   lightKey(keyFor[e.code],false);
   const code=SETUPS.DO[keyFor[e.code]]?.[1], held=keyDown.delete(e.code);
   if(!held&&!(e.code==='Space'&&view==='ride'&&!tabbed&&!sheet.open))return;

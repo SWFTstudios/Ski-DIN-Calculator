@@ -17,6 +17,8 @@ export const inside=s=>!CAM.MOUNTS[s.mount].see;
 
 // Where each helmet mount sits, in helmets: right, up, forward, for a rider one metre tall.
 const HELMET={helmet:[0,.135,.03],side:[-.112,.035,.045],chin:[0,-.07,.125],eyes:[0,.005,.085]};
+// Worn on your head, so it looks wherever you turn it.
+export const onHead=s=>!!HELMET[s.mount]&&CAM.LENS[s.lens].kind!=='planet';
 const facing=(to,dir,upward)=>to.setFromRotationMatrix(m2.lookAt(ORIGIN,dir,upward));
 
 /* Sets cam.position and cam.quaternion. `eyes` is the head movement memory the first person view uses. `ground(s,x)` is the snow. */
