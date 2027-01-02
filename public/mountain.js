@@ -82,7 +82,7 @@ export function makeFar(gl) {
     vec4 surveyed(){float a=u.x*6.2831853;vec2 g=vec2(sin(a),cos(a)),east=vec2(-way.x,way.y),north=way.yx; // of x (left) and z (down the trail)
       float e=dot(g,east),n_=dot(g,north),k=fract(atan(e,-n_)/6.2831853),v=(1.-u.y)*.999;
       #define PLANE(i) textureLod(view,vec2(k,(clamp(v,.002,.998)+i)/3.),0.).rgb
-      vec3 what=PLANE(2.);float seen=smoothstep(.10,.20,what.r);if(seen<=0.)return vec4(0.);
+      vec3 what=PLANE(2.);float seen=smoothstep(.10,.20,what.r)*(1.-smoothstep(.975,.985,u.y));if(seen<=0.)return vec4(0.); // the top rows hold a smear of the plane above, and the sky would stretch it into stripes overhead
       float le=(PLANE(0.).r*255.-128.)/127.,ls=(PLANE(1.).r*255.-128.)/127.,near=clamp((what.r*255.-60.)/195.,0.,1.),bare=what.g,wood=what.b;
       vec3 m=normalize(vec3(dot(vec2(le,-ls),east),sqrt(max(.02,1.-le*le-ls*ls)),dot(vec2(le,-ls),north)));
       vec2 p=u*vec2(4096.,640.);float lit=clamp(dot(m,sun)*1.55+.10,0.,1.),grain=n(p*.9)*.6+n(p*.37)*.4;
@@ -267,6 +267,24 @@ attribute float soft;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 rode=ridden(vSnow.xz);deep_=smoothstep(.42,.85,vSoft);rode*=1.-.93*deep_;rode*=1.-.65*smoothstep(.04,.16,1.-abs(normalize(cross(dFdx(vSnow),dFdy(vSnow))).y)); // nobody has ridden the deep snow yet
           diffuseColor.rgb*=1.-rode.z;
+          // Wind scours shallow, broken ribbons in exposed snow. Use world metres
+          // so adjacent terrain tiles and the replay camera see the same shapes.
+          float range_=length(vViewPosition);
+          float face_=abs(normalize(cross(dFdx(vSnow),dFdy(vSnow))).y);
+          float wind_=mix(.24,1.,max(wild,deep_))*(1.-smoothstep(52.,175.,range_));
+          if(wind_>0.){
+            vec2 drift_=vec2(vSnow.x+.36*vSnow.z,vSnow.z-.36*vSnow.x);
+            drift_.y+=3.4*vPatch.x+1.2*vPatch.y;
+            float crest_=sn(drift_*vec2(.14,1.35));
+            float cut_=smoothstep(.46,.86,crest_)*(.35+.65*vPatch.y);
+            diffuseColor.rgb*=1.-wind_*cut_*vec3(.17,.113,.06);
+          }
+          // Exposed faces get broken strata aligned to elevation across seams.
+          float rock_=(1.-smoothstep(.62,.89,face_))*(1.-smoothstep(120.,460.,range_));
+          if(rock_>0.){
+            vec2 layer_=vec2(dot(vSnow.xz,vec2(.17,.13)),vSnow.y*.74+vPatch.y*1.8);
+            diffuseColor.rgb*=1.-rock_*(.25*sn(layer_)+.13*sn(layer_*3.8));
+          }
           // Ice: scraped bare, blue grey and glassy, with a ragged edge.
           float ice_=smoothstep(.12,.55,-vSoft+(sn(vSnow.xz*vec2(1.7,.7))-.5)*.35*step(.02,-vSoft));diffuseColor.rgb*=mix(vec3(1.),vec3(.70,.80,.90)*(.93+.14*sn(vSnow.xz*vec2(5.,1.3))),ice_);
           // Round the lodges people have walked it all to lumps: the scan of a trodden path, at two sizes, and a little grey.

@@ -26,7 +26,37 @@ export function skin(course, s, x) {
 }
 
 /* ---------- what throws you ---------- */
-const molten = once(() => new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8, map: canvas(256, 256, (c, w) => { c.fillStyle = '#ff8a2a'; c.fillRect(0, 0, w, w); for (let i = 0; i < 190; i++) { const x = roll(i, 1, 71) * w, y = roll(i, 2, 71) * w, r = 6 + 22 * roll(i, 3, 71); c.fillStyle = ['rgba(60,12,4,.55)', 'rgba(255,214,90,.5)', 'rgba(255,96,20,.6)', 'rgba(30,8,6,.6)'][i % 4]; for (const a of [-w, 0, w]) for (const b of [-w, 0, w]) { c.beginPath(); c.ellipse(x + a, y + b, r * 1.6, r * .6, roll(i, 4, 71) * 3, 0, 7); c.fill(); } } }) }));
+// Bake a seamless field of broken crust once. The two nearest cell
+// centres define a hot seam, with smaller fractures near its edges.
+function lavaTile(c, w) {
+  const pixels = c.createImageData(w, w), data = pixels.data, count = 9;
+  const centres = Array.from({ length: count * count }, (_, i) =>
+    [.1 + .8 * roll(i, 1, 71), .1 + .8 * roll(i, 2, 71)]);
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    const u = x / w * 2 * pi, v = y / w * 2 * pi;
+    const a = x * count / w + .19 * Math.sin(v * 4 + Math.sin(u * 3)) + .042 * Math.sin(17 * v + 4 * u);
+    const b = y * count / w + .14 * Math.cos(u * 3 + v) + .028 * Math.sin(21 * u - 8 * v);
+    let d = 9, next = 9;
+    for (let j = Math.floor(b) - 1; j <= Math.floor(b) + 1; j++)
+      for (let i = Math.floor(a) - 1; i <= Math.floor(a) + 1; i++) {
+        const centre = centres[(j + count) % count * count + (i + count) % count];
+        const r = (i + centre[0] - a) ** 2 + (j + centre[1] - b) ** 2;
+        if (r < d) { next = d; d = r; } else next = Math.min(next, r);
+      }
+    const gap = Math.sqrt(next) - Math.sqrt(d), grit = roll(x, y, 93);
+    const heat = 1 - ease(gap / (.43 + .1 * Math.sin(u + v * 3) + .09 * grit));
+    const k = 4 * (y * w + x);
+    data[k] = 66 + 26 * grit + 295 * heat;
+    data[k + 1] = 14 + 13 * grit + 190 * heat ** 3;
+    data[k + 2] = 17 + 86 * heat ** 7;
+    data[k + 3] = 255;
+  }
+  c.putImageData(pixels, 0, 0);
+}
+const molten = once(() => new THREE.MeshBasicMaterial({
+  vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3,
+  polygonOffsetUnits: -8, map: canvas(512, 512, lavaTile)
+}));
 function river(course, o, from, to) {
   const p = [], c = [], uv = [], q = [], n = Math.ceil((to - from) / 3), W = 6, mid = (from + to) / 2;
   for (let i = 0; i <= n; i++) { const u = mix(from, to, i / n), m = o.mid(u), end = ease(Math.min(u - o.from, o.to - u) / 14); for (let j = 0; j <= W; j++) { const e = j / W * 2 - 1, v = m + e * o.w / 2 * (.35 + .65 * end), [s, x] = o.across ? [v, u] : [u, v], k = 1 - Math.abs(e) ** 3 * .8; p.push(x, course.height(s, x) + .3 - .2 * Math.abs(e), s); c.push(k * 1.15, k * k, k ** 3); uv.push(v / 13, u / 26); if (i && j) { const a = i * (W + 1) + j, b = a - W - 1; o.across ? q.push(b - 1, a - 1, b, b, a - 1, a) : q.push(b - 1, b, a - 1, a - 1, b, a); } } }
@@ -38,11 +68,25 @@ function plume(g, colour, tall, wide, n = 16, k = .2, speed = .5) {
   const m = many(new THREE.IcosahedronGeometry(1, 2), mist(colour, k), n, g, () => {}), o = new THREE.Object3D(); m.frustumCulled = false; m.renderOrder = 5;
   return t => { for (let i = 0; i < n; i++) { const u = (t * speed * (.8 + .4 * roll(i, 1, 72)) + i / n) % 1, a = i * 2.4 + t * .4; o.position.set(Math.cos(a) * wide * .45 * u, u * tall, Math.sin(a) * wide * .45 * u); o.scale.setScalar(wide * (.25 + .6 * u) * (1 - u ** 4)); o.updateMatrix(); m.setMatrixAt(i, o.matrix); } m.instanceMatrix.needsUpdate = true; };
 }
+// Fused, low relief fragments. Keep all geometry within the original apron.
+function ventRim(low, o) {
+  const chunks = [], seed = Math.round(o.s * 17 + o.x);
+  for (let i = 0; i < 46; i++) {
+    const angle = i * 2.4, radius = o.r * (.82 + .47 * roll(seed, i, 2));
+    const width = o.r * (.055 + .105 * roll(seed, i, 3));
+    const height = .34 - (radius / o.r - .82) * .91;
+    const piece = new THREE.DodecahedronGeometry(width, 0).scale(1.28, .58, 1)
+      .rotateY(angle).translate(radius * Math.sin(angle), height, radius * Math.cos(angle));
+    chunks.push(tint(piece, ['#452e34', '#291f29', '#6b4137', '#332832'][i % 4]));
+  }
+  mesh(merge(chunks), paint('#ffffff', { vertexColors: true, flatShading: true, shininess: 6 }), low, false);
+}
 const lean = (course, o) => Math.atan((course.ground(o.s - 3, o.x) - course.ground(o.s + 3, o.x)) / 6);
+const moltenCore = once(() => new THREE.MeshBasicMaterial({ map: molten().map, color: '#ffdc99' }));
 function drawVent(course, o) {
   const g = at(course, o.s, o.x), low = new THREE.Group(); low.rotation.x = lean(course, o); g.add(low); const jet = o.kind === 'jet';
   if (jet) { mesh(new THREE.TorusGeometry(o.r, .28, 8, 28).rotateX(pi / 2), paint('#dfe5ee'), low); mesh(new THREE.TorusGeometry(o.r - .5, .1, 6, 28).rotateX(pi / 2).translate(0, .15, 0), glow('#5ee0ff', 1.2), low, false); for (let i = 0; i < 6; i++) mesh(new THREE.BoxGeometry(o.r * 2, .12, .16).rotateY(i * pi / 6), paint('#5b6472'), low); }
-  else { const rim = new THREE.LatheGeometry([[0, -.1], [o.r * .62, .02], [o.r * .8, .42], [o.r * 1.5, -.25]].map(([x, y]) => new THREE.Vector2(x, y)), 18); mesh(rim, paint('#241d22', { side: THREE.DoubleSide, flatShading: true, shininess: 6 }), low); mesh(new THREE.CircleGeometry(o.r * .66, 20).rotateX(-pi / 2).translate(0, .12, 0), new THREE.MeshBasicMaterial({ color: '#ff9a3a' }), low, false); }
+  else { ventRim(low, o); const rim = new THREE.LatheGeometry([[0, -.1], [o.r * .62, .02], [o.r * .8, .42], [o.r * 1.5, -.25]].map(([x, y]) => new THREE.Vector2(x, y)), 18); mesh(rim, paint('#241d22', { side: THREE.DoubleSide, flatShading: true, shininess: 6 }), low); mesh(new THREE.CircleGeometry(o.r * .66, 20).rotateX(-pi / 2).translate(0, .12, 0), moltenCore(), low, false); }
   g.tick = plume(g, jet ? '#bdf3ff' : '#ffd9c2', o.tall * 1.5, o.r * (jet ? 1 : 1.5), jet ? 14 : 20, jet ? .16 : .2, jet ? 1.1 : .55); return g;
 }
 function drawBumper(course, o) {

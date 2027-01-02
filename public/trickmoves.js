@@ -21,10 +21,12 @@ export function stickAt(g,u){
 }
 function jump(t,g){
   const m=t.motion, sum=g.spin+g.flip, size=sum>=900?'huge':sum>=360||m.grab?'big':'small', sw=!!m.sw, aim=(p,u)=>{[p.move,p.gas]=stickAt(g,u);};
+  // How hard the body winds up for it: a little for a 180, all the way from a 720 (the written sources are in docs/wind-up.md).
+  const wind=m.spin?sign(m.spin)*clamp(.3+abs(m.spin)/1000,.45,1)*(sw?.6:1):0; // riding backwards, the shoulders are open already
   return make('air',t.sport,t.name,'',{key:'trick-'+t.id,hill:()=>jumpHill(size),view:.95,
     start:()=>({s:120-JUMPS[size].v*2.3,v:JUMPS[size].v,...(sw?{heading:pi,yaw:pi}:{})}),
     act(p,c,time,mem){
-      const air=p.surface==='air';p.move=p.gas=0;
+      const air=p.surface==='air';p.move=p.gas=0;p.taught=mem.flew?0:wind;
       if(!air&&!mem.flew){if(p.lipIn!==null&&p.lipIn<.5&&!mem.held){loadPad(p,0,0,c);mem.held=true;}if(mem.held&&p.popNow){release(p,c);mem.held=false;}aim(p,p.lipIn??9);return;}
       if(!air){if(p.held)release(p,c);mem.landed??=time;return;}
       mem.flew=true;const yaw=abs(p.yaw-p.startYaw)/rad, pitch=abs(p.pitch)/rad;

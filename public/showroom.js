@@ -4,6 +4,7 @@ import * as THREE from './vendor/three-0.170.0.module.min.js';
 import {rideMove} from './movelist.js';
 import {makePlayer} from './replay.js';
 import {spawn,animateRide,depthOf,COVER} from './freeride.js';
+import {twistOf} from './takeoff.js';
 import {eyeTo,join,standing} from './meet.js';
 import {throwFor,pieceAt} from './yard.js';
 import {makeRider,restAs} from './rider.js';
@@ -148,7 +149,13 @@ export const angleOf=m=>m.view??({rails:.95,takeoffs:1.05,knuckle:1.05,air:.75,g
 
 /* ---------- what a coach points at, drawn over the rider ----------
    The line of the shoulders and of the hips, where the eyes go, where the feet press and which edge is working. */
-export const SIGHT='#59d3ff', PRESS='#ff5fa8', TWIST='#f3f2ec';
+export const SIGHT='#59d3ff', PRESS='#ff5fa8', TWIST='#f3f2ec', WIND='#ffc23d';
+/* How the shoulders sit against the hips right now, in degrees, + to the rider's left: `now`, and `from`, where this part of the move started.
+   Winding up, that is square. Throwing, it is as far back as they were wound, so the line between the two is the whole sweep. */
+export function twistNow({r,p}){
+  const now=r.touch.body?.shoulders||0, own=twistOf(p)*deg, rest=now-own, thrown=p.surface==='air'||p.unwound>-.9&&!!p.windup, full=twistOf({set:p.set,unwound:-1})*deg;
+  return {now,from:thrown?rest+full:rest,thrown,strong:clamp((Math.abs(full)-4)/14)};
+}
 /* How far each ski (or the board, twice) is tipped against the snow in the picture, in degrees, + toward the rider's right. */
 export function tilts(show){
   const {r,p,ride:{course:c}}=show, h=(a,b)=>c.height(p.s+a,p.x+b), n=V(h(0,-.4)-h(0,.4),.8,h(-.4,0)-h(.4,0)).normalize();
@@ -166,6 +173,16 @@ export function makeMarks(){
   const line=(m,a,b,w)=>{d.subVectors(b,a);const l=d.length();m.visible=l>.01;m.scale.set(w,l,w);m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(up,d.normalize());};
   const chest=[add(rod,white),add(rod,paint(LEFT)),add(rod,paint(RIGHT))], hips=[add(rod,white),add(rod,paint(LEFT)),add(rod,paint(RIGHT))], dash=Array.from({length:9},()=>add(rod,sight)), ring=add(hoop,sight), heart_=add(dot,sight), edges=[add(rod,press),add(rod,press)];
   const pads=[0,1].map(()=>['heel','ball'].map(()=>add(disc,paint(PRESS,.8),58)));
+  // Round the chest, at the height of the shoulders: the way they have turned since the wind-up or the throw began, with a point at the end that moves.
+  const gold=paint(WIND), sweep=[0,1].map(()=>({bits:Array.from({length:12},()=>add(rod,gold,59)),tip:add(new THREE.ConeGeometry(1,2.4,12),gold,59)})), axis=V(), out=V(), A=V(), B=V(), C=V();
+  function swept(j,show){
+    const {now,from,strong}=twistNow(show), turn=(now-from)/deg, on=strong>.05&&Math.abs(turn)>.12;gold.opacity=strong;
+    C.addVectors(j[2],j[3]).multiplyScalar(.5);axis.subVectors(C,V().addVectors(j[0],j[1]).multiplyScalar(.5)).normalize();
+    sweep.forEach(({bits,tip},k)=>{for(const m of [...bits,tip])m.visible=on;if(!on)return;out.subVectors(j[2+k],C).addScaledVector(axis,-out.dot(axis)).setLength(.43);
+      const at=(a,o)=>o.copy(out).applyAxisAngle(axis,a-turn).add(C), end=turn-Math.sign(turn)*Math.min(.16,Math.abs(turn)*.5);
+      bits.forEach((m,i)=>line(m,at(end*i/12,A),at(end*(i+1)/12,B),.011+.011*i/12));
+      at(turn,B);at(end,A);d.subVectors(B,A).normalize();tip.position.copy(A).lerp(B,.5);tip.quaternion.setFromUnitVectors(up,d);tip.scale.setScalar(.048);});
+  }
   // A bar through two joints that sticks out past both, so a twist between shoulders and hips shows from any side.
   const bar=(set,a,b,out)=>{const v=V().subVectors(b,a), A=a.clone().addScaledVector(v,-out), B=b.clone().addScaledVector(v,out);line(set[0],a,b,.011);line(set[1],A,a,.015);line(set[2],b,B,.015);};
   scene.add(g);g.visible=false;
@@ -173,7 +190,7 @@ export function makeMarks(){
   const spot=V(), inside=(p,eye,[l,r,b,t])=>{spot.copy(p).project(eye);return spot.x>l&&spot.x<r&&spot.y>b&&spot.y<t;};
   /* `look`: where the eyes go, a place in the world. `feet`: soles() from trickcoach.js. */
   return {group:g,update(show,look,feet,eye,room){
-    const j=show.joints().map(a=>V(...a)), {r}=show, board=r.board;bar(chest,j[2],j[3],.55);bar(hips,j[0],j[1],.6);
+    const j=show.joints().map(a=>V(...a)), {r}=show, board=r.board;swept(j,show);bar(chest,j[2],j[3],.55);bar(hips,j[0],j[1],.6);
     const head=j[4].clone(), to=V().subVectors(look,head), far=to.length();to.normalize();let away=far>2.4?1.75:far;const place=()=>head.clone().addScaledVector(to,away);if(room)while(away>.45&&!inside(place(),eye,room))away-=.05;const long=Math.min(far-.12,away-.25);
     dash.forEach((m,i)=>{const a=.24+i*.15;m.visible=room!==false&&a+.08<long;if(m.visible)line(m,head.clone().addScaledVector(to,a),head.clone().addScaledVector(to,a+.08),.009);});
     const near=place(), size=.028*near.distanceTo(eye.position);
@@ -233,5 +250,5 @@ export function placeEye(el,cam,at,words,w,h,room=.12,top=.72){
   if(out){if(behind){x=side<0?-.86:.86;y=clamp(rise*.2,low,top);}else{x=clamp(x,-.86,.86);y=clamp(y,low,top);}}
   el.hidden=false;el.classList.toggle('away',out);el.style.setProperty('--turn',(behind?side<0?180:0:Math.atan2(-(aimed.y-y),(aimed.x-x)*w/h)*deg).toFixed(0)+'deg');
   el.style.transform=`translate(${((x+1)/2*w).toFixed(1)}px,${((1-y)/2*h).toFixed(1)}px)`;const b=el.lastElementChild, text=(out?'Look here: ':'')+(out?words[0].toLowerCase()+words.slice(1):words);if(b.textContent!==text)b.textContent=text;
-  b.dataset.side=x>.35?'left':x<-.35?'right':'';
+  b.dataset.side=x>.35?'left':x<-.35?'right':'';return x;
 }
