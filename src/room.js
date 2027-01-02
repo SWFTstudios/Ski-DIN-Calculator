@@ -9,6 +9,7 @@ import { LIVE, madeUp } from './gallery.js';
 import { admit, hear, inside } from './lobby.js';
 import { dug } from './dug.js';
 import { missing, went } from './entry.js';
+import { RULES, TIME, ballot, decide, leader, open as ask, shown, without } from './vote.js';
 import { OUT_AFTER, REASONS, blockRider, crossed, reportRider, ridersReports } from './safety.js';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE = /^[A-HJKMNP-Z2-9]{6}$/, DAY = 864e5;
 export const SEATS = 8;
@@ -134,13 +135,31 @@ export class Room {
     const a = ws.deserializeAttachment(); this.seen.delete(ws);
     if (a) ws.serializeAttachment(null);
     if (a?.n) this.tell({ t: 'gone', n: a.n }, ws);
+    if (a?.n && this.vote) { without(this.vote, a.n); if (this.vote.of.length) this.tally(); else this.closeVote(); }
     if (a?.role === 'pad' && why !== 'moved') { const s = this.screen(); if (s) this.say(s[0], { t: 'gone', id: a.id }); }
     if (a?.role === 'screen' && why !== 'moved') for (const [p] of this.pads()) this.say(p, { t: 'dark' });
     try { ws.close(why === 'full' ? FULL : why === 'moved' ? MOVED : why === 'out' ? GONE : 1000, why); } catch {}
     if (a?.n || why === 'full') return this.count();
   }
+  /* Moving the whole group to another mountain. Only the host can ask (vote.js says who that is), and everyone has half a minute to answer.
+     Anyone can still go anywhere by themselves. A vote lives in memory: the timer keeps the room awake until it is settled. */
+  async rule() { return this.ruled ??= await this.ctx.storage.get('rule') || 'all'; }
+  closeVote() { clearTimeout(this.timer); this.vote = null; }
+  go(n, run, event) { this.dropped = Date.now(); return this.tell({ t: 'drop', n, run, ...event ? { event } : {} }); }
+  async call(ws, me, goal) {
+    const all = this.riders().map(([, a]) => a), now = Date.now(), rule = await this.rule();
+    if (me.n !== leader(all) && me.with !== leader(all)) return this.say(ws, { t: 'no', why: 'host' });
+    if (this.vote || now - (this.dropped || 0) < 5000) return this.say(ws, { t: 'no', why: 'wait' });
+    if (decide(rule, all.length, 1, 0)) return this.go(me.n, goal.run, goal.event);
+    this.vote = ask((this.votes = (this.votes || 0) + 1), me.n, goal, all.map(a => a.n), now); this.tell(shown(this.vote, now));
+    this.timer = setTimeout(() => this.tally(true), TIME + 200); this.timer.unref?.();
+  }
+  async tally(late = false) {
+    const v = this.vote; if (!v) return; const ok = decide(await this.rule(), v.of.length, v.yes.length, v.no.length, late || Date.now() > v.end);
+    if (ok === null || this.vote !== v) return; this.closeVote(); this.tell({ t: 'voted', id: v.id, run: v.run, ok }); if (ok) this.go(v.n, v.run, v.event);
+  }
   async webSocketMessage(ws, m) {
-    const now = Date.now(), me = ws.deserializeAttachment(); if (this.busy(ws, now)) return; this.sweep(now);
+    const now = Date.now(), me = ws.deserializeAttachment(); if (this.busy(ws, now)) return; this.sweep(now); if (this.vote && now > this.vote.end) this.tally(true);
     if (me?.uid) return (typeof m === 'string' ? m.length > TALK : !me.n || m.byteLength > MOVE || m.byteLength % 4) ? undefined : hear(this, ws, me, m, card);
     if (typeof m !== 'string') { // a move: pass it on with the rider's number in front
       if (!me || !me.n && me.role !== 'pad' || m.byteLength > MOVE || m.byteLength % 4) return;
@@ -149,7 +168,7 @@ export class Room {
       return this.tell(out.buffer, ws);
     }
     if (m.length > TALK) return; let d; try { d = JSON.parse(m); } catch { return; } if (!d || typeof d !== 'object') return;
-    const world = await this.shared(); if (world && ['screen', 'pad', 'drop', 'ghost', 'guest', 'result', 'line', 'wave', 'shared', 'dig'].includes(d.t)) return; // only for friends
+    const world = await this.shared(); if (world && ['screen', 'pad', 'drop', 'ghost', 'guest', 'result', 'line', 'wave', 'shared', 'dig', 'move', 'ballot', 'rule'].includes(d.t)) return; // only for friends
     if (d.t === 'screen' || d.t === 'pad') return me ? undefined : this.pair(ws, d);
     if (me?.role) return this.pass(me, d);
     if (d.t === 'hi' && !me?.n && (!world || me?.rider)) { // on a world, only who the Worker let in
@@ -157,17 +176,18 @@ export class Room {
       if (old) this.leave(old[0], 'moved'); // the same phone coming back after losing signal
       const others = this.riders(); if (others.length >= SEATS) return this.leave(ws, 'full');
       const a = { n: Math.max(await this.ctx.storage.get('last') || 0, ...others.map(([, o]) => o.n)) + 1, key, ...await this.face(d, key), ...world ? { rider: me.rider, cut: [] } : sharing(d) };
+      if (!world) { const first = await this.ctx.storage.get('host'); if (!first && key && !a.with) await this.ctx.storage.put('host', key); if (key && !a.with && (!first || first === key)) a.host = true; } // whoever started the group stays the host, also after losing signal
       if (world) await this.ctx.storage.put('people', [...await this.ctx.storage.get('people') || [], { n: a.n, uid: me.rider, name: a.name }].slice(-60)); // for a report made after someone left
       await this.ctx.storage.put('last', a.n);
       if (this.riders().length >= SEATS) return this.leave(ws, 'full');
       ws.serializeAttachment(a);
       const shown = seen(a);
-      const left = await this.ctx.storage.get('ghosts'), styles = !world && await this.ctx.storage.get('guests');
-      this.say(ws, { t: 'in', you: a.n, riders: others.map(([, o]) => seen(o)), ...left ? { ghosts: left } : {}, ...styles ? { guests: styles } : {}, ...world ? { name: a.name, room: world.room } : {} });
+      const rule = world ? 'all' : await this.rule(), left = await this.ctx.storage.get('ghosts'), styles = !world && await this.ctx.storage.get('guests');
+      this.say(ws, { t: 'in', you: a.n, riders: others.map(([, o]) => seen(o)), ...left ? { ghosts: left } : {}, ...styles ? { guests: styles } : {}, ...rule !== 'all' ? { rule } : {}, ...a.host ? { host: true } : {}, ...world ? { name: a.name, room: world.room } : {} });
       this.tell({ t: 'rider', ...shown }, ws); return this.count();
     }
     if (!me?.n) return;
-    if (d.t === 'look') { const a = { n: me.n, key: me.key, ...await this.face(d, me.key), ...world ? { rider: me.rider, cut: me.cut } : sharing(me) }; ws.serializeAttachment(a); return this.tell({ t: 'rider', ...seen(a) }, ws); }
+    if (d.t === 'look') { const a = { n: me.n, key: me.key, ...await this.face(d, me.key), ...world ? { rider: me.rider, cut: me.cut } : { ...sharing(me), ...me.host ? { host: true } : {} } }; ws.serializeAttachment(a); return this.tell({ t: 'rider', ...seen(a) }, ws); }
     if (d.t === 'trick') { const name = world ? 'Trick' : text(d.name, 60), pts = Math.round(+d.pts); if (name && pts > 0 && pts < 1e5) this.tell({ t: 'trick', n: me.n, name, pts }, ws); return; }
     if (d.t === 'ghost') { if (!GHOST.test(d.id)) return; const left = await this.ctx.storage.get('ghosts') || []; if (!left.includes(d.id)) await this.ctx.storage.put('ghosts', [...left, d.id].slice(-12)); return this.tell({ t: 'ghost', n: me.n, id: d.id }, ws); }
     if (d.t === 'guest') { if (!GUEST.test(d.id)) return; const left = await this.ctx.storage.get('guests') || []; if (!left.includes(d.id)) await this.ctx.storage.put('guests', [...left, d.id].slice(-12)); return this.tell({ t: 'guest', n: me.n, id: d.id }, ws); }
@@ -181,7 +201,14 @@ export class Room {
     if (d.t === 'shared') { if (typeof d.run === 'string' && RUN.test(d.run)) this.tell({ t: 'shared', n: me.n, run: d.run }, ws); return; } // off to the shared mountain: the others can follow
     // A ready-made line from the list in public/smalltalk.js, sent as its number. There are no typed messages between players.
     if (d.t === 'line') { if (!Number.isInteger(d.i) || d.i < 0 || d.i >= SAYS || now - (me.said || 0) < 1500) return; ws.serializeAttachment({ ...me, said: now }); return this.tell({ t: 'line', n: me.n, i: d.i }, ws); }
-    if (d.t === 'drop') { if (now - (this.dropped || 0) < 5000) return; this.dropped = now; const event = typeof d.event === 'string' && EVENT.test(d.event) ? d.event : ''; return this.tell({ t: 'drop', n: me.n, run: event && typeof d.run === 'string' && RUN.test(d.run) ? d.run : me.run, ...event ? { event } : {} }); }
+    // Lining up at the top. If that would take anyone to another mountain it is the host's to ask, like any other move.
+    if (d.t === 'drop') {
+      if (now - (this.dropped || 0) < 5000) return; const event = typeof d.event === 'string' && EVENT.test(d.event) ? d.event : '', run = event && typeof d.run === 'string' && RUN.test(d.run) ? d.run : me.run;
+      return this.riders().every(([, a]) => a.run === run) ? this.go(me.n, run, event) : this.call(ws, me, { run, event });
+    }
+    if (d.t === 'move') return typeof d.run === 'string' && RUN.test(d.run) ? this.call(ws, me, { run: d.run }) : undefined;
+    if (d.t === 'ballot') { const v = this.vote; if (!v || v.id !== d.id || typeof d.yes !== 'boolean' || !ballot(v, me.n, d.yes)) return; this.tell(shown(v, now)); return this.tally(); }
+    if (d.t === 'rule') { if (!RULES.includes(d.rule) || me.n !== leader(this.riders().map(([, a]) => a))) return; this.ruled = d.rule; await this.ctx.storage.put('rule', d.rule); this.tell({ t: 'rule', rule: d.rule }); return this.tally(); }
     // A time in seconds or a score, at the end of a contest among friends.
     if (d.t === 'result') { const v = Math.round(+d.v * 100) / 100; if (typeof d.event === 'string' && EVENT.test(d.event) && typeof d.v === 'number' && v >= 0 && v < 3600) this.tell({ t: 'result', n: me.n, event: d.event, v }, ws); return; }
   }

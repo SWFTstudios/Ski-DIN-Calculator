@@ -67,7 +67,7 @@ const ONLINE = makeOnline({
   esc, world: () => W, name: n => { if (n !== undefined && n !== S.name) { S.name = n; save(); if (W) W.meTag.firstChild.textContent = n; } return S.name; },
   me: () => PARTY.on ? PARTY.me() : ({ name: S.name, sport: own().sport, goofy: own().goofy, poles: polesOn(), run: W?.currentRun() || S.run || 'laps', look: { ...pickWear(own()), kit: own().kit, wear: WARDROBE.clean(own().wear) } }),
   flag: () => S.flag, dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }), lines: () => W?.hang.lines,
-  riding: () => view === 'ride', paused: () => paused, run: r => goRun(r),
+  riding: () => view === 'ride', paused: () => paused, run: r => goRun(r), places: () => places(), place: r => placeOf_(r), split: () => PARTY.on ? PARTY : null, voted: () => { PARTY.voted(); PHONE.fresh(); },
   ride: () => { clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setPaused(false); PARTY.ride(); }, clear: () => clearPads(),
   ghost: id => GHOSTS.got(id), guest: id => GUESTS.got(id), sheet: h => overRide(h), contest: id => CONTEST?.find(id), enter: (id, x) => CONTEST.among(id, x), back: () => { goOn = true; if (sheet.open) shut(); if (view === 'ride') setPaused(false); },
   race: o => RACE?.ask(o), raced: m => RACE?.heard(m), racing: () => !!RACE?.on, races: () => RACE_?.racesOn(W?.currentRun() || '') || [], clock: ms => RACE_?.clockText(ms) || '', up: o => ARRIVE.go(o), shared: () => ACCOUNT.shared(), signedIn: () => !!ACCOUNT.user(), signIn: n => ACCOUNT.signIn(n), call: (...a) => ACCOUNT.call(...a)
@@ -430,8 +430,17 @@ function demoTick(p) {
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
 let picked = 0;
+// Everywhere you can go, for moving a group: [{id, name, runs: [[run, name], ...]}], real mountains with all their trails and then the made-up ones.
+let places_ = null;
+function places() {
+  if (!W) return []; const may = k => !DEMO.on || DEMO.hill(k), now = W.currentRun();
+  places_ ||= [...COURSE.MOUNTAINS.map(m => ({ id: m.id, name: m.name, runs: COURSE.trailsOf(m.id).flatMap(g => g[1]) })), ...Object.entries(COURSE.RUNS).filter(([k, r]) => !r.school && !COURSE.mountainOf(k)).map(([k, r]) => ({ id: k, name: r.name, runs: [[k, r.name]] }))].sort((a, b) => (b.runs.length > 1) - (a.runs.length > 1)); // the real mountains first
+  const all = places_.map(p => ({ ...p, runs: p.runs.filter(([k]) => may(k)) })).filter(p => p.runs.length).map(p => p.runs.length > 1 ? p : { ...p, runs: [[p.runs[0][0], p.name]] }); // one way down needs no name of its own
+  return all.some(p => p.runs.some(([k]) => k === now)) ? all : [{ id: 'here', name: W.runs()[now] || 'This mountain', runs: [[now, W.runs()[now] || 'This mountain']] }, ...all];
+}
+const placeOf_ = run => { for (const p of places()) for (const [k, n] of p.runs) if (k === run) return p.runs.length > 1 ? `${p.name}, ${n}` : n; return W?.runs()[run] || 'another mountain'; };
 async function goRun(r) {
-  if (!W || !COURSE.wayOf(r)) return false; if (DEMO.on && !DEMO.hill(r)) { toFull(); return false; } if (PARTY.on && COURSE.RUNS[r]?.open) r = COURSE.RUNS[COURSE.RUNS[r].start] ? COURSE.RUNS[r].start : 'freeway'; const mine = ++picked; // free roam follows one rider at a time
+  if (!W || !COURSE.wayOf(r)) return false; if (DEMO.on && !DEMO.hill(r)) { toFull(); return false; } const mine = ++picked;
   if (r === W.currentRun()) return true;
   try { await W.fetchRun(r); } catch (e) { console.warn(e); return false; }
   if (mine !== picked) return true;
@@ -1814,7 +1823,7 @@ function readSetups(){
 }
 /* Controllers. The browser only tells you when asked, so ask once a frame while one is connected. */
 const reader=makePadReader(thumbAxes), padSets=new Map(), padPlay=makePadPlay(padKeys);
-let padSpot=false, padOn=false, padAt=-1, padLoop=0, navAt=0, navWay='', navHeld=true;
+let padSpot=false, padVote=false, padOn=false, padAt=-1, padLoop=0, navAt=0, navWay='', navHeld=true;
 const allPads=()=>{try{return [...navigator.getGamepads?.()||[]].filter(p=>p?.connected&&(p.axes.length||p.buttons.length));}catch{return [];}};
 function padInfo(p){let i=padSets.get(p.id);if(!i){const who=SETUPS.identify(p,S.padmaps), setup=CONTROLS.padSetup(who);padSets.set(p.id,i={who,setup,names:SETUPS.names(setup)});}return i;}
 // The one touched last is the one in use.
@@ -1837,6 +1846,7 @@ function padTick(){
   if(view!=='ride'||!W||camPanel.open)return;
   if(touched)usePad(true);
   if(!padOn)return;
+  if(ONLINE.asked||padVote){const b=n=>{const i=SETUPS.translate('b'+n,now.who.raw);return now.who.kind!=='radio'&&i&&padValue(now.pad,i)>.5;}, yes=b(15), no=b(14);if((yes||no)&&!padVote)ONLINE.ballot(yes);padVote=yes||no;if(padVote)return;} // left and right answer the group while it asks
   if(padSpot&&!read.down.includes('spot'))SPOT.up();padSpot=read.down.includes('spot');
   for(const a of read.pressed){
     if(a==='pop'&&SCHOOL.press())return;
@@ -1914,7 +1924,7 @@ const PHONE=makePhone({
     list:()=>{const l=HANG?.choices||HANDS?.choices;return l?{title:l.title,bye:l.bye,list:l.list.slice(0,16).map(([t,m])=>[String(t).slice(0,120),m])}:null;},
     choose:i=>{if(paused)return;HANG?.choices?HANG.choose(i):HANDS?.choices&&HANDS.choose(i);}},
   act:{drive,load:(x,y)=>W?.load(x,y),thumb:(x,y)=>W?.thumb(x,y),release:()=>W?.release(),cancel:()=>W?.cancel(),turn:(x,y,held)=>W?.turn(x,y,held),centre:()=>W?.centre(),wipe:()=>W?.rub()}, wipes:()=>!!W?.rubs, press:()=>SCHOOL.press(),
-  views:KEYS.views, view:v=>{if(v)setCamera(v);return S.cam||'mid';},
+  views:KEYS.views, view:v=>{if(v)setCamera(v);return S.cam||'mid';}, vote:()=>ONLINE.asked?{text:`${ONLINE.vote.by} wants to go to ${placeOf_(ONLINE.vote.run)}`}:null, ballot:yes=>ONLINE.ballot(yes),
   state:()=>view!=='ride'||!W?'away':sheet.open||paused||camPanel.open?'paused':$('finish').hidden?'ride':'over',
   say:msg=>{if(W&&view==='ride')Object.assign(W.stats(),{msg,ttl:2.4});},
   using:on=>{document.body.classList.toggle('phoneOn',on);if(on){keys.clear();padKeys.clear();keyDown.clear();if(padOn){padOn=false;document.body.classList.remove('padOn');}}$('keyBar').dataset.v='';},
@@ -1935,7 +1945,7 @@ const PARTY=makeParty({
   me:()=>{SQUAD?.me();return {name:S.name,sport:S.sport,goofy:S.goofy,poles:polesOn(),look:{...pickWear(S),kit:S.kit,wear:WARDROBE.clean(S.wear)}};}, colours:k=>pickWear({skin:BLANK.skin,...KITS[k]}),
   dress:c=>({sport:c.sport,goofy:c.goofy,poles:c.poles,...lookOf(dressed({...pickWear(BLANK),...c.look}))}),
   run:v=>goRun(v), back:()=>{W.setMe(rider());W.view(S.cam||'mid');clearPads();setPaused(false);},
-  rumble:()=>shaking(), pads:()=>allPads(), pad:()=>padOn?pad()?.pad:null, padInfo, keyFor:c=>Object.hasOwn(keyFor,c)?keyFor[c]:'', menuKey:()=>pad()?.names.pause||'The menu button'
+  rumble:()=>shaking(), buzz:()=>S.rumble, places:()=>places(), padSaved:who=>S.padmaps?.[who.key], pads:()=>allPads(), pad:()=>padOn?pad()?.pad:null, padInfo, keyFor:c=>Object.hasOwn(keyFor,c)?keyFor[c]:'', menuKey:()=>pad()?.names.pause||'The menu button'
 });
 let tabbed=false; // only someone moving through the buttons with Tab wants Space to press one
 addEventListener('keydown',e=>{
@@ -1945,6 +1955,7 @@ addEventListener('keydown',e=>{
   if(view!=='ride'||!W||sheet.open||camPanel.open||BUILD?.on||REALM?.on)return;
   if(HELI?.on&&!paused){const way={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[e.code];if(way){e.preventDefault();moveFocus(way);return;}if(keyFor[e.code]!=='pause')return;}
   if(PARTY.on){if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&PARTY.press(e,true))e.preventDefault();return;}
+  if(ONLINE.asked&&!paused&&!e.repeat&&(e.code==='KeyY'||e.code==='KeyN')&&!e.metaKey&&!e.ctrlKey&&!e.altKey){e.preventDefault();ONLINE.ballot(e.code==='KeyY');return;} // an answer for the group (online.js)
   if(e.metaKey||e.ctrlKey||e.altKey){clearPads();return;} // the browser keeps its own shortcuts, and may never send the key-up
   if(!paused&&(HANDS?.key(e,moveFocus)||HANG?.key(e)||PEOPLE?.key(e)||e.code==='Enter'&&!keyFor.Enter&&!tabbed&&!e.repeat&&W.stats().foot&&HANG?.press(W.stats()))){e.preventDefault();return;}
   const does=Object.hasOwn(keyFor,e.code)?keyFor[e.code]:'', play=does&&SETUPS.DO[does][1], act=does&&!play?does:'', on=e.target.closest?.('button,a,input,select');
