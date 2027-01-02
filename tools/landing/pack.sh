@@ -6,6 +6,6 @@ X="-an -c:v libx264 -preset slow -pix_fmt yuv420p -movflags +faststart"
 $F $IN -filter_complex "[0][1][2]concat=n=3:v=1,crop=1280:720:0:0" $X -crf 26 $M/hero.mp4 &
 $F $IN -filter_complex "[0][1][2]concat=n=3:v=1,crop=720:720:536:0" $X -crf 27 $M/hero-tall.mp4 &
 $F -framerate 24 -i $O/G/%04d.jpg $X -crf 26 $M/crew.mp4 &
-for t in $O/L-*; do $F -framerate 24 -i $t/%04d.jpg -vf "tile=1x24" -frames:v 1 -c:v libwebp -quality 62 $M/$(basename $t | cut -c3-).webp & done; wait
+for t in $O/L-*; do $F -framerate 24 -i $t/%04d.jpg -vf "tile=1x24" -frames:v 1 -c:v libwebp -quality 62 $M/lesson2-$(basename $t | cut -c3-).webp & done; wait
 # Stills shown before a film starts, or in place of it
 $F -i $O/P/0000.jpg -vf crop=1280:720:0:0 -c:v libwebp -quality 84 $M/hero.webp; $F -i $O/P/0000.jpg -vf crop=720:720:536:0 -c:v libwebp -quality 82 $M/hero-tall.webp; $F -ss 1.2 -i $M/crew.mp4 -frames:v 1 -c:v libwebp -quality 78 $M/crew.webp
