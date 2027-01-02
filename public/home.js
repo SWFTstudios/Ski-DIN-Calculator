@@ -10,7 +10,8 @@ const guide=$('guide');$('how').onclick=()=>guide.showModal();$('shut').onclick=
 
 /* The films play only while you can see them. A tall screen gets the upright one. */
 const upright=matchMedia('(max-width:760px),(max-aspect-ratio:1/1)').matches;
-if(!still)for(const [id,file] of [['nightsFilm',upright?'trailer-tall':'trailer-wide'],['crewFilm','crew-4'],['soloFilm','solo2']]){const v=$(id);new IntersectionObserver(([e])=>{if(!e.isIntersecting)return v.pause();if(!v.src)v.src=`/media/${file}.mp4`;v.play().catch(()=>{});},{threshold:.15}).observe(v);}
+if(still){$('parkFilm').src='/media/laps-trailer.mp4';$('parkFilm').controls=true;}
+if(!still)for(const [id,file] of [['parkFilm','laps-trailer'],['nightsFilm',upright?'trailer-tall':'trailer-wide'],['crewFilm','crew-4'],['soloFilm','solo2']]){const v=$(id);new IntersectionObserver(([e])=>{if(!e.isIntersecting)return v.pause();if(!v.src)v.src=`/media/${file}.mp4`;v.play().catch(()=>{});},{threshold:.15}).observe(v);}
 /* Browsers only start films by themselves without sound, so sound waits for a press. One press turns it on for every film on the page, and starts this one again. */
 const hears=[...document.querySelectorAll('.hear')];
 if(!still)for(const b of hears){b.hidden=false;b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';document.querySelectorAll('.crew video,.loud video').forEach(v=>v.muted=!on);hears.forEach(o=>{o.setAttribute('aria-pressed',on);o.textContent=on?'Sound on':'Sound off';});const v=b.closest('.crew,.loud').querySelector('video');if(on)v.currentTime=0;v.play().catch(()=>{});};}
