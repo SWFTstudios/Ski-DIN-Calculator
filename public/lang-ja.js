@@ -595,6 +595,8 @@ const JA = {
   'Work with us': '仕事を依頼する', 'See what we do': '私たちの仕事を見る', 'Come ride SWFT SNOW It’s free and opens in your browser.': 'SWFT SNOWで一緒に滑ろう！無料で、ブラウザで開けます。',
   'Beta tester: email me early versions and news about SWFT SNOW and SWFT Studios': 'ベータテスター：先行バージョンと、SWFT SNOWやSWFT Studiosのお知らせをメールで受け取る', 'You’re on the list.': 'リストに登録しました。', 'You’re off the list.': 'リストから外しました。',
   'Merch': 'グッズ', 'Your picks': 'お気に入り', 'Add to my picks': 'お気に入りに追加', 'In your picks': 'お気に入りに追加済み', 'Coming soon': '近日発売', 'The shop opens soon': 'ショップはまもなくオープン', 'On sale now': '発売中',
+  // Snowmobiles
+  'Ride the snowmobile': 'スノーモービルに乗る', 'Get off': '降りる', 'Call a snowmobile': 'スノーモービルを呼ぶ', 'Snowmobile on its way': 'スノーモービルが向かっています', 'Snowmobile ready': 'スノーモービル到着', 'No room for a snowmobile here. Try a flatter, more open spot': 'ここには置けません。もっと平らで開けた場所を探そう', 'Snowmobiles can’t come here': 'ここには来られません', 'Skis strapped on': 'スキーを積んだ', 'Board strapped on': 'ボードを積んだ', 'Stop first to get off': '止まってから降りよう', 'Slow on the trails. Open it up off piste': 'コース内はゆっくり。オフピステで全開に', 'Dug in. Let it roll back, or turn down the hill': 'はまった。後ろに下がるか、下へ向けよう', 'Watch out for people': '人に気をつけて', 'It rolled over': '横転した', 'Too hard a landing': '着地が強すぎた', 'Over the bars': 'ハンドルを越えた', 'Over backwards': '後ろにひっくり返った', 'Into a tree': '木にぶつかった', 'Into a lift tower': 'リフトの支柱にぶつかった', 'Into the rock': '岩にぶつかった', 'Snowmobile': 'スノーモービル', 'Full gas': '全開', 'Braking': 'ブレーキ中', 'Reverse': 'バック', 'Gas': 'アクセル'
 };
 // Japanese letters are twice as wide as the narrow letters the titles are set in, and a line must not break in the middle of a word.
 export const css = `
