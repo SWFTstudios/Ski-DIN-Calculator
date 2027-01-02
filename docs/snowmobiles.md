@@ -13,7 +13,7 @@ On a mountain you can ride anywhere, a snowmobile takes you off the trails and i
 - Steep hills need a run-up. Too slow in deep snow on a steep face and the track digs in: let it roll back, or turn down the hill.
 - It jumps. Too hard a landing, a tree at more than 30 km/h or a hill too steep to cross throws you off. You get up, your skis or board are near you, and so is the snowmobile.
 - It never runs people over: it stops short of them.
-- Your story crew can't keep up on skis, so they find you again once you are off it.
+- Your story crew get one each when you ride yours, and ride on their own ahead of you, beside you and behind. They wait on theirs while you are off for a moment, and go back to skis or board when you click in. None of them cuts across in front of you (`public/convoy.js`, [story crew](story-crew.md)).
 - Friends in your group see you on it, hear it come, and see where you left it. So do replays.
 - Not in contests, lessons, split screen or on single runs.
 

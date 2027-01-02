@@ -49,7 +49,7 @@ export function drive(p,course,dt,{tell=()=>{},off=()=>{},edge=()=>{}}={}){
     const steep=Math.atan(g.along), side=Math.atan(g.across), press=Math.cos(steep)*Math.cos(side), groomed=deep<.05&&course.near?.(p.s,p.x,null,true)?.edge<0;
     let a=-G*Math.sin(steep);const gas=p.sledGas;
     if(gas>.04){
-      let pull=Math.min(grip(deep,Math.abs(v))*press,POWER/MASS/Math.max(2,Math.abs(v)))*gas;
+      let pull=Math.min(grip(deep,Math.abs(v))*press,POWER/MASS/Math.max(2,Math.abs(v)))*gas*(p.pep||1);
       if(groomed&&v>PISTE-2){pull*=clamp((PISTE-v)/2);if(v>PISTE-.6&&!p.ttl&&!(p.sledTold>0)){p.sledTold=25;tell('Slow on the trails. Open it up off piste');}}
       a+=pull;
     }
