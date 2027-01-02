@@ -774,7 +774,15 @@ $('kitBar').onclick=e=>{const k=e.target.closest('button')?.dataset.do;if(k)(HAN
 /* Every run records itself from the first push, unless that is turned off. The red dot says so, and tapping it stops or starts. */
 let recOff=false, wanted='', lastTake='';
 const clipName=c=>c.trick==='line'?'My line':byId[c.trick]?.name;
-const STUDIO=makeStudio({mirror:()=>!!S.mirror,
+/* The photo and video editor (darkroom.js). It loads the first time it is opened, and lies over whatever was there. */
+let darkroom_=null;
+const darkroom=go=>(darkroom_||=Promise.all([import('./darkroom.js'),new Promise(ok=>{const l=document.createElement('link');l.rel='stylesheet';l.href='darkroom.css';l.onload=l.onerror=ok;document.head.append(l);})]).then(([m])=>m.makeDarkroom({
+  esc, clips:()=>myClips(), bytes:id=>CLIPS.bytes(id), signedIn:()=>!!ACCOUNT.user(), pals:id=>CLOUD.pals(id,true),
+  keep:async file=>{const c=await CLIPS.add(file,'line','landed',ACCOUNT.owner());clips.unshift(c);CLOUD.run();return c;},
+  get film(){return STUDIO.takes().length&&view!=='replay'?()=>{goOn=false;if(sheet.open)shut();watch();}:null;},
+  closed(){if(view==='me')redrawClips();}
+})).catch(e=>{darkroom_=null;throw e;})).then(go).catch(e=>{console.warn(e);openSheet('<h2>The photo editor didn’t open</h2><p>It needs a signal the first time. Check yours and try again.</p><div class="row"><button data-shut class="main">Close</button></div>');});
+const STUDIO=makeStudio({edit:{photo:x=>darkroom(d=>d.fromGame(x)),file:f=>darkroom(d=>d.file(f))},mirror:()=>!!S.mirror,
   world:()=>W, cameras:EDIT.cameras(KEYS.views), camera:()=>S.cam||'mid', shot:()=>ACTIONCAM.clean(S.action), voice:()=>S.voice, grab:(board,id)=>W?.grab(board,id), esc,
   sheet:(h,closed)=>{openSheet(h);if(closed)sheet.addEventListener('close',closed,{once:true});},
   leave:()=>location.hash='ride', changed:()=>recording(), phones:()=>PHONE,
@@ -1160,6 +1168,7 @@ const MENU={
   film:{title:'Make a film',note:()=>{const n=STUDIO.films().length;return n?n===1?'1 film':n+' films':'';},show:()=>!SCHOOL.busy&&!PARTY.on,
     html:()=>'<p>Plan your shots on cards, ride them one by one, and walk away with one movie.</p><button id="toFilm" class="main">Open the storyboard</button>',
     wire:()=>$('toFilm').onclick=()=>BOARD.home()},
+  photo:{title:'Photo editor',note:()=>'',html:()=>'<button data-darkroom class="main">Open the photo editor</button><p>Make your photos and videos look real. Then share them with your friends, or send them to any app.</p><img src="/art/photo-editor.webp" width="960" height="595" style="display:block;width:100%;max-width:640px;height:auto;border-radius:6px" alt="A photo from the game, before on the left and edited on the right">'},
   practice:{title:'Practice a feature',show:()=>!SCHOOL.busy,note:()=>'',
     html:()=>`${choose('spot','Drop in just above',spots(),S.spot)}
       ${choice('line','Where it sits',[['1','On my left'],['0','Ahead'],['-1','On my right']],S.line??0)}
@@ -1197,7 +1206,7 @@ const DOORS={
   mountain:['Mountain','Pick your mountain, set the weather, drop in',['mountain','map','finds','weather','gallery','worlds','parks','practice','hill']],
   contests:['Contests','Slopestyle, pipe and races. Go get that podium',['contests']],
   friends:['Friends','Ride with the homies, online or on one screen',['online','pals','share','ghosts','riders','party','match']],
-  film:['Film','Watch your best lines and cut your own edit',['record','film']],
+  film:['Film','Watch your best lines and cut your own edit',['record','film','photo']],
   rider:['Rider','Skis or board, your flag, as much help as you like',['aid','rider','flag','colors']],
   learn:['Learn','New here? From your first turn to your first rail',['academy','news','help']],
   controls:['Controls','Keys, controller or phone. Set it up your way',['keyboard','controls','controller','phone','rumble']],
@@ -1302,6 +1311,7 @@ function rideOptions(first=''){
   const circling=()=>{const on=S.circle!==false;$('lookCircle').setAttribute('aria-pressed',on);$('lookCircle').textContent=on?'Circling on':'Circling off';};circling();
   $('lookCircle').onclick=()=>{S.circle=S.circle===false?undefined:false;keep();W?.circle(S.circle!==false);circling();};
   $('lookShot').onclick=async()=>{
+    if(W)try{say('Taking your photo…');await new Promise(ok=>setTimeout(ok,40));const x=W.moment(matchMedia('(pointer:coarse)').matches?1800:2560);say('');return darkroom(d=>d.fromGame(x));}catch(e){console.warn(e);}
     const pic=await W?.photo();if(!pic){say('That didn’t work. Try again');return;}
     const file=new File([pic],'swft-snow-'+Date.now()+'.jpg',{type:'image/jpeg'});
     if(!desk&&navigator.canShare?.({files:[file]}))try{await navigator.share({files:[file]});return;}catch(e){if(e.name==='AbortError')return;}
@@ -1393,7 +1403,7 @@ function drawMe() {
   </details>${card('gear', 'Gear', icons.gear)}
   <dl class="facts">${facts.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl><div class="appRow"><a class="btn" href="#gear">Wardrobe</a><a class="btn" href="#rig">${S.sport === 'ski' ? 'My skis' : 'My board'}</a>${S.sport === 'ski' ? '<a class="btn" href="#setup">Ski setup</a>' : ''}</div>
   </details>${card('clips', 'My clips', 'M3 5h13v14H3zM16 10l6-4v12l-6-4')}
-  ${clipGrid(myClips()) || '<p class="soft">Open any trick to add a video or photo.</p>'}${CLOUD.projects.all().length ? `<h2>Projects</h2><ul class="projects">${CLOUD.projects.all().map(p => `<li><span><b translate="no">${esc(p.name || 'My line')}</b><small>${new Date(p.at).toLocaleDateString()}, ${(p.size / 1e6).toFixed(1)} MB</small></span><button data-project="${p.id}">Open</button><button data-unproject="${p.id}">Delete</button></li>`).join('')}</ul>` : ''}${ACCOUNT.user() ? `<label class="tick" style="margin-top:12px"><input type="checkbox" id="backup" ${S.backup ? 'checked' : ''}>Back up my clips</label><p class="soft">Backups are private and use your data plan. We remove hidden location details first. <span id="cloudState" role="status">${esc(CLOUD.status())}</span></p>${CLOUD.room() ? `<meter class="room" min="0" max="${CLOUD.room().total}" high="${CLOUD.room().total * .9}" value="${CLOUD.room().used}" aria-label="Space used in your account"></meter>` : ''}` : ''}</details>
+  ${clipGrid(myClips()) || '<p class="soft">Open any trick to add a video or photo.</p>'}<p><button data-darkroom>Edit a photo or video</button></p>${CLOUD.projects.all().length ? `<h2>Projects</h2><ul class="projects">${CLOUD.projects.all().map(p => `<li><span><b translate="no">${esc(p.name || 'My line')}</b><small>${new Date(p.at).toLocaleDateString()}, ${(p.size / 1e6).toFixed(1)} MB</small></span><button data-project="${p.id}">Open</button><button data-unproject="${p.id}">Delete</button></li>`).join('')}</ul>` : ''}${ACCOUNT.user() ? `<label class="tick" style="margin-top:12px"><input type="checkbox" id="backup" ${S.backup ? 'checked' : ''}>Back up my clips</label><p class="soft">Backups are private and use your data plan. We remove hidden location details first. <span id="cloudState" role="status">${esc(CLOUD.status())}</span></p>${CLOUD.room() ? `<meter class="room" min="0" max="${CLOUD.room().total}" high="${CLOUD.room().total * .9}" value="${CLOUD.room().used}" aria-label="Space used in your account"></meter>` : ''}` : ''}</details>
   </div>
   <div class="appRow"><a class="btn" href="#merch">Merch</a><a class="btn" href="#colors">Colors</a>${installed() ? '' : FULL.can ? '<button data-full>Full screen</button>' : '<button id="fullHow">Full screen</button>'}<button data-flags>Your flag</button><button data-langs>Language</button></div>
   ${ACCOUNT.section()}`;
@@ -1681,7 +1691,7 @@ async function clipSheet(id) {
   if (!c.away) { const d = await CLIPS.bytes(id).catch(() => null); if (!d) return; src = clipUrl = URL.createObjectURL(new Blob([d], { type: c.type })); }
   const r = CLOUD.find(id), me = ACCOUNT.user(), no = CLOUD.problem(id), when = c.at ? `, ${new Date(c.at).toLocaleDateString()}` : '';
   const share = !own ? SAFETY.clip(id) : r?.removed ? SAFETY.down(r) : me ? `<label class="tick"><input type="checkbox" id="showClip" data-id="${c.id}" ${(r ? r.shown : c.show) ? 'checked' : ''}>Show on my profile</label><p class="soft" id="showMsg" role="status">${no ? `This clip isn’t backed up: ${no}.` : r ? 'Backed up.' : c.show ? 'It shows once it has uploaded.' : 'Only on this phone.'}${me.public ? '' : ' Your profile is private, so nobody else can see it.'}</p>${PALS.tick(c, r)}<p class="soft" id="palNote" role="status"></p>` : '<p class="soft">Sign in on the Me tab to back up clips or show them on your profile.</p>';
-  openSheet(`${image ? `<img src="${src}" alt="${name}">` : `<video src="${src}" controls playsinline autoplay loop muted></video>`}<p class="msg" id="playMsg" role="alert"></p><h2>${name}</h2><p class="soft">${c.kind === 'landed' ? 'Landed' : 'Progress'}${when}</p>${share}<div class="row"><button data-shut class="main">Close</button>${own ? `<button data-del="${c.id}">Delete clip</button>` : ''}</div>`);
+  openSheet(`${image ? `<img src="${src}" alt="${name}">` : `<video src="${src}" controls playsinline autoplay loop muted></video>`}<p class="msg" id="playMsg" role="alert"></p><h2>${name}</h2><p class="soft">${c.kind === 'landed' ? 'Landed' : 'Progress'}${when}</p>${share}<div class="row"><button data-shut class="main">Close</button>${own && !c.away ? `<button data-retouch="${c.id}">Edit</button>` : ''}${own ? `<button data-del="${c.id}">Delete clip</button>` : ''}</div>`);
   sheet.querySelector('video,img').onerror = () => { const m = $('playMsg'); if (m) m.textContent = navigator.onLine ? 'This phone can’t play this clip.' : 'No connection. Try again when you have signal.'; };
 }
 
@@ -1698,6 +1708,7 @@ document.addEventListener('click', async e => {
   if (d.open) { shut(); location.hash = 't-' + d.open; }
   else if (d.project) openProject(b, d.over); else if (d.here) { shut(); watch(d.here); }
   else if (d.unproject) { if (d.sure) { try { await CLOUD.projects.remove(d.unproject); } catch { b.textContent = 'Couldn’t delete. Try with signal'; } } else { d.sure = 1; b.textContent = 'Tap again to delete'; } }
+  else if (d.darkroom !== undefined) darkroom(x => x.home()); else if (d.retouch) { const c = clips.find(c => c.id === d.retouch); sheet.querySelector('video')?.pause(); if (c) { shut(); darkroom(x => x.clip(c)); } }
   else if (d.back !== undefined) location.hash = 'tricks'; else if (d.edit !== undefined) editSheet(); else if (d.quick !== undefined) quickSheet(); else if (d.clip) clipSheet(d.clip);
   else if(d.step!==undefined) selectStep(+d.step);
   else if(d.skip) scrub(+d.skip,true);
