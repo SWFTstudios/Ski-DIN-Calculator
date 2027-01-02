@@ -283,6 +283,9 @@ export function makeDesk(ctx,out=ctx.destination){
   const HIT={
     // A snowmobile: the starter turns it over and it catches. Switched off, it coughs once and is still.
     sledStart(t,k){for(let i=0;i<4;i++)puff(t+i*.075,{sound:'pink',type:'bandpass',hz:330+40*i,q:2,gain:.7*k,rise:.01,fall:.05});for(const [d,g] of [[.34,.7],[.43,1],[.5,.8],[.56,.7]]){tone(t+d,{hz:96,end:52,gain:.6*k*g,fall:.05,type:'triangle'});puff(t+d,{sound:'pink',hz:900,gain:.9*k*g,fall:.05});}},
+    // A whistle through the fingers: up, and up again. And the beep of one that goes backwards.
+    whistle(t,k){for(const [d,a,b,f] of [[0,1750,2500,.13],[.2,1900,3100,.22]]){tone(t+d,{hz:a,end:b,gain:.3*k,fall:f});puff(t+d,{hz:b,gain:.1*k,fall:f});}},
+    sledBack(t,k){tone(t,{hz:1180,end:1180,gain:.1*k,fall:.14});},
     sledStop(t,k){for(const [d,g] of [[0,.9],[.1,.6],[.24,.35]]){tone(t+d,{hz:70-60*d,end:38,gain:.5*k*g,fall:.06,type:'triangle'});puff(t+d,{sound:'pink',hz:600,gain:.6*k*g,fall:.06});}},
     pop(t,k){tone(t,{hz:170,end:80,gain:.32*k,fall:.06});puff(t,{hz:2600,gain:.42*k,fall:.09,end:700});},
     land(t,k,s){

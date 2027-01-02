@@ -97,3 +97,30 @@ test('the engine is heard, louder with the gas, and your boots are not',()=>{
   const P=me(100,0), m=mix({...P,...on,foot:true},{soft:1});assert.ok(m.sled>.1);assert.equal(mix(P,{soft:1}).sled,0);
   for(const v of Object.values(m))assert.ok(typeof v!=='number'||Number.isFinite(v));
 });
+test('it goes backwards, also back up a hill it has its nose down',()=>{
+  const flat=go(()=>0,{gas:-1,secs:4});assert.ok(flat.p.sledV<-3.5&&flat.p.sledV>-5.5,String(flat.p.sledV));
+  for(const soft of [0,.9])assert.ok(go(slope(-20),{gas:-1,secs:5,soft}).p.s<-8,'up a slope of 20 degrees');
+  const l=go(()=>0,{gas:-1,steer:1,secs:4}).p;assert.ok(l.base+l.turn<-.5,'the bars work the other way round, as on a car');
+});
+// Somebody on foot who looks along `base`, and can't see what is behind them or far to the side.
+const caller=(s,x,base)=>{
+  const P=Object.assign(me(s,x),{foot:true,surface:'foot',base}), says=[], heard=[], sees=(a,b)=>{const u=(a-P.s)*Math.cos(base)+(b-P.x)*Math.sin(base), v=(b-P.x)*Math.cos(base)-(a-P.s)*Math.sin(base);return u>0&&Math.abs(v)<u*.9;};
+  const S=makeSleds({P,course:()=>course,where:()=>'copproam',hidden:(a,b)=>!sees(a,b),say:m=>says.push(m),heard:n=>heard.push(n)});S.step(1/60);return {P,S,says,heard,sees};
+};
+test('call one and it drives up to you from where you can’t see it',()=>{
+  let n=0, here=0, seed=11;const roll=()=>(seed=seed*16807%2147483647)/2147483647, E=course.edge, times=[];
+  while(n<40){
+    const s=E.s0+roll()*(E.s1-E.s0), x=E.x0+roll()*(E.x1-E.x0);if(!canPark(course,s,x))continue;n++;
+    const {P,S,sees}=caller(s,x,roll()*6.28);S.acts(P).find(o=>o.id==='sledCall').run();let t=0, was=null;
+    while(!S.mine&&t<30){S.step(1/60);t+=1/60;const q=S.comes;if(!q)continue;if(!was){assert.ok(!sees(q.s,q.x)&&Math.hypot(q.s-s,q.x-x)>=39,'starts out of sight');assert.deepEqual(S.acts(P),[]);}
+      else assert.ok(Math.hypot(q.s-was[0],q.x-was[1])<1,'it drives, it never jumps');was=[q.s,q.x];assert.ok(Math.abs(P.sledS-q.s)<1e-9,'your map knows where it is');}
+    assert.ok(S.mine,'it always ends up somewhere');if(Math.hypot(S.mine.s-s,S.mine.x-x)<11){here++;times.push(t);}assert.ok(Math.hypot(P.s-s,P.x-x)<1e-6,'nothing moves you');
+  }
+  assert.ok(here>=38,here+' of 40 got there');times.sort((a,b)=>a-b);assert.ok(times[20]<9,'soon enough: '+times[20]);
+});
+test('the one you left close by comes from where it stands, and one far off still comes',()=>{
+  const at=stands(course)[0], P0=caller(at.s,at.x+30,0), {P,S}=P0;S.call();for(let t=0;t<30&&!S.mine;t+=1/60)S.step(1/60);const left={...S.mine};
+  P.s+=14;P.x+=26;P.y=course.height(P.s,P.x);S.step(1/60);assert.equal(S.acts(P).find(o=>o.id==='sledCall')?.label,'Call your snowmobile');S.call();let first=null;
+  for(let t=0;t<30&&(!S.mine||!first);t+=1/60){S.step(1/60);first||=S.comes&&{s:S.comes.s,x:S.comes.x};}
+  assert.ok(Math.hypot(first.s-left.s,first.x-left.x)<1,'from where you left it');assert.ok(Math.hypot(S.mine.s-P.s,S.mine.x-P.x)<11);
+});

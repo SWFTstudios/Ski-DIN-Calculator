@@ -2,6 +2,7 @@
    here: the machine is drawn by sledview.js. docs/snowmobiles.md says how it plays and where the numbers come from.
    It is ridden by somebody on foot: `p.foot` stays true, and `p.sled` goes from 0 to 1 as you climb on. Everything else is plain numbers on the rider too,
    so friends and replays see it by themselves. Nothing in here steers for you. */
+import {send} from './sledcall.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, ease=t=>{t=clamp(t);return t*t*(3-2*t);}, wrap=a=>a-2*pi*Math.round(a/(2*pi)), follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
 /* sled: how far you are onto it, 1 is riding. sledV: speed along the machine, below zero backwards. sledSlip: speed sideways, to its left.
    sledGas and sledSteer: the thumb and the handlebars. sledP, sledR: nose up and left side up, in radians. sledAir: seconds off the snow.
@@ -12,6 +13,7 @@ export const SIZE={nose:1.45,tail:1.5,half:.56};
 export const REACH=2.9;               // metres from the middle of the machine to where you can get on
 /* A mountain sled: about 215 kg with fuel, a rider of 84 and their gear. 120 kW in the engine, of which the belt and the track leave a little over half. */
 export const MASS=310, POWER=66e3, G=9.81;
+export const BACK=4.6;                // m/s: as fast as it goes backwards
 export const PISTE=12.5;              // m/s. On groomed trails the throttle stops pulling here: this is a machine for off piste
 const THROW=8.6, DROP=11;             // m/s: into something solid, and down onto the snow, that takes you off it
 const TIP=.86;                        // radians: a side hill steeper than this rolls it over
@@ -54,11 +56,12 @@ export function drive(p,course,dt,{tell=()=>{},off=()=>{},edge=()=>{}}={}){
       a+=pull;
     }
     const res=drag(deep,Math.abs(v))*press+(gas<-.04?(v>.25?mix(7.2,6,deep)*-gas:0):gas<.04?mix(1.5,2.2,deep):0);
-    if(gas<-.04&&v<=.25)a-=2.6*-gas*(v>-2.4?1:0);
+    // Backwards: gently on the flat, and with all the track can do where it has to climb back up what it came down.
+    if(gas<-.04&&v<=.25)a-=Math.min(grip(deep,Math.abs(v))*press,3.2+G*Math.max(0,-Math.sin(steep)))*-gas*clamp((v+BACK)/.8);
     // Friction never moves it: it slows it down, and holds it still on anything you could stand on.
     let to=v+a*dt;const stop=res*dt;
     if(gas>-.04||v>.25)to=Math.abs(gas)<.04&&Math.abs(v)<.35&&Math.abs(g.along)<.62?0:Math.abs(to)<stop?0:to-Math.sign(to)*stop;
-    p.sledV=clamp(to,-4,42);
+    p.sledV=clamp(to,-6,42);
     // Across a hill it slides down sideways as soon as the snow can't hold it. Leaning into the hill and gas both help, as on a real one.
     const pullS=-G*Math.sin(side), hold=mix(5.6,6.3,deep)*press*dt;let slip=p.sledSlip+pullS*dt;slip=Math.abs(slip)<hold?0:slip-Math.sign(slip)*hold;p.sledSlip=clamp(slip,-9,9);
     if(Math.abs(side)>TIP&&Math.abs(v)>1.5){off(Math.abs(v),4,Math.sign(-side)||1,'It rolled over');return;}
@@ -166,13 +169,13 @@ export function makeSleds({P,course,where=()=>'',able=()=>true,say=()=>{},afoot=
   try{const all=JSON.parse(store?.getItem(SAVED)||'{}');for(const run in all){const o=all[run];if(num(o?.s)&&num(o?.x)&&num(o?.w))book[run]={s:o.s,x:o.x,w:o.w};}}catch{}
   const save=()=>{if(mine)book[where()]={s:+mine.s.toFixed(2),x:+mine.x.toFixed(2),w:+mine.w.toFixed(3)};else delete book[where()];try{store?.setItem(SAVED,JSON.stringify(book));}catch{}};
   const park=o=>{mine=o;save();}, dist=o=>Math.hypot(o.s-P.s,o.x-P.x), here=()=>wrap((P.base||0)+P.turn);
-  let wasAt='';
-  function visit(){const c=course();if(was===c)return;const left=wasAt;was=c;wasAt=where();if(P.sled>0){if(left)delete book[left];return;}if(riding&&last&&left){book[left]={...last};riding=false;move=last=null;}due=0;from=null;const o=c?.open&&book[where()];mine=o&&canPark(c,o.s,o.x)?{...o}:null;}
+  let wasAt='', comes=null, called=false, beep=0;
+  function visit(){const c=course();if(was===c)return;const left=wasAt;was=c;wasAt=where();if(P.sled>0){if(left)delete book[left];return;}if(riding&&last&&left){book[left]={...last};riding=false;move=last=null;}due=0;from=null;called=false;comes?.stop();comes=null;const o=c?.open&&book[where()];mine=o&&canPark(c,o.s,o.x)?{...o}:null;}
   const spare=()=>{const c=course();if(!c?.open)return [];return stands(c).filter(o=>!(o===from&&(riding?dist(o)<60:mine&&Math.hypot(mine.s-o.s,mine.x-o.x)<60)));};
   const near=(far=REACH)=>{let best=null, least=far;for(const o of [...mine&&!riding?[mine]:[],...spare()]){const d=dist(o);if(d<least&&Math.abs(course().height(o.s,o.x)-P.y)<2){least=d;best=o;}}return best;};
   const calm=()=>!P.tumble&&!P.fix&&!P.hang&&!P.item&&!(P.seat>0)&&!P.seated&&!P.crawling&&!(P.fly>0)&&!P.act&&!P.hop&&(P.foot?true:P.surface==='snow'&&P.v<1.2&&!P.rail&&!P.pipe);
   function on(o=near()){
-    if(!o||move||P.sled>0||!able()||!calm())return false;
+    if(!o||move||comes||P.sled>0||!able()||!calm())return false;
     if(!P.foot)afoot();from=o===mine?from:o;if(o!==mine){mine=null;save();}
     Object.assign(P,{sledV:0,sledSlip:0,sledGas:0,sledSteer:0,sledAir:0,sledLean:0,sledY:null,sledTipV:0,sledTold:0,sledDug:0,vy:0,v:0,haul:false,pockets:false,jog:false,run:false,spade:0,spadeK:0,gest:0,gestT:0});
     move={t:0,to:{...o},s:P.s,x:P.x,turn:P.turn,up:true};P.sled=1e-3;riding=true;last={...o};heard('sledStart');return true;
@@ -186,17 +189,27 @@ export function makeSleds({P,course,where=()=>'',able=()=>true,say=()=>{},afoot=
     const lies=down==null?w:down+(wrap(w-down)<0?-1:1)*1.2;P.kit={s:lay.s,x:lay.x,turn:wrap(lies-(P.base||0)),heading:0};
     move={t:0,s:P.s,x:P.x,to:at,turn:P.turn,up:false};heard('sledStop');return true;
   }
+  /* It sets off from where you can't see it, or from where you left it, and comes to you. Only where there is no way for it does it turn up behind you. */
   function bring(){
-    const c=course(), back=(P.base||0)+(P.view||0)+pi;let best=null;
-    for(const far of [3.4,5,7,9.5])for(let i=0;i<12&&!best;i++){const a=back+(i%2?1:-1)*Math.ceil(i/2)*pi/6, s=P.s+far*Math.cos(a), x=P.x+far*Math.sin(a);if(canPark(c,s,x)&&(far>4||hidden(s,x)))best={s,x,w:wrap((P.base||0)+(P.view||0))};}
-    if(!best){say('No room for a snowmobile here. Try a flatter, more open spot',2.6);return;}
+    const c=course(), fits=(s,x)=>canPark(c,s,x);comes=send({course:c,who:P,engine:{drive,fresh:SLED,turning},fits,hidden,from:mine});
+    if(comes){mine=null;from=null;heard('sledStart');return;}
+    const back=(P.base||0)+(P.view||0)+pi;let best=null;
+    for(const far of [3.4,5,7,9.5])for(let i=0;i<12&&!best;i++){const a=back+(i%2?1:-1)*Math.ceil(i/2)*pi/6, s=P.s+far*Math.cos(a), x=P.x+far*Math.sin(a);if(fits(s,x)&&(far>4||hidden(s,x)))best={s,x,w:wrap((P.base||0)+(P.view||0))};}
+    if(!best){called=false;say('No room for a snowmobile here. Try a flatter, more open spot',2.6);return;}
     from=null;park(best);heard('sledStart');say('Snowmobile ready',2);
+  }
+  // On its way. If it can't get through it waits where it got to, and you see it on the map.
+  function coming(dt){
+    const q=comes.p, how=able()?comes.step(dt,P,P.others||[]):comes.stop();if(how==='comes')return;
+    comes=null;park({s:q.s,x:q.x,w:wrap(q.base+q.turn)});if(how==='here'){heard('sledStop');say('Snowmobile ready',2);}else if(dist(mine)>12)say('Your snowmobile couldn’t get through. It’s on your map',3);
   }
   return {on,off,near,
     get riding(){return riding;},get mine(){return riding?null:mine;},
+    // The one on its way to you, as a rider's numbers.
+    get comes(){return comes?.p||null;},
     // The ones by the lifts that nobody has taken.
     ready(){return course()?.open?spare():[];},
-    call(){if(due||riding||!able())return;if(!canRideHere())return say('Snowmobiles can’t come here',2);due=2.4;say('Snowmobile on its way',2.2);},
+    call(){if(due||comes||riding||!able())return;if(!canRideHere())return say('Snowmobiles can’t come here',2);due=.7;called=true;heard('whistle');say('Snowmobile on its way',2.2);},
     /* Every frame, right after the walk. */
     step(dt){
       if(!(dt>0))return;visit();
@@ -207,16 +220,20 @@ export function makeSleds({P,course,where=()=>'',able=()=>true,say=()=>{},afoot=
         P.y=c.height(P.s,P.x);P.v=0;
         if(move.t>=1){const up=move.up;move=null;if(up){P.sled=1;say(P.board?'Board strapped on':'Skis strapped on',1.8);}else{P.sled=0;P.sledP=P.sledR=P.sledLean=0;P.v=0;}}
       }else if(riding){last={s:P.s,x:P.x,w:here()};if(!able()&&!(P.sledAir>0)){P.sledV=0;off();}}
-      if(due&&(due-=dt)<=0){due=0;if(able()&&!riding)bring();}
-      const o=riding?move?.up?move.to:null:mine;P.sledS=o?o.s:0;P.sledX=o?o.x:0;P.sledW=o?o.w:0;
+      if(due&&(due-=dt)<=0){due=0;if(able()&&!riding)bring();else called=false;}
+      if(comes)coming(dt);
+      // Your crew's come too, and they wait on them until you ride off on yours, or go on without it.
+      if(called&&(riding||!comes&&!due&&(!mine||dist(mine)>40||P.v>4)))called=false;P.sledCall=called;
+      if(P.sled>=1&&P.sledGas<-.2&&P.sledV<-.4){if((beep-=dt)<=0){beep=1;heard('sledBack');}}else beep=Math.min(beep,.25);
+      const q=comes?.p, o=q?{s:q.s,x:q.x,w:q.base+q.turn}:riding?move?.up?move.to:null:mine;P.sledS=o?o.s:0;P.sledX=o?o.x:0;P.sledW=o?o.w:0;
     },
     /* The buttons: getting off is the only one while you ride. */
     acts(p){
       if(!course()?.open)return [];
       if(p.sled>0)return p.sled>=1&&Math.abs(p.sledV)<1.6&&!(p.sledAir>0)?[{id:'sled',label:'Get off',icon:'stand',rank:9,run:off}]:[];
-      if(!able()||!calm()||due)return [];
+      if(!able()||!calm()||due||comes)return [];
       if(near())return [{id:'sled',label:'Ride the snowmobile',icon:'sled',rank:p.haul?5.2:2.9,run:()=>on()}];
-      return canRideHere()&&!near(30)?[{id:'sledCall',label:'Call a snowmobile',icon:'sled',rank:1.7,run:()=>this.call()}]:[];
+      return canRideHere()&&!near(9)?[{id:'sledCall',label:mine?'Call your snowmobile':'Call a snowmobile',icon:'sled',rank:1.7,run:()=>this.call()}]:[];
     }};
   function canRideHere(){const c=course();return !c.busy?.(P.s,P.x);}
 }

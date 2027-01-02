@@ -44,7 +44,8 @@ const KEYS={
       nose:[{push:'Stay up',left:'Butter',brake:'Ease off',right:'Butter'},'Pop out',[]],
       rail:[{push:'Nose press',left:'Balance',brake:'Tail press',right:'Balance'},'Pop off',[]],
       foot:[{rodeoL:'Sit',push:'Walk',rodeoR:'Jump',left:'Left',brake:'Back',right:'Right'},'',[['hands','Hands'],['wave','Wave'],['ball','Snowball'],['tweak','Run'],['help','All keys']]],
-      sled:[{push:'Gas',left:'Steer',brake:'Brake',right:'Steer'},'',[['bindings','Get off'],['camera','Camera'],['help','All keys']]]
+      sled:[{push:'Gas',left:'Steer',brake:'Brake',right:'Steer'},'',[['bindings','Get off'],['camera','Camera'],['help','All keys']]],
+      sledBack:[{push:'Gas',left:'Steer',brake:'Reverse',right:'Steer'},'',[['bindings','Get off'],['camera','Camera'],['help','All keys']]]
     })[state];
     return {cells:six.map(a=>[a,n[a],cells[a]||'']),bar:bar&&n.pop?['pop',n.pop,bar]:null,rows:rows.map(([a,t])=>[a,a in n?n[a]:a,t]).filter(([,k])=>k)};
   },
