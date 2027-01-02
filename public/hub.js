@@ -1009,6 +1009,8 @@ const HOW=[
 ];
 // iPhone browsers can't hide their bars for a game. A game on the Home Screen opens without them.
 const installed=()=>matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches||navigator.standalone===true;
+// The first time the game opens as an app is added to a daily sum (src/tally.js). Nothing says who.
+if((matchMedia('(display-mode:standalone)').matches||navigator.standalone===true)&&!window.STEEZ_APP)try{if(!localStorage.getItem('steez-kept')){localStorage.setItem('steez-kept','1');const a=navigator.userAgent,t=navigator.maxTouchPoints>1;fetch('/api/tally',{method:'POST',keepalive:true,body:JSON.stringify({name:'kept',device:/iP(hone|od|ad)/.test(a)||/Macintosh/.test(a)&&t?'ios':/Android/.test(a)?'android':/Macintosh/.test(a)?'mac':/Windows/.test(a)?'windows':'other'})}).catch(()=>{});}}catch{}
 /* Where to ride: the cards and maps of picker.js. Picking a spot fetches that ground if need be, and drops you in. */
 let PICK=null, pickWait=null;
 const pickRide=async({run,s,x,map,spot,name,top,lane})=>{

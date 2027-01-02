@@ -77,6 +77,7 @@ import rideHud from '../public/ridehud.js';
 import bar from '../public/bar.js';
 import statsJs from '../public/stats.js';
 import stats from './stats.js';
+import tally from './tally.js';
 import keysCss from '../public/keys.css';
 import menuCss from '../public/menu.css';
 import keys from '../public/keys.js';
@@ -134,6 +135,7 @@ import homeJump from '../public/homejump.js';
 import homeCoach from '../public/homecoach.js';
 import homeSame from '../public/homesame.js';
 import homeDrop from '../public/homedrop.js';
+import homeApp from '../public/homeapp.js';
 import homeFlight from '../public/homeflight.js';
 import trainPage from '../public/train.html';
 import trainJs from '../public/train.js';
@@ -532,7 +534,7 @@ const FILES = {
   '/entry.js': [entryJs, JS], '/shared.html': [sharedPage, HTML], '/parent.html': [parentPage, HTML], '/parent.js': [parentJs, JS],
   '/library': [libraryPage, HTML], '/library.html': [libraryPage, HTML], '/library.js': [libraryJs, JS], '/libfind.js': [libFind, JS], '/library.css': [libraryCss, CSS], '/movelist.js': [moveList, JS],
   '/showroom.js': [showroomJs, JS], '/teach.js': [teachJs, JS], '/teach.css': [teachCss, CSS], '/trickmoves.js': [trickMoves, JS], '/trickcoach.js': [trickCoach, JS],
-  '/': [home, HTML], '/home.css': [homeCss, CSS], '/home.js': [homeJs, JS], '/homedata.js': [homeData, JS], '/homejump.js': [homeJump, JS], '/homecoach.js': [homeCoach, JS], '/homeflight.js': [homeFlight, JS], '/homedrop.js': [homeDrop, JS], '/homesame.js': [homeSame, JS], '/train.html': [trainPage, HTML], '/train.js': [trainJs, JS], '/play': [index, HTML], '/demo': [index, HTML], '/demo.js': [demoJs, JS], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
+  '/': [home, HTML], '/home.css': [homeCss, CSS], '/home.js': [homeJs, JS], '/homedata.js': [homeData, JS], '/homeapp.js': [homeApp, JS], '/homejump.js': [homeJump, JS], '/homecoach.js': [homeCoach, JS], '/homeflight.js': [homeFlight, JS], '/homedrop.js': [homeDrop, JS], '/homesame.js': [homeSame, JS], '/train.html': [trainPage, HTML], '/train.js': [trainJs, JS], '/play': [index, HTML], '/demo': [index, HTML], '/demo.js': [demoJs, JS], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
   '/story.js': [storyJs, JS], '/storyui.js': [storyUi, JS], '/story.css': [storyCss, CSS], '/ink.js': [inkJs, JS], '/ink.css': [inkCss, CSS],
   '/loading.js': [loadingJs, JS], '/loading.css': [loadingCss, CSS], '/art/load-film.webp': [loadFilm, 'image/webp'], '/art/load-hollow.webp': [loadHollow, 'image/webp'], '/art/load-newyork.webp': [loadNewyork, 'image/webp'], '/art/load-rider.webp': [loadRider, 'image/webp'], '/art/load-foundry.webp': [loadFoundry, 'image/webp'], '/art/load-leviathan.webp': [loadLeviathan, 'image/webp'],
   '/calls.js': [callsJs, JS], '/clock.js': [clockJs, JS], '/clockui.js': [clockUi, JS], '/saves.js': [savesJs, JS], '/savesui.js': [savesUi, JS], '/favors.js': [favorsJs, JS], '/favorsui.js': [favorsUi, JS], '/closed.js': [closedJs, JS], '/patrol.js': [patrolJs, JS], '/news.js': [newsJs, JS], '/live.js': [liveJs, JS], '/art/news-patrol.webp': [newsPatrol, 'image/webp'], '/art/news-roam.webp': [newsRoam, 'image/webp'], '/art/news-people.webp': [newsPeople, 'image/webp'], '/art/news-hands.webp': [newsHands, 'image/webp'], '/art/news-live.webp': [newsLive, 'image/webp'], '/patrolui.js': [patrolUi, JS], '/patrolview.js': [patrolView, JS], '/patrol.css': [patrolCss, CSS], '/callsui.js': [callsUi, JS], '/voices.js': [voicesJs, JS], '/air.js': [airJs, JS], '/phonekit.js': [phoneKit, JS], '/phonesound.js': [phoneSound, JS], '/phonekit.css': [phoneKitCss, CSS], '/calls.css': [callsCss, CSS], '/wallet.js': [walletJs, JS], '/finds.js': [findsJs, JS], '/findsview.js': [findsView, JS], '/findsui.js': [findsUi, JS], '/finds.css': [findsCss, CSS], '/chimes.js': [chimesJs, JS],
@@ -608,6 +610,7 @@ export default {
     const at = new URL(req.url).pathname;
     if (at === '/api/kiosk') return line(req);
     if (at === '/api/stats') return stats(req, env);
+    if (at === '/api/tally') return tally(req, env);
     if (at === '/api/live' || at === '/updates.json') {
       const all = versions(updatesText, sw, env.LIVE?.timestamp);
       return at === '/api/live' ? live(all, new URL(req.url).searchParams.get('v')) : Response.json(all, { headers: { 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' } });
