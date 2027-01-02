@@ -214,7 +214,7 @@ export function ownRun(run){
   // The street has its crowd, and nobody stands in or behind a wall ride at the edge.
   const walls=h.street?features.filter(f=>f.kind==='wall'):[];let crowd=null;
   const dress=()=>crowd||=dressing({length:h.length,width:h.width,finish:h.finish,rows:3,packed:.7,stepped:true,edge:(s,side)=>walls.some(f=>f.x*side>h.width/2-5&&s>f.s-1.6&&s<f.s+f.long+1)?null:h.width/2});
-  const out={name,own:true,credit:`A park built in STEEZ! on the ${h.name.toLowerCase()}. Made-up ground.`,length:h.length,finish:h.finish,roughness:.3,ramp:RAMP,
+  const out={name,own:true,credit:`A park built in SWFT SNOW on the ${h.name.toLowerCase()}. Made-up ground.`,length:h.length,finish:h.finish,roughness:.3,ramp:RAMP,
     grade:stretch(h.grade,grade,()=>17.5),width:h.street?[[0,h.width],[h.length,h.width]]:stretch(width,wide,p=>p.wide),features,
     decor:h.street?{street:true,get dress(){return dress();},title:name.toUpperCase().slice(0,18),lodge:'',signs:[],guns:[],nets:[]}:{firstLight:true,title:name.toUpperCase().slice(0,18),lodge:'BASE LODGE',signs:[[24,15,name.toUpperCase().slice(0,18),h.name,'#1f7a43'],[h.finish-28,19,'TO THE LODGE','Slow zone ahead','#1f7a43']],guns:[60,Math.round(h.finish*.4),Math.round(h.finish*.75)],nets:[]}};
   if(made.size>12)made.delete(made.keys().next().value);made.set(run,out);return out;

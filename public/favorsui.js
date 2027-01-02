@@ -97,7 +97,7 @@ export function makeFavors(app){
     timer(el,()=>{el.onclick=null;over(good,where==='tv'?28:45);});
   }
   function lift(el,over){
-    const day=DAYS[Math.floor(now()/1440)%7], place=app.placeName?.()||'Steez Mountain';let good=0, t=null;
+    const day=DAYS[Math.floor(now()/1440)%7], place=app.placeName?.()||'SWFT Mountain';let good=0, t=null;
     el.innerHTML=`<i class="left"></i><p class="rule">Today is <b>${day}</b> at <b>${esc(place)}</b>. A season pass is good on any day.</p><div class="ticket pass" aria-live="polite"></div><div class="two"><button class="main" data-ok="1">Let them on</button><button data-ok="0">Send them back</button></div><p class="count"></p>`;
     const slip=el.querySelector('.ticket'), count=el.querySelector('.count'), next=()=>{t=ticket(day,place);slip.innerHTML=`<b>${esc(t.name)}</b><span>${esc(t.place)}</span><span>${t.day}</span>`;};next();count.textContent='Look at the place and the day.';
     el.onclick=e=>{const b=e.target.closest('[data-ok]');if(!b)return;const right=(b.dataset.ok==='1')===t.ok;good=Math.max(0,good+(right?1:-1));flash(slip,right);count.textContent=`${good} checked${right?'':'. '+(t.why?t.why+'. That one had to go back':'That one was good')}`;next();};
@@ -113,7 +113,7 @@ export function makeFavors(app){
     html(){
       state();const no=app.no(), hill=no?null:here(), o=c.on, list=o||!hill?[]:asking(c,hill,now()), L=LOCALS[hill?.id], part=c.far[hill?.id]||0;
       return `<p>Do somebody a favor and they’ll look after you: food, a few dollars, something to wear.</p>${o?`<section class="upNext"><p>${o.local?esc(LOCALS[o.hill].name):esc(o.me)} asked you</p><h3>${esc(title(o))}</h3><p>${esc(how(o))}</p><button class="main" data-up="${o.run}">Ride up there</button><button data-drop>Give it back</button></section>`:''}
-        ${list.length?`<h3>Somebody needs a hand</h3><ul class="asks">${list.map((o,i)=>`<li><b>${esc(o.me)}</b><p>${esc(words(o))}</p>${o.local?`<small>${esc(L.about)}</small>`:''}<button data-take="${i}">I’ll do it</button></li>`).join('')}</ul>`:o?'':`<p class="soft">${hill?'Nobody needs anything right now. Ride a bit, or ask around at the bottom.':'Nobody needs a hand here. Try one of the real mountains, or Steez Mountain.'}</p>`}
+        ${list.length?`<h3>Somebody needs a hand</h3><ul class="asks">${list.map((o,i)=>`<li><b>${esc(o.me)}</b><p>${esc(words(o))}</p>${o.local?`<small>${esc(L.about)}</small>`:''}<button data-take="${i}">I’ll do it</button></li>`).join('')}</ul>`:o?'':`<p class="soft">${hill?'Nobody needs anything right now. Ride a bit, or ask around at the bottom.':'Nobody needs a hand here. Try one of the real mountains, or SWFT Mountain.'}</p>`}
         ${L&&part?`<p class="soft">You have helped ${esc(L.name)} ${part>=3?'with everything':part===1?'once':'twice'}.</p>`:''}
         <h3>Earn a little</h3><ul class="asks">${Object.entries(JOBS).map(([k,j])=>`<li><b>${j.name}</b><p>${j.how} Up to ${bucks(j.most)}, and it takes ${HOURS} hours of the day.</p><button data-job="${k}" ${!no&&app.clock()&&free()?'':'disabled'}>${free()?'Help out':'They’re fine for now'}</button></li>`).join('')}</ul><p class="msg" role="alert">${esc(note)}</p>`;
     },

@@ -6,7 +6,7 @@ import {spawn} from '../public/freeride.js';
 import {featuresAhead,hazardAhead} from '../public/marks.js';
 import './fixtures/load-runs.mjs';
 const roam=makeCourse(RUNS.copproam), at=(o,v=12)=>({s:o.s,x:o.x,base:o.base||0,turn:0,v,surface:'snow'});
-test('Every jump and rail on Steez Mountain is announced at least two seconds before you reach it, and never once it is behind you',()=>{
+test('Every jump and rail on SWFT Mountain is announced at least two seconds before you reach it, and never once it is behind you',()=>{
   const c=makeCourse(RUNS.laps);
   for(const v of [5,12,20])for(const f of c.features){
     const found=s=>featuresAhead({course:c,p:{...spawn(c,s,f.x),v}},9);

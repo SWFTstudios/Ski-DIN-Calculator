@@ -31,8 +31,8 @@ export async function fileReport(env, viewer, uid, clip, b, now) {
 export async function notify(env, now, origin, world) { // at most one email an hour about reports and one every 12 hours about new worlds, with no details in it
   const { results } = await env.DB.prepare("SELECT email FROM users WHERE role = 'owner'").all(); if (!results.length) return;
   const r = await env.DB.prepare('INSERT INTO settings VALUES (?3, ?1) ON CONFLICT(key) DO UPDATE SET value = ?1 WHERE CAST(value AS INTEGER) < ?2').bind(String(now), now - (world ? 12 : 1) * 36e5, world ? 'notified_world' : 'notified').run(); if (!r.meta.changes) return;
-  const [subject, line, link] = world ? ['A new world is waiting on STEEZ!', 'A player sent a world for the gallery. It shows once you say yes.', 'Look at worlds'] : ['Something was reported on STEEZ!', 'There’s a new report to look at.', 'Open reports'];
-  for (const o of results) await env.EMAIL.send({ from: { email: env.MAIL_FROM, name: 'STEEZ!' }, to: o.email, subject, text: `${line}\n${origin}/review.html`, html: `<p>${line}</p><p><a href="${origin}/review.html">${link}</a></p>` }).catch(e => console.error('report email failed', e?.code || e?.name));
+  const [subject, line, link] = world ? ['A new world is waiting on SWFT SNOW', 'A player sent a world for the gallery. It shows once you say yes.', 'Look at worlds'] : ['Something was reported on SWFT SNOW', 'There’s a new report to look at.', 'Open reports'];
+  for (const o of results) await env.EMAIL.send({ from: { email: env.MAIL_FROM, name: 'SWFT SNOW' }, to: o.email, subject, text: `${line}\n${origin}/review.html`, html: `<p>${line}</p><p><a href="${origin}/review.html">${link}</a></p>` }).catch(e => console.error('report email failed', e?.code || e?.name));
 }
 
 // Someone whose clip or profile was taken down asks for another look.

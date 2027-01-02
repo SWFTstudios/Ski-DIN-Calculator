@@ -2,7 +2,7 @@
    Someone is only found through a link they sent. The server keeps the rules (src/pals.js, docs/friends.md). */
 const makePals = app => {
   const $ = id => document.getElementById(id), esc = app.esc, KEY = 'steez-pal', CODE = /^[a-hjkmnp-z2-9]{10}$/, OFF = 'No connection. Try again when you have signal.';
-  const CHEERS = { stoked: ['🙌', 'Stoked'], steezy: ['😎', 'Steezy'], gnarly: ['🤘', 'Gnarly'] };
+  const CHEERS = { stoked: ['🙌', 'Stoked'], steezy: ['😎', 'So smooth'], gnarly: ['🤘', 'Gnarly'] };
   const WHY = { slow: 'Too many tries. Wait a minute and try again.', missing: 'That link doesn’t work any more. Ask your friend for a new one.', self: 'That’s your own link. Send it to a friend.', held: 'Your profile is on hold, so you can’t add friends right now.', full: 'One of you has too many friends or questions waiting.', signed_out: 'You’ve been signed out. Sign in and try again.' };
   let me = '', list = null, clips = null, asked = null /* whose link you opened: {name, state} */, msg = '', bad = '';
   const user = () => app.user(), say = r => WHY[r.error] || 'Something went wrong. Try again.';

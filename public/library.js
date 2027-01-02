@@ -101,9 +101,9 @@ function wear(t){
   view.show?.off();view.show=makeShow(view.move,view.skin==='goggles'?'dressed':view.skin);view.goggles=goggles;view.coach=null;jumped=true;if(!goggles)$('eye').hidden=true;view.show.on();view.t=t;$('readout').textContent='';$('viewer').classList.toggle('day',goggles);$('readout').style.top=$('viewer').querySelector('header').getBoundingClientRect().bottom+10+'px';}
 function open(m,push=true){
   dropJob();saw(m);const fresh=!$('viewer').open;view.move=m;$('moveName').textContent=m.name;$('moveNote').textContent=m.note;{const real=realOf(m.id),a=$('moveReal');a.hidden=!real;if(real){a.href=real.url;$('moveBy').textContent=real.by;}}{const id=LEARN(m.id), a=$('moveLearn'), t=typeof TRICKS!=='undefined'&&TRICKS.all.find(t=>t.id===id);a.hidden=!t;if(t)a.href='/play#t-'+id;}view.yaw=angleOf(m);view.zoom=1;if(fresh)view.tilt=.2;
-  if(fresh)$('viewer').showModal();if(push)history.replaceState(null,'',location.pathname+location.search+'#'+m.id);document.title=m.name+' · STEEZ!';size();wear(0);playing(true);if(fresh)$('stage').focus({preventScroll:true});
+  if(fresh)$('viewer').showModal();if(push)history.replaceState(null,'',location.pathname+location.search+'#'+m.id);document.title=m.name+' · SWFT SNOW';size();wear(0);playing(true);if(fresh)$('stage').focus({preventScroll:true});
 }
-function shut(){fromOutside(view.show);$('eye').hidden=true;view.show?.off();view.show=null;history.replaceState(null,'',location.pathname+location.search);document.title='Motion library · STEEZ!';gl.setPixelRatio(1);cards.get(view.move?.id)?.li.querySelector('button').focus({preventScroll:true});}
+function shut(){fromOutside(view.show);$('eye').hidden=true;view.show?.off();view.show=null;history.replaceState(null,'',location.pathname+location.search);document.title='Motion library · SWFT SNOW';gl.setPixelRatio(1);cards.get(view.move?.id)?.li.querySelector('button').focus({preventScroll:true});}
 $('viewer').addEventListener('close',shut);$('close').addEventListener('click',()=>$('viewer').close());
 function size(){if(!$('viewer').open)return;const w=innerWidth,h=$('viewer').clientHeight||innerHeight;gl.setPixelRatio(Math.min(devicePixelRatio||1,2));gl.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
 addEventListener('resize',size);

@@ -23,7 +23,7 @@ const PROJECT = (() => {
       const T = LISTS[v.$list], p = start + v.at; if (!T || !Number.isInteger(v.at) || !Number.isInteger(v.n) || v.at < 0 || v.n < 0 || p + v.n * T.BYTES_PER_ELEMENT > b.length) bad(no);
       return new T(buf.slice(p, p + v.n * T.BYTES_PER_ELEMENT));
     }); } catch { bad(no); }
-    if (o?.v > VERSION) bad('This project was made in a newer STEEZ!. Reload the page and try again.');
+    if (o?.v > VERSION) bad('This project was made in a newer SWFT SNOW. Reload the page and try again.');
     if (!o?.take || typeof o.take !== 'object') bad(no); return o.take;
   }
   return { pack, unpack, TYPE: 'application/x-steez' };

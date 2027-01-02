@@ -1,3 +1,8 @@
 node_modules/
 .wrangler/
+app/www/
+app/desktop/dist/
+app/android/.gradle/
+app/android/**/build/
+app/ios/*.xcodeproj/
 .shop/

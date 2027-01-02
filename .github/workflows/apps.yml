@@ -1,0 +1,93 @@
+# Builds the Mac, Windows, iPhone and Android apps, starts each one and checks that the game works in it. See docs/apps.md.
+name: Apps
+on:
+  pull_request:
+    paths: ['app/**', '.github/workflows/apps.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  BUILD_NUMBER: ${{ github.run_number }}
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: macos-15, app: mac, run: 'dist/mac*/SWFT\ SNOW.app/Contents/MacOS/SWFT\ SNOW', file: SWFT-SNOW-mac.dmg }
+          - { on: windows-latest, app: windows, run: 'dist/win-unpacked/SWFT\ SNOW.exe', file: SWFT-SNOW-windows.exe }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 40
+    defaults: { run: { shell: bash, working-directory: app/desktop } }
+    env:
+      # A signature of our own making until there is an Apple certificate; Apple silicon refuses to open anything with none at all.
+      PLAIN: ${{ matrix.app == 'mac' && '-c.mac.identity=- -c.mac.hardenedRuntime=false' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: Try the game in the app
+        run: |
+          node ../build.mjs desktop --check
+          npx electron-builder --dir --publish never $PLAIN
+          STEEZ_TEST="$PWD/dist/check.png" ${{ matrix.run }} --enable-unsafe-swiftshader || { cat dist/check.png.txt; exit 1; }
+          cat dist/check.png.txt
+      - name: Make the download
+        run: |
+          rm -rf dist/mac* dist/win-unpacked
+          node ../build.mjs desktop
+          npx electron-builder --publish never $PLAIN
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with: { name: 'SWFT-SNOW-${{ matrix.app }}', path: 'app/desktop/dist/${{ matrix.file }}', retention-days: 14, compression-level: 0, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'check-${{ matrix.app }}', path: 'app/desktop/dist/check.png*', retention-days: 14 }
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14.3' }
+      - run: node app/build.mjs android --check && gradle -p app/android assembleDebug && mkdir out && cp app/android/app/build/outputs/apk/debug/app-debug.apk out/check.apk
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Try the game in the app
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          # "guest" draws 3D inside the test phone. The usual swiftshader_indirect crashes under the game.
+          emulator-options: -no-window -gpu guest -noaudio -no-boot-anim -no-snapshot
+          script: bash app/android/check.sh
+      - name: Make the download
+        run: node app/build.mjs android && gradle -p app/android assembleDebug && cp app/android/app/build/outputs/apk/debug/app-debug.apk out/SWFT-SNOW-android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: SWFT-SNOW-android, path: out/SWFT-SNOW-android.apk, retention-days: 14, compression-level: 0, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: check-android, path: 'out/check.*', retention-days: 14 }
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: brew install xcodegen && node app/build.mjs ios --check && cd app/ios && xcodegen
+      - run: xcodebuild -quiet -project app/ios/STEEZ.xcodeproj -scheme STEEZ -configuration Debug -sdk iphonesimulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Try the game in the app
+        run: bash app/ios/check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: check-iphone, path: 'out/check.*', retention-days: 14 }

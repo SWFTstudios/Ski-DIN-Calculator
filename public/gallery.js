@@ -106,7 +106,7 @@ export function makeGallery(app){
     add(run){const o=at(run), why=save({run,name:o.name,maker:o.maker,id:o.id});told=why||`${o.name} is in your library. It’s also on the mountain menu.`;}, forget(run){const o=at(run);forget(run);if(!mineOf(run))call(run,o.name);told=`${o.name} is out of your library.`;},
     keep(run){const o=at(run), big=run.startsWith('own2');told=(big?app.realm:app.park).keep({name:o.name,run})?`${o.name} is in ${big?'Build a world':'Build a park'} now. Change your copy as you like.`:'You have the most this device keeps. Remove one first.';},
     async send_(run){const o=at(run), url=o.live?`${location.origin}/play#meet-${o.id}`:location.origin+'/play'+(run.startsWith('own2')?worldHash:parkHash)(run,o.name);
-      if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:'STEEZ!',text:'Come ride this',url});}catch(e){if(e.name==='AbortError')return;}
+      if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:'SWFT SNOW',text:'Come ride this',url});}catch(e){if(e.name==='AbortError')return;}
       try{await navigator.clipboard.writeText(url);told='Link copied. Send it to a friend.';}catch{told=url;}},
     async sendYes(id){const p=[...app.realm.all(),...app.park.all()].find(p=>p.id===id);if(p&&await tell('POST','gallery',{run:p.run,name:p.name},'Sent. It shows here once we’ve looked at it.'))await load();},
     async backYes(id){if(await tell('DELETE','gallery/'+id,undefined,'It’s out. You still have your own copy.'))await load();},
