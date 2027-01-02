@@ -1,5 +1,5 @@
 /* The bright sounds of the made-up worlds: a pom-pom picked up, a ring, a wall coming down, points landing, and something hidden being found.
-   Written for STEEZ! and made in code like the rest of sound.js, which hands over its three tools: `tone`, `puff` and `bars`.
+   Written for SWFT SNOW and made in code like the rest of sound.js, which hands over its three tools: `tone`, `puff` and `bars`.
    They are all in one key, five notes that sound good in any order, so a fast string of poms is always a tune. On real mountains only the finds are heard, and `points`, which has a sound of its own. */
 const FIVE = [0, 2, 4, 7, 9], ROOT = 392; // G
 export const note = n => { const o = Math.floor(n / 5); return ROOT * 2 ** ((FIVE[n - o * 5] + 12 * o) / 12); };

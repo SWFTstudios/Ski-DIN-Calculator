@@ -114,7 +114,7 @@ export function makeContestView({scene}){
   function banners(title){
     const c=document.createElement('canvas'), W=384, H=128;c.width=W*PANELS;c.height=H;const g=c.getContext('2d');g.textAlign='center';g.textBaseline='middle';
     const face=(i,back,ink,text)=>{g.fillStyle=back;g.fillRect(i*W,0,W,H);g.fillStyle=ink;let z=84;do g.font=`italic 800 ${z}px "Barlow Condensed","Arial Narrow",sans-serif`;while(g.measureText(text).width>W-40&&(z-=4)>20);g.fillText(text,(i+.5)*W,H*.54);};
-    face(0,'#15191b','#ceff29','STEEZ!');face(1,'#f3f2ec','#15191b',title.toUpperCase());face(2,'#2b3138','#fff','');spray(g,'STEEZ','bubble',BIB_COLOURS.pink,2*W+14,10,W-28,H-26);face(3,'#ceff29','#15191b','STEEZ!');
+    face(0,'#15191b','#ceff29','SWFT SNOW');face(1,'#f3f2ec','#15191b',title.toUpperCase());face(2,'#2b3138','#fff','');spray(g,'SWFT','bubble',BIB_COLOURS.pink,2*W+14,10,W-28,H-26);face(3,'#ceff29','#15191b','SWFT SNOW');
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return new THREE.MeshLambertMaterial({map:t,side:THREE.DoubleSide});
   }
   function fence(list,course,ground,title,racing=false){

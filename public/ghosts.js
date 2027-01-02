@@ -65,7 +65,7 @@ const makeGhostBook = app => {
   }
   async function takeBack(s) { const r = await fetch('/api/ghost/' + s.id, { method: 'DELETE', headers: { 'x-ghost-key': s.key } }).catch(() => null); if (!r?.ok) throw Object.assign(new Error('That didn’t go through. Check your signal and try again.'), { known: true }); sent = sent.filter(o => o !== s); await GHOSTBOX.remove('sent', s.id).catch(() => {}); }
   async function pass(id) { // the phone's own share sheet needs a fresh tap, so this runs straight from a button
-    if (navigator.share && matchMedia('(pointer:coarse)').matches) try { return await navigator.share({ title: 'STEEZ!', text: 'Ride my line with my ghost', url: link(id) }); } catch (e) { if (e.name === 'AbortError') return; }
+    if (navigator.share && matchMedia('(pointer:coarse)').matches) try { return await navigator.share({ title: 'SWFT SNOW', text: 'Ride my line with my ghost', url: link(id) }); } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(link(id)); tell('Link copied. Send it to a friend.'); } catch { tell(link(id)); }
   }
 

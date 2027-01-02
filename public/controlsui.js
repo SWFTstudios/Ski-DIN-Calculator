@@ -272,7 +272,7 @@ const PAD_VIEW=(()=>{
         ${aim?.side===i?`<g transform="rotate(${Math.atan2(aim.y,aim.x)*180/Math.PI})"><path fill="var(--hot)" d="M9 -4H27V-13L44 0 27 13V4H9Z"/></g>`:''}
         <circle r="12" data-knob="${i}" fill="#f6fbff" stroke="#839398" stroke-width="3"/>
         <text x="${radio?(i?21:-21):0}" y="${radio?73:68}">${i?'RIGHT':'LEFT'}</text></g>`).join('')}
-      ${radio?'<rect x="138" y="123" width="84" height="40" rx="6" fill="#101719"/><text x="180" y="150">STEEZ!</text>':''}</svg></div>`;
+      ${radio?'<rect x="138" y="123" width="84" height="40" rx="6" fill="#101719"/><text x="180" y="148" style="font-size:12px">SWFT SNOW</text>':''}</svg></div>`;
   }
   function update(root,setup,pad){
     const svg=root.querySelector('.padArt');if(!svg)return;pad=tunePad(pad,setup.cal);

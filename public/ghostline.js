@@ -41,7 +41,7 @@ export function openLine(buffer){
   const b=new Uint8Array(buffer), words=b.length>8&&String.fromCharCode(...b.subarray(0,4))==='STG1'?new DataView(buffer).getUint32(4):0;
   if(!words||words>16384||8+words>b.length)bad();
   let h;try{h=JSON.parse(new TextDecoder().decode(b.subarray(8,8+words)));}catch{bad();}
-  if(h?.v>VERSION)throw known('This line was made in a newer STEEZ!. Reload the page and try again.');
+  if(h?.v>VERSION)throw known('This line was made in a newer SWFT SNOW. Reload the page and try again.');
   const {n,hz,cols,grabs}=h||{};
   if(!Number.isInteger(n)||n<2||n>MOST||hz!==HZ||!Array.isArray(cols)||cols.length>400||!Array.isArray(grabs))bad();
   const data=new Float32Array(n*N), ids=grabIds(h.sport==='board');let at=8+words;

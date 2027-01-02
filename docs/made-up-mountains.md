@@ -39,7 +39,7 @@ To change something, edit the plan in `leviathan.js` or `worlds.js` and run `nod
 ## Design rules: how to build a mountain that rides like an SSX 3 one
 
 Elombe asked for made-up mountains "like actual SSX3". These rules are what we took from how SSX 3 is put together, in our own words. We copy how it is
-built, never what it looks like: no names, course layouts, art or brands from it may appear in STEEZ!.
+built, never what it looks like: no names, course layouts, art or brands from it may appear in SWFT SNOW.
 
 What it does, and where that comes from:
 

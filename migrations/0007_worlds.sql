@@ -1,4 +1,4 @@
--- The gallery of worlds players built. A world is only text: `run` holds all of it (public/realm.js). 0006 belongs to STEEZ! Pro.
+-- The gallery of worlds players built. A world is only text: `run` holds all of it (public/realm.js). 0006 belongs to SWFT SNOW Pro.
 CREATE TABLE worlds (
   id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, run TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
   state INTEGER NOT NULL DEFAULT 0,   -- 0: waiting for the owner, 1: in the gallery, 2: refused or taken down, 3: hidden until the owner looks, 4: taken back by its builder with a report still open

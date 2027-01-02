@@ -1,6 +1,6 @@
 # The demo
 
-One mountain (Steez Mountain, where act one is set), act one of the story, the lessons, and a list of eight things to try. `public/demo.js` says what is in it, `demoTick` in `hub.js` looks at the ride, and `test/demo.test.mjs` checks it.
+One mountain (SWFT Mountain, where act one is set), act one of the story, the lessons, and a list of eight things to try. `public/demo.js` says what is in it, `demoTick` in `hub.js` looks at the ride, and `test/demo.test.mjs` checks it.
 
 ## When it is on
 

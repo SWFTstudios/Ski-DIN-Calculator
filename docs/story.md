@@ -1,6 +1,6 @@
 # Story
 
-You come to Steez Mountain for one shot, miss it, and find a crew. The whole outline, with where it ends, is Elombe's doc "Story outline and characters". `public/story.js` holds the story and has no graphics, `public/storyui.js` shows it, and `test/story.test.mjs` rides it.
+You come to SWFT Mountain for one shot, miss it, and find a crew. The whole outline, with where it ends, is Elombe's doc "Story outline and characters". `public/story.js` holds the story and has no graphics, `public/storyui.js` shows it, and `test/story.test.mjs` rides it.
 
 ## Skills
 

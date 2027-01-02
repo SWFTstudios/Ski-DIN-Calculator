@@ -33,7 +33,7 @@ await new Promise(ok=>server.listen(0,ok));
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 async function take(id){
   const o=SHOTS[id], c=await browser.newContext({viewport:big?{width:640,height:640}:{width:540,height:680},deviceScaleFactor:big?2:1});
-  await c.addInitScript(s=>{localStorage.setItem('laps-v1',s);localStorage.setItem('steez-news','2026-12-29');localStorage.setItem('steez-version','99999');},JSON.stringify({name:'Steez',ready:true,intro:true,run:o.run,kit:o.kit,time:o.time,cell:o.cell,crowd:o.town?'real':'off',graphics:'best'}));
+  await c.addInitScript(s=>{localStorage.setItem('laps-v1',s);localStorage.setItem('steez-news','2026-12-29');localStorage.setItem('steez-version','99999');},JSON.stringify({name:'Rider',ready:true,intro:true,run:o.run,kit:o.kit,time:o.time,cell:o.cell,crowd:o.town?'real':'off',graphics:'best'}));
   const p=await c.newPage();p.setDefaultTimeout(90000);
   await p.goto(`http://localhost:${server.address().port}/play#ride`);await p.waitForFunction(()=>window.lapsReady&&!/Loading/.test(document.getElementById('surface').textContent));await p.waitForTimeout(2500);
   await p.addStyleTag({content:'body *{visibility:hidden!important}#canvas{visibility:visible!important;filter:none!important}'});
@@ -41,7 +41,7 @@ async function take(id){
   await p.evaluate(o=>{window.aimShot=(cam,course,P,me)=>{const r=me.root.position;if(o.town){P.s=o.town;P.x=P.v=0;}
     const put=([s,x,y])=>o.town?[course.centre(s)+x,course.height(s,x)+y,s]:[r.x+x,r.y+y,r.z+s];
     cam.clearViewOffset();cam.position.set(...put(o.from));cam.fov=o.fov;cam.near=.05;cam.updateProjectionMatrix();cam.lookAt(...put(o.to));cam.updateMatrixWorld();};},o);
-  await p.waitForTimeout(o.town?16000:o.fly?600:2500);const file=at(big?`../public/art/load-${id}.webp`:`../public/relief/door-${id}-card.webp`).pathname, png=await p.screenshot();await c.close();
+  await p.waitForTimeout(o.town?16000:o.fly?600:9000);const file=at(big?`../public/art/load-${id}.webp`:`../public/relief/door-${id}-card.webp`).pathname, png=await p.screenshot();await c.close();
   const r=spawnSync('python3',['-c',"import sys;from PIL import Image;Image.open(sys.stdin.buffer).convert('RGB').save(sys.argv[1],quality=70,method=6)",file],{input:png});if(r.status)throw Error(String(r.stderr));console.log(id);
 }
 const list=process.argv.slice(2).length?process.argv.slice(2):Object.keys(SHOTS);

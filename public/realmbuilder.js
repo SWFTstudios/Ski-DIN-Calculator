@@ -231,7 +231,7 @@ export function makeRealmBuilder(app){
   /* ---------- your worlds, in the pause menu ---------- */
   const mine=run=>list.find(p=>p.run===run), link=p=>location.origin+'/play'+toHash(p.run,p.name);
   async function send(p){
-    if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:'STEEZ!',text:'Ride the world I built',url:link(p)});}catch(e){if(e.name==='AbortError')return;}
+    if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:'SWFT SNOW',text:'Ride the world I built',url:link(p)});}catch(e){if(e.name==='AbortError')return;}
     try{await navigator.clipboard.writeText(link(p));told='Link copied. Send it to a friend.';}catch{told=link(p);}
   }
   const row=p=>{const w=decode(p.run);return `<li class="rlItem">${thumb(w)}<div><b>${esc(p.name)}</b><span>${p.from?'Built by someone else · ':''}${THEMES[w.theme].name} · ${count(w)}</span></div><div class="row"><button data-park="ride" data-id="${p.id}" class="main">Ride</button><button data-park="edit" data-id="${p.id}">Edit</button><button data-park="send" data-id="${p.id}">Send link</button><button data-park="drop" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">${sure===p.id?'Really remove?':'Remove'}</button></div></li>`;};

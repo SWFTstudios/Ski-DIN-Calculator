@@ -1143,7 +1143,7 @@ function makeStudio(app){
       ${PROCUT.on(edit)?pick('Tune',[['in','With music'],['out','Without']],quietSave?'out':'in','Music in the video')+`<p class="soft" id="stTune">${tuneWords()}</p>`:''}
       ${pick('Frames',EDIT.RATES,fps,'Frames a second')}${pick('Shutter',EDIT.SHUTTERS,edit.shutter||'180','Motion blur')}
       <p class="soft">Natural blur looks like film. Fast saves sooner.</p>
-      ${app.pro?.marks()?'<p class="soft">Free films carry a small STEEZ! mark and a short end card. <button class="plain" data-pro>Save without the watermark</button></p>':''}
+      ${app.pro?.marks()?'<p class="soft">Free films carry a small SWFT SNOW mark and a short end card. <button class="plain" data-pro>Save without the watermark</button></p>':''}
       <div class="row"><button id="stGoSave" class="main">Save</button><button data-shut>Cancel</button></div></div>`);
     $('stGoSave').onclick=save;
     document.querySelector('.stAsk').addEventListener('click',e=>{

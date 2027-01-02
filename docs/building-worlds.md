@@ -40,7 +40,7 @@ Elombe chose on December 27, 2026 that every world waits for the owner's yes bef
 - The server only checks that a world is letters and digits. `decode` in the game refuses anything the builder couldn't have made, so such a world is never drawn.
 - `goodName` stops the obvious bad names. It can't catch everything, which is why the owner looks.
 - Builders are called something like "Frosty Marmot 23", worked out from their account. No email, name or profile is sent out.
-- Before publishing: `npx wrangler d1 migrations apply laps --remote`. Migration 0006 belongs to STEEZ! Pro.
+- Before publishing: `npx wrangler d1 migrations apply laps --remote`. Migration 0006 belongs to SWFT SNOW Pro.
 
 ## Library, hanging out and races
 
