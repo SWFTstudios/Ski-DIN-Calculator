@@ -3,7 +3,10 @@ const makeAccount = app => {
   const KEY = 'laps-sync', esc = app.esc, read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
   const keep = v => { try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch {} };
   // Whether Pro is on sale and whether this player has it, remembered so films come out right with no signal too.
-  const PAID = 'steez-pay', pays = () => { try { return JSON.parse(localStorage.getItem(PAID)) || {}; } catch { return {}; } }, note = r => { try { localStorage.setItem(PAID, JSON.stringify({ on: !!r.pay, pro: !!r.user?.pro })); } catch {} };
+  const PAID = 'steez-pay', pays = () => { try { return JSON.parse(localStorage.getItem(PAID)) || {}; } catch { return {}; } }, note = r => { try { localStorage.setItem(PAID, JSON.stringify({ on: !!r.pay, pro: !!r.user?.pro, sale: r.sale || null, game: !!r.user?.game })); } catch {} tell(); };
+  // Whether this player may open everything: anybody while the full game isn't for sale, else only those who have it. Says 'steez-full' when that changes.
+  const sale = () => pays().sale || null, full = () => { const p = pays(); return !p.sale || !!(me ? me.game : !known && p.game); };
+  let could = null; const tell = () => { const f = full(); if (could !== null && f !== could) setTimeout(() => document.dispatchEvent(new Event('steez-full'))); could = f; };
   const marks = () => { const p = pays(); return !!p.on && !(me ? me.pro : !known && p.pro); };
   let me = null, known = false, shared = false, state = '', timer = 0, busy = null, again = false, token = '', rid = '', email = '', wants = false /* came here to be a beta tester */;
   const call = async (method, path, body, more) => { const r = await fetch('/api/' + path, { method, credentials: 'same-origin', cache: 'no-store', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, ...more }); const j = await r.json().catch(() => ({})); return { ok: r.ok, status: r.status, ...j }; };
@@ -26,7 +29,7 @@ const makeAccount = app => {
   const changed = () => { if (me) { clearTimeout(timer); timer = setTimeout(flush, 1200); } };
 
   async function start(user) { // bring this device and the account together
-    const sync = read(), here = app.data(); me = user; known = true; let next;
+    const sync = read(), here = app.data(); me = user; known = true; tell(); let next;
     if (sync?.uid === user.id) next = SYNC.merge(sync.base, here, user.data || { p: {}, g: {} });
     else if (sync?.uid) next = user.data || app.blank(); // someone else's data was on this device: never mix the two
     else { next = SYNC.first(here, user.data); await app.claim('', user.id).catch(() => {}); }
@@ -53,8 +56,9 @@ const makeAccount = app => {
     if (!r.ok) { token = ''; return signIn(say(r)); } app.sheet(`<form data-acct="link"><h2>Ready to sign in?</h2><p>You’ll be signed in as <b>${esc(r.email)}</b>.</p><p class="msg" role="alert"></p><div class="row"><button class="main">Sign in</button><button type="button" data-back-home>Cancel</button></div></form>`); }
   const link = () => `${location.origin}/play#u-${me.handle}`;
   function section() {
-    if (!me) return `<h2>Account</h2><p class="soft">${known || !read()?.uid ? 'Save your progress and use it on any phone.' : 'You’re offline. Changes save to your account when you have signal.'}</p><button class="main" data-signin>Sign in with email</button>`;
-    return `${app.safety()}<h2>Account</h2><p class="soft">${esc(me.email)}<br><span id="syncState" role="status">${esc(state)}</span></p>${me.pro ? '<p><b>SWFT SNOW Pro</b><br><span class="soft">Your films save with no mark or end card.</span></p>' : marks() ? '<div class="row"><button data-pro>Get SWFT SNOW Pro</button></div>' : ''}
+    const store = ['ios', 'android'].includes(window.STEEZ_APP), game = !sale() ? '' : me?.game ? '<p><b>The full game is yours</b><br><span class="soft">Play it here, or <a href="/get.html" target="_blank">get it for your computer</a>.</span></p>' : store ? '' : '<div class="row"><button data-game>Get the full game</button></div>';
+    if (!me) return `${game}<h2>Account</h2><p class="soft">${known || !read()?.uid ? 'Save your progress and use it on any phone.' : 'You’re offline. Changes save to your account when you have signal.'}</p><button class="main" data-signin>Sign in with email</button>`;
+    return `${app.safety()}<h2>Account</h2><p class="soft">${esc(me.email)}<br><span id="syncState" role="status">${esc(state)}</span></p>${game}${me.pro ? '<p><b>SWFT SNOW Pro</b><br><span class="soft">Your films save with no mark or end card.</span></p>' : marks() && !store && !sale()?.pro ? '<div class="row"><button data-pro>Get SWFT SNOW Pro</button></div>' : ''}
     <form data-acct="profile" class="fix"><label class="lab">Username<input id="a-handle" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(me.handle || '')}"></label>
     <label class="tick"><input id="a-public" type="checkbox" ${me.public ? 'checked' : ''}>Let anyone with my link see my profile</label>
     <p class="soft">${me.public ? 'Your profile is public.' : 'Your profile is private.'} A public profile shows your name, tricks, attributes, skis and boots. Clips show only if you turn them on one by one. It never shows your email, height or weight.</p><p class="msg" role="status"></p><div class="row" style="flex-wrap:wrap"><button class="main">Save</button>${me.public && me.handle ? `<button type="button" data-share>Share my link</button><a href="#u-${esc(me.handle)}">See it</a>` : ''}</div></form>
@@ -79,15 +83,16 @@ const makeAccount = app => {
     if (d.signin !== undefined) signIn('', d.signin === 'again' && wants); else if (d.retryLink !== undefined) linkSheet(); else if (d.backHome !== undefined) { token = ''; app.close(); app.home(); }
     else if (d.share !== undefined) { try { if (navigator.share) await navigator.share({ title: 'My SWFT SNOW profile', url: link() }); else { await navigator.clipboard.writeText(link()); b.textContent = 'Link copied'; } } catch (x) { if (x.name !== 'AbortError') prompt('Copy your link', link()); } }
     else if (d.signout !== undefined) { b.disabled = true; msg.textContent = '';
-      try { await flush(); if (!me) return; if (!SYNC.same(read()?.base, app.data())) throw 0; const r = await call('POST', 'logout', {}); if (!r.ok) throw 0; me = null; keep(null); app.wipe(); if (location.pathname === '/play' && !location.hash) location.reload(); else { location.replace('/play'); if (location.pathname === '/play') location.reload(); }; }
+      try { await flush(); if (!me) return; if (!SYNC.same(read()?.base, app.data())) throw 0; const r = await call('POST', 'logout', {}); if (!r.ok) throw 0; me = null; tell(); keep(null); app.wipe(); if (location.pathname === '/play' && !location.hash) location.reload(); else { location.replace('/play'); if (location.pathname === '/play') location.reload(); }; }
       catch { b.disabled = false; msg.textContent = 'Some changes aren’t saved yet. Sign out when you have signal.'; } }
-    else if (d.deleteAccount !== undefined) { if (!d.sure) { d.sure = 1; b.textContent = 'Tap again to delete for good'; msg.textContent = 'This removes your account and public profile. Clips that aren’t on this phone will be gone. What’s on this phone stays here.'; return; }
+    else if (d.deleteAccount !== undefined) { if (!d.sure) { d.sure = 1; b.textContent = 'Tap again to delete for good'; msg.textContent = 'This removes your account and public profile. Clips that aren’t on this phone will be gone. What’s on this phone stays here.' + (sale() && me?.game ? ' The full game goes with your account, so you would lose that too.' : ''); return; }
       b.disabled = true; try { await busy; const r = await call('POST', 'delete', {}); if (!r.ok) throw 0; await app.claim(me.id, '').catch(() => {}); me = null; keep(null); app.redraw(); } catch { b.disabled = false; msg.textContent = 'That didn’t work, so your account is still there. ' + OFF; } }
   });
   // On or off the beta testers' list. Returns what to say when it didn't work.
   async function tester(on) { try { const r = await call('PUT', 'beta', { on }); if (r.ok) { me.beta = r.beta; return ''; } if (r.error === 'signed_out') me = null; return say(r); } catch { return OFF; } }
   document.addEventListener('change', async e => { const t = e.target; if (t.id !== 'a-tester') return; t.disabled = true; const on = t.checked, bad = await tester(on), msg = document.getElementById('testerMsg'); t.disabled = false; if (bad) t.checked = !on; if (msg) msg.textContent = bad || (on ? 'You’re on the list.' : 'You’re off the list.'); });
   addEventListener('online', () => me ? flush() : boot()); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (me) flush(true); } else if (me) call('GET', 'me').then(r => { if (r.ok) note(r); if (r.user) return start(r.user); if (r.ok) { me = null; app.redraw(); } }).catch(() => {}); });
-  const fresh = () => call('GET', 'me').then(r => { if (r.ok) note(r); if (r.user && me?.id === r.user.id) { me.pro = r.user.pro; app.redraw(); } }).catch(() => {});
-  return { tester, call, flush: () => flush(), user: () => me, marks, fresh, shared: () => shared /* the shared mountain is open (online.js) */, boot, changed, section, signIn, owner: () => me?.id || read()?.uid || '', linking: () => !!token || /^#signin=/.test(location.hash), profile: h => call('GET', 'u/' + encodeURIComponent(h)) };
+  const fresh = () => call('GET', 'me').then(r => { if (r.ok) note(r); if (r.user && me?.id === r.user.id) { me.pro = r.user.pro; me.game = r.user.game; tell(); app.redraw(); } }).catch(() => {});
+  addEventListener('focus', () => { if (me && !full()) fresh(); }); // back from paying in another window
+  return { tester, call, flush: () => flush(), user: () => me, marks, full, sale, fresh, shared: () => shared /* the shared mountain is open (online.js) */, boot, changed, section, signIn, owner: () => me?.id || read()?.uid || '', linking: () => !!token || /^#signin=/.test(location.hash), profile: h => call('GET', 'u/' + encodeURIComponent(h)) };
 };
