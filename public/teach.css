@@ -113,3 +113,17 @@ body.teaching:not(.reading) #v-trick{display:none}
 #v-trick .brand h1{min-width:0;flex:1 1 0}#v-trick .back{flex:none;white-space:nowrap}
 @media (max-width:699px){#tCard[data-is=steps]{max-height:calc(100svh - 346px)}}
 @media (min-width:700px) and (max-height:520px){#tBar #tRail{gap:0}}
+/* Shoulders over hips, from above. In POV the round buttons sit under it, and both keep to the side you are not looking at. */
+#tTwist[hidden]{display:none}
+#tSide{position:absolute;top:calc(162px + env(safe-area-inset-top,0px));right:8px;display:grid;gap:6px;width:112px}.flip #tSide{right:auto;left:8px}
+#tTwist{display:grid;justify-items:center;padding:6px 4px 7px;border-radius:12px;background:#131b1fd9;line-height:1.15;white-space:nowrap}
+#tTwist svg{width:92px;height:auto}#tTwist b{font:italic 800 20px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}#tTwist span{font-size:12px;font-weight:600;color:#d5dbde}
+#tTwist .gear{fill:#3b4950}#tTwist .hips{stroke:#9fadb5;stroke-width:9;stroke-linecap:round}#tTwist .sh path{stroke:#f3f2ec;stroke-width:6;stroke-linecap:round}#tTwist .hd{fill:#59d3ff;stroke:#131b1f;stroke-width:2}
+#tTwist .arc{fill:none;stroke:#ffc23d;stroke-width:4.5;stroke-linecap:round}#tTwist:is([data-is=W],[data-is=T]) b{color:#ffc23d}
+#tSide #tRail{display:grid;justify-items:end;gap:4px;margin:0}.flip #tSide #tRail{justify-items:start}#tBar #tSide #tRail button{width:44px;min-height:44px;padding:0;font-size:0}
+.pov:not(.gaming,.carded) #tEnd{padding-top:16px;background:linear-gradient(#131b1f00,#131b1f73 30%,#131b1f99)}.pov #tSay{text-shadow:0 0 4px #000,0 1px 3px #000}
+@media(min-width:700px){#tSide{top:calc(120px + env(safe-area-inset-top,0px));right:12px}}@media(max-height:519px){#tSide{top:60px}#tTwist svg{width:70px}}
+.reading #tSide{display:none}
+/* Through your own eyes only Steps and Read more stay, so the buttons never cover a hand or the words. */
+#tSide #tRail :is([data-tcard=feet],[data-tcard=grab],[data-tcard=think]){display:none!important}
+.pov #tTwist{padding:4px 2px 5px}.pov #tTwist svg{width:70px}

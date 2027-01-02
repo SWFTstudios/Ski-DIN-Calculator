@@ -43,10 +43,10 @@ const OWN={
 };
 const PARTS=['eyes','shoulders','legs','feet'];
 // Which list of joint cues (coach.js) goes with a moment.
-const JOINTS={line:'stand',load:'load',pop:'pop',spin:'spin',flip:'flip',air:'air',grab:'grab',spot:'air',land:'land',rline:'stand',on:'air',slide:'slide',swap:'slide',weight0:'slide',weight1:'slide',off:'air',change:'change',start:'arc',middle:'arc',finish:'arc'};
-const TARGET={line:'The lip',load:'The lip',pop:'Your landing',flip:'Your landing',air:'Your landing',grab:'Your landing',spot:'Your landing',land:'Down the run',rline:'End of the rail',on:'End of the rail',slide:'End of the rail',swap:'End of the rail',weight0:'End of the rail',weight1:'End of the rail',off:'Your landing',change:'Next turn',start:'Through the turn',middle:'Through the turn',finish:'Next turn'};
+const JOINTS={wind:'spin',throw:'spin',line:'stand',load:'load',pop:'pop',spin:'spin',flip:'flip',air:'air',grab:'grab',spot:'air',land:'land',rline:'stand',on:'air',slide:'slide',swap:'slide',weight0:'slide',weight1:'slide',off:'air',change:'change',start:'arc',middle:'arc',finish:'arc'};
+const TARGET={wind:'The lip',throw:'Your landing',line:'The lip',load:'The lip',pop:'Your landing',flip:'Your landing',air:'Your landing',grab:'Your landing',spot:'Your landing',land:'Down the run',rline:'End of the rail',on:'End of the rail',slide:'End of the rail',swap:'End of the rail',weight0:'End of the rail',weight1:'End of the rail',off:'Your landing',change:'Next turn',start:'Through the turn',middle:'Through the turn',finish:'Next turn'};
 // Which line of "In the game" (howto.js) belongs to a moment, best first.
-const CONTROL={line:['Approach'],rline:['Approach'],load:['Takeoff','Load up'],pop:['Takeoff'],on:['Rotation','Takeoff'],spin:['Rotation'],flip:['Rotation'],air:['Landing'],grab:['Grab'],spot:['Landing'],land:['Landing'],slide:['Slide'],swap:['Swap'],off:['Landing']};
+const CONTROL={line:['Approach'],rline:['Approach'],load:['Takeoff','Load up'],wind:['Takeoff'],throw:['Rotation','Takeoff'],pop:['Takeoff'],on:['Rotation','Takeoff'],spin:['Rotation'],flip:['Rotation'],air:['Landing'],grab:['Grab'],spot:['Landing'],land:['Landing'],slide:['Slide'],swap:['Swap'],off:['Landing']};
 
 const ownOf=(kind,m,board)=>kind==='wedge'?'wedge':kind==='stop'?board?'boardstop':'stop':kind==='slip'?'slip':kind==='leaf'?'leaf':kind==='switch'&&m.still?'skate':kind==='bumps'&&m.freq!==2?'absorb':kind==='butter'?m.spin?'butter':'press':kind==='short'?m.hop?'chop':'short':'';
 /* Weight on one end of a snowboard while it slides: -1 the tail, 1 the nose, 0 back to the middle. Our own advice. */
@@ -62,10 +62,33 @@ function pressed(steps,r,m){
     const [title,...t]=WEIGHT[w];return {id:'weight'+n,name:title,t:r.time[u.a]+(r.time[u.b]-r.time[u.a])*.7,first:'feet',tips:Object.fromEntries(PARTS.map((p,i)=>[p,[t[i]]])),look:old.look};}).filter(Boolean);
   return [...steps.filter(s=>s.id!=='slide'),...out];
 }
+/* The wind-up and the throw, as moments of their own. Where they are is read off the ride: takeoff.js keeps how far the chest is wound away from the
+   spin and when it lets go. Film and sources: docs/wind-up.md. Gives back the steps and the stretch of the ride that is worth slowing down for. */
+function windSteps(steps,r,lip,m){
+  let most=0, at=0;for(let i=0;i<r.n&&r.time[i]<lip;i++){const v=-r.num(i,'set')*r.num(i,'unwound'), a=abs(v);if(r.num(i,'unwound')<0&&a>most+.004){most=a;at=i;}}
+  const pop=steps.find(s=>s.id==='pop'), load=steps.find(s=>s.id==='load');if(!pop||!load)return {steps,wind:null};
+  if(most<.25){ // a straight flip has nothing to wind up: both arms go up together and take the chest with them
+    if(!m?.flip||m.spin||!steps.some(s=>s.id==='flip'))return {steps,wind:null};const back=m.flip<0;
+    return {wind:null,steps:[...steps,{id:'throw',name:'Throw',t:lip+.2,first:'shoulders',look:pop.look,tips:{eyes:[back?'Look out first, then back for the snow as you go over.':'Look out first, then tuck your chin.'],
+      shoulders:[back?'Swing both arms up together and lift your chest. Shoulders level, so you don’t twist.':'Both arms up together, then drive your chest over. Shoulders level, so you don’t twist.'],
+      legs:['Legs long from the pop. Hips go up before you turn over.'],feet:['Leave the lip with both feet at the same moment.']}}]};
+  }
+  const way=sign(r.num(at,'set')), {board,goofy}=r.word(at), lead=way>0?'left':'right', away=way>0?'right':'left', plain=steps.some(s=>s.id==='spin'), heel=way*(goofy?-1:1)*(cos(r.num(at,'yaw')-r.num(at,'turn'))<0?-1:1)>0, Lead=lead[0].toUpperCase()+lead.slice(1);
+  const wind={id:'wind',name:'Wind up',t:min(load.t-.12,lip-.3),first:'shoulders',look:load.look,tips:{eyes:['Eyes stay on the lip while your shoulders turn.'],
+    shoulders:[board?`Turn chest and arms to the ${away}, against the spin. Hips stay with the board.`:`Turn chest and arms to the ${away}, against the spin. ${Lead} hand reaches across, the other goes back.`,...(board?[]:['usc'])],
+    legs:['Knees soft, hips still. The twist is stored in your middle, like a spring.'],
+    feet:board?[`Stand on your ${heel?'heel':'toe'} edge and hold it right to the lip.`]:['Feet apart, both inside edges biting. That is what you turn from.','usc']}};
+  const go={id:'throw',name:'Throw',t:lip+.16,first:'shoulders',look:plain?null:pop.look,tips:{eyes:[plain?`Look over your ${lead} shoulder as it opens.`:'Head goes with your chest. Don’t throw it on its own.'],
+    shoulders:[`Throw your ${lead} arm and shoulder round to the ${lead}, open and high. The other arm follows across.`],
+    legs:['Legs long from the pop. Hips follow your shoulders a moment later.'],
+    feet:[board?'The edge lets go last. Then the board follows your hips.':'Skis leave the lip apart and come together as you turn.']}};
+  for(const s of steps){if(s.id==='line'){s.first='eyes';s.tips={...s.tips,shoulders:['Level and quiet, hands low in front. The wind-up comes later.']};}if(s.id==='spin')s.t=max(s.t,lip+.42);}
+  return {steps:[...steps,wind,go],wind:{way,lip,from:lip-.75,to:lip+.4}};
+}
 /* The moments of one ride. `m` is the trick's own motion (tricks.js); without it, as for a clip in the motion library, the ride itself decides. */
 export function lessonOf(ride,m=null,name=''){
   const r=reader(ride.tape), board=!!r.word(0).board, end=ride.length, own=m?ownOf(m.kind,m,board):'', off=i=>r.surface(i)!=='snow';
-  let steps=[], dir=1, kind='own';
+  let steps=[], dir=1, kind='own', wind=null;
   // Over bumps, the moments are where the legs really are shortest and then longest.
   // The longest time off the snow is the trick.
   let best=null;for(let i=1;i<r.n;i++)if(off(i)&&!off(i-1)){const a=i;let steel=false;while(i<r.n-1&&off(i)){steel||=r.surface(i)!=='air';i++;}if(!best||r.time[i]-r.time[a]>best.z-best.a)best={a:r.time[a],z:r.time[i],i:a,steel};}
@@ -75,6 +98,7 @@ export function lessonOf(ride,m=null,name=''){
     kind='trick';let hold=[1e9,0];for(let i=0;i<r.n;i++)if(r.holds.some(h=>r.num(i,h)>.5))hold=[min(hold[0],r.time[i]),r.time[i]];
     let turn=0;for(let i=max(1,r.at(best.a));i<=r.at(best.z);i++)turn+=wrap(r.num(i,'yaw')-r.num(i-1,'yaw'));dir=turn<0?-1:1;
     steps=trick(r,{name,off:best.a,land:best.z,best:(hold[0]+hold[1])/2||0}).steps;
+    if(!best.steel)({steps,wind}=windSteps(steps,r,best.a,m));
     if(m?.stand)steps=pressed(steps,r,m);
   }else{
     kind='turns';const list=turns(r,0,9), pick=list.length>1?list.slice(1,3):list; // one to each side, once the ride is under way
@@ -83,17 +107,17 @@ export function lessonOf(ride,m=null,name=''){
     steps=pick.flatMap((k,n)=>k.steps.map(s=>({...s,name:pick.length>1?`${/left/i.test(k.name)?'Left':'Right'} turn: ${s.name.toLowerCase()}`:s.name})));
     if(!steps.length)steps=[['line','Ready',.15],['middle','Ride',.6]].map(([id,n,at])=>({id,name:n,t:at*end,first:'eyes',tips:{eyes:['Look well ahead, not at your feet.'],shoulders:['Level and quiet.'],legs:['Soft at the ankles, knees and hips.'],feet:['Even on both feet.']},look:null}));
   }
-  for(const s of steps)if(['line','load','rline'].includes(s.id)&&cos(r.num(r.at(s.t),'yaw')-r.num(r.at(s.t),'turn'))<0)s.tips={...s.tips,eyes:[`You ride in backwards here, so look over one shoulder at ${s.id==='rline'?'the rail':'the lip'}.`]};
-  steps=steps.map(s=>({...s,joints:s.joints||JOINTS[s.id]||'stand',target:s.target||(s.look?TARGET[s.id]:s.id==='spin'?`Over your ${dir>0?'left':'right'} shoulder`:'Down the slope')})).sort((a,b)=>a.t-b.t);
+  for(const s of steps)if(['line','load','wind','rline'].includes(s.id)&&cos(r.num(r.at(s.t),'yaw')-r.num(r.at(s.t),'turn'))<0)s.tips={...s.tips,eyes:[`You ride in backwards here, so look over one shoulder at ${s.id==='rline'?'the rail':'the lip'}.`]};
+  steps=steps.map(s=>({...s,joints:s.joints||JOINTS[s.id]||'stand',target:s.target||(s.look?TARGET[s.id]:s.id==='spin'||s.id==='throw'?`Over your ${dir>0?'left':'right'} shoulder`:'Down the slope')})).sort((a,b)=>a.t-b.t);
   // Each moment gets the stretch of the ride around it, long enough to see the move into it and out of it.
   steps.forEach((s,i)=>{const a=steps[i-1], b=steps[i+1];s.from=max(0,min(a?(a.t+s.t)/2:0,s.t-.25));s.to=min(end,max(b?(b.t+s.t)/2:end,s.t+.25));if(!a)s.from=max(0,s.t-.9);if(!b)s.to=min(end,s.t+1);});
-  return {r,board,dir,kind,steps,end};
+  return {r,board,dir,kind,steps,end,wind};
 }
 export const stepAt=(l,t)=>{let k=0;l.steps.forEach((s,i)=>{if(t>=(l.steps[i-1]?(l.steps[i-1].t+s.t)/2:0))k=i;});return k;};
 /* Where to look at a moment: a spot on the snow, or over a shoulder until the landing comes round. */
 export function lookAt(l,t){
   const s=l.steps[stepAt(l,t)];if(s.id==='land'){const i=l.r.at(min(l.end,t));return {s:l.r.num(i,'s')+20,x:l.r.num(i,'x')*.5,y:null,target:s.target};} // it stays ahead of you as you ride away
-  if(s.look)return {...s.look,target:s.target};if(s.id==='spin')return {over:l.dir,target:s.target};
+  if(s.look)return {...s.look,target:s.target};if(s.id==='spin'||s.id==='throw')return {over:l.dir,target:s.target};
   const i=l.r.at(min(l.end,t));return {s:l.r.num(i,'s')+9,x:l.r.num(i,'x')*.4,y:null,target:s.target};
 }
 /* The trick as things to press: when each line of "In the game" starts on this ride. A line starts when the thumbs really do it. Lines without a control,

@@ -10,7 +10,7 @@ import {lessonOf,stepAt,lookAt,playRows,soles,soleWords,weightAt} from './trickc
 import {from} from './coachview.js';
 import {dial} from './rider.js';
 import {fetchCloth} from './tailor.js';
-import {scene,cam,LEFT,RIGHT,SIGHT,PRESS,rideOf,makeShow,frame,angleOf,farOf,makeMarks,footOf,tilts,spotOf,newEyes,throughGoggles,fromOutside,placeEye} from './showroom.js';
+import {scene,cam,LEFT,RIGHT,SIGHT,PRESS,rideOf,makeShow,frame,angleOf,farOf,makeMarks,footOf,tilts,spotOf,twistNow,newEyes,throughGoggles,fromOutside,placeEye} from './showroom.js';
 import {makeLens} from './views.js';
 import {advice,PARTS,reading} from './coach.js';
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -23,7 +23,7 @@ const RAIL={steps:['Steps','<path d="M9 6h11M9 12h11M9 18h11M4 5l1-.6V8M3.6 11h1
   more:['Read more','<path d="M5 6h14M5 12h14M5 18h9"/>']};
 const drawn=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const VIEWS=[['dressed','Rider','Any angle'],['goggles','POV','First person'],['body','Body','No jacket'],['joints','Joints','Angles']];
-const HOLD=1.3, SLOW=.35; // how long the picture stands still on the moment itself, and how slowly a single moment plays
+const HOLD=1.3, SLOW=.35, WOUND=.4; // how long the picture stands still on the moment itself, and how slowly a single moment plays, and the wind-up and throw inside the whole trick
 // "In the game": how long each control is shown, how fast the ride plays on, and the camera behind the rider, so left is left.
 const SHOW=1.7, EASY=.45, BEHIND=Math.PI-.45;
 
@@ -40,12 +40,12 @@ export function feetPicture(w,feet){
 
 export function makeTeach({world,school,thoughts=()=>[],care=()=>'',calm=false}){
   const $=id=>document.getElementById(id), stage=$('stage'), canvas=$('canvas'), lessons=new Map();
-  let L=null, show=null, marks=null, lens=null, seen=newEyes(), step=-1, t=0, playing=!calm, slow=false, skin='dressed', yaw=.8, tilt=.16, zoom=1, fit=1, room=null, held=0, was=0, mode='real', acts=[], actsFor='', circle=false, told=0, cut=true, ready=false, live=false, card='', wordy=false, near=0, endH=150;
+  let L=null, show=null, marks=null, lens=null, seen=newEyes(), step=-1, t=0, playing=!calm, slow=false, skin='dressed', yaw=.8, tilt=.16, zoom=1, fit=1, room=null, held=0, was=0, mode='real', acts=[], actsFor='', circle=false, told=0, cut=true, ready=false, live=false, card='', wordy=false, near=0, upper=0, endH=150;
   const bar=document.createElement('div');bar.id='tBar';bar.hidden=true;
   bar.innerHTML=`<div id="tTop"><button data-back aria-label="Back to all tricks">‹</button><button id="tName" data-tcard="care"><span><b>Trick tip</b></span><strong translate="no"></strong></button><button id="tBig">Bigger picture</button></div>
     <div id="tMode" role="group" aria-label="What to learn"><button data-tmode="real">In real life</button><button data-tmode="game">In the game</button></div>
     <div class="tSeg" role="group" aria-label="How to see it">${VIEWS.map(([k,n,about])=>`<button data-tskin="${k}"><b>${n}</b><small>${about}</small></button>`).join('')}</div>
-    <div id="tTags" aria-hidden="true"><span data-k="eyes"></span><span data-k="shoulders"></span></div><div id="tEye" hidden><i></i><b></b></div>
+    <div id="tTags" aria-hidden="true"><span data-k="eyes"></span><span data-k="shoulders"></span></div><div id="tSide"><div id="tTwist" role="img" hidden></div></div><div id="tEye" hidden><i></i><b></b></div>
     <div id="tEnd"><section id="tCard" aria-live="polite" hidden></section><div id="tRail" role="group" aria-label="Look closer">${Object.entries(RAIL).map(([k,[n,d]])=>`<button data-tcard="${k}"><i>${drawn(d)}</i>${n}</button>`).join('')}</div><p id="tSay"></p><div id="tTime"><div id="tTicks" aria-hidden="true"></div><input type="range" min="0" max="1000" value="0" aria-label="Moment in the trick"></div>
     <div class="tRow"><button data-tgo="-1" aria-label="Previous moment">‹</button><button id="tPlay"></button><button id="tSlow" aria-pressed="false">Slow</button><button id="tCircle" aria-pressed="false">Circle</button><button data-tgo="1" aria-label="Next moment">›</button></div><div id="tGame" hidden></div></div>`;
   stage.append(bar);const time=bar.querySelector('input');
@@ -157,40 +157,54 @@ export function makeTeach({world,school,thoughts=()=>[],care=()=>'',calm=false})
     if(playing){
       if(held>0)held-=dt;
       else if(gaming){t+=dt*EASY;const next=(s?[s]:acts).find(a=>a.t>before&&a.t<=t);if(next){t=next.t+1e-4;held=SHOW;}if(t>=hi){t=lo;cut=true;held=s&&s.t>lo?0:SHOW;}}
-      else{t+=dt*(slow||s&&!slowOff?SLOW:1);if(s&&before<s.t&&t>=s.t){t=s.t;held=HOLD;}if(t>=hi){t=lo;cut=true;}}
+      else{t+=dt*(slow||s&&!slowOff?SLOW:c.wind&&t>c.wind.from&&t<c.wind.to?WOUND:1);if(s&&before<s.t&&t>=s.t){t=s.t;held=HOLD;}if(t>=hi){t=lo;cut=true;}}
     }
     if(t<before||t-before>.3)cut=true;
     show.to(t);const goggles=skin==='goggles', w=canvas.clientWidth, h=canvas.clientHeight, aim=spotOf(show,lookAt(c,t));cam.aspect=w/h;
     const old=[gl.toneMapping,gl.toneMappingExposure,gl.shadowMap.enabled];gl.toneMapping=THREE.ACESFilmicToneMapping;gl.toneMappingExposure=1.15;gl.shadowMap.enabled=true;
     marks||=makeMarks();marks.group.visible=!goggles&&!gaming;
-    if(goggles){if(cut)seen=newEyes();const edge=throughGoggles(show,seen,cut?.5:Math.max(0,t-before),calm);(lens||=makeLens(gl))(scene,cam,0,[],dt,cut,{o:show.look,me:show.r,every:1,moving:playing,wet:null},null,null,0,edge);placeEye($('tEye'),cam,aim,lookAt(c,t).target,w,h,wordy?.33:(endH+70)/h-.06,Math.min(.72,1-2*((w>=700?48:112)+26)/h));}
+    if(goggles){if(cut)seen=newEyes();const edge=throughGoggles(show,seen,cut?.5:Math.max(0,t-before),calm);(lens||=makeLens(gl))(scene,cam,0,[],dt,cut,{o:show.look,me:show.r,every:1,moving:playing,wet:null},null,null,0,edge);const ex=placeEye($('tEye'),cam,aim,lookAt(c,t).target,w,h,wordy?.33:(endH+70)/h-.06,Math.min(.72,1-2*((w>=700?48:112)+26)/h));if(ex>.25)bar.classList.add('flip');else if(ex<0)bar.classList.remove('flip');}
     else{
       fromOutside(show);$('tEye').hidden=true;place(w,h,dt);
-      if(!gaming)marks.update(show,aim,soles(weightAt(c,t),tilts(show)),cam,near>.3||card==='steps'&&w<700?false:room);gl.render(scene,cam);if(!gaming)tags(lookAt(c,t).target);
+      if(!gaming)marks.update(show,aim,soles(weightAt(c,t),tilts(show)),cam,near>.3||upper>.3||card==='steps'&&w<700?false:room);gl.render(scene,cam);if(!gaming)tags(lookAt(c,t).target);
     }
-    $('tTags').hidden=gaming||goggles||wordy||card==='steps'&&w<700;[gl.toneMapping,gl.toneMappingExposure,gl.shadowMap.enabled]=old;cut=false;
+    twist(c);$('tTags').hidden=gaming||goggles||wordy||card==='steps'&&w<700;[gl.toneMapping,gl.toneMappingExposure,gl.shadowMap.enabled]=old;cut=false;
     if(document.activeElement!==time||playing)time.value=1000*t/c.end;
     const at=gaming?actAt(t):stepAt(c,t);if(step<0&&at!==was){was=at;words();}if(gaming)thumbs();
     const now=performance.now();if(!gaming&&now-told>120){told=now;numbers();}
   }
+  // For the wind-up and the throw the camera moves in on the shoulders and looks down on them a little. It moves out again for the turn.
+  const close=()=>{const w=L.coach.wind, s=L.coach.steps[step];return !w||inGame()||card||wordy?0:s?+['wind','throw'].includes(s.id):+(t>w.from&&t<w.to-.1);};
   // The rider as big as the room between the words above and below allows. On the Feet card the camera goes down to the feet.
-  const heels=new THREE.Vector3();
+  const heels=new THREE.Vector3(), chest=new THREE.Vector3();
   function place(w,h,dt){
-    near+=((card==='feet'?1:0)-near)*(cut||calm?1:1-Math.exp(-dt*7));const wide=w>=700, beside=inGame()&&h<520, top=wordy?0:beside?104:!wide?(inGame()?112:192):h<520?48:70, low=wordy||beside?0:endH, tallest=Math.max(120,h-top-low), aside=beside?480:wide&&card?Math.min(180,w*.2):0, big=farOf(L.move)/4.9;
-    const tall=(2.2*big*(1-near)+.95*near)*h/tallest, broad=(2.1*big*(1-near)+1.05*near)*h/(w-aside*(beside?1.05:1.4)), far=Math.max(tall,broad)/(2*Math.tan(cam.fov*Math.PI/360))*zoom, j=show.joints();
-    heels.set(...j[11]).add(new THREE.Vector3(...j[12])).multiplyScalar(.5);heels.y+=.08;heels.lerpVectors(show.centre,heels,near);
-    cam.setViewOffset(w,h,aside/2,h/2-(top+tallest/2),w,h);cam.updateProjectionMatrix();if(circle&&!on.size&&!card)yaw+=dt*.45;frame(show,yaw,tilt,far*fit,0,heels);cam.updateMatrixWorld();
+    near+=((card==='feet'?1:0)-near)*(cut||calm?1:1-Math.exp(-dt*7));upper+=(close()-upper)*(cut||calm?1:1-Math.exp(-dt*5));const snug=1-.42*upper, wide=w>=700, beside=inGame()&&h<520, top=wordy?0:beside?104:!wide?(inGame()?112:192):h<520?48:70, low=wordy||beside?0:endH, tallest=Math.max(120,h-top-low), aside=beside?480:wide&&card?Math.min(180,w*.2):0, big=farOf(L.move)/4.9;
+    const tall=(2.2*big*(1-near)+.95*near)*h/tallest, broad=(2.1*big*(1-near)+1.05*near)*h/(w-aside*(beside?1.05:1.4)), far=Math.max(tall,broad)/(2*Math.tan(cam.fov*Math.PI/360))*zoom*snug, j=show.joints();
+    heels.set(...j[11]).add(new THREE.Vector3(...j[12])).multiplyScalar(.5);heels.y+=.08;heels.lerpVectors(show.centre,heels,near);chest.set(...j[2]).add(new THREE.Vector3(...j[3])).multiplyScalar(.5);heels.lerp(chest,.6*upper);
+    cam.setViewOffset(w,h,aside/2,h/2-(top+tallest/2),w,h);cam.updateProjectionMatrix();if(circle&&!on.size&&!card)yaw+=dt*.45;frame(show,yaw,tilt+.26*upper,far*fit,0,heels);cam.updateMatrixWorld();
     // Steps back when a hand, the head or a ski tip would go under the words, and comes in again slowly. Your own zoom still counts on top.
     const midX=w/2-aside/2, midY=top+tallest/2, r=show.r;let need=1;
-    if(near<.02){for(const p of [...j.map(a=>new THREE.Vector3(...a)),...[0,1].flatMap(i=>{const o=footOf(r,i);return [-.8,.9].map(k=>o.at.clone().addScaledVector(o.ahead,k));})]){p.project(cam);const k=fit*zoom;need=Math.max(need,k*Math.abs((p.x+1)*w/2-midX)/((w-aside)/2-10),k*(Math.abs((1-p.y)*h/2-midY)+16)/(tallest/2));}}
+    if(near<.02&&upper<.02){for(const p of [...j.map(a=>new THREE.Vector3(...a)),...[0,1].flatMap(i=>{const o=footOf(r,i);return [-.8,.9].map(k=>o.at.clone().addScaledVector(o.ahead,k));})]){p.project(cam);const k=fit*zoom;need=Math.max(need,k*Math.abs((p.x+1)*w/2-midX)/((w-aside)/2-10),k*(Math.abs((1-p.y)*h/2-midY)+16)/(tallest/2));}}
     need=Math.min(need,1.8);if(cut&&need>fit){fit=need;cut=false;place(w,h,dt);cut=true;return;}fit+=(need-fit)*(1-Math.exp(-dt*(need>fit?9:.8)));
-    const ring=cam.fov?.028/Math.tan(cam.fov*Math.PI/360):.1, y=1-2*top/h;room=[-1+ring*h/w*1.15,1-ring*h/w*1.15-2*aside/w,-1+2*low/h+ring*1.15,(wide&&!wordy?1-2*Math.max(top,w>=900?210:165)/h:y)-ring*1.15];
+    const ring=cam.fov?.028/Math.tan(cam.fov*Math.PI/360):.1, y=1-2*top/h;room=[-1+ring*h/w*1.15,1-ring*h/w*1.15-2*Math.max(aside,show&&L.coach.wind&&!wide?118:0)/w,-1+2*low/h+ring*1.15,(wide&&!wordy?1-2*Math.max(top,w>=900?210:165)/h:y)-ring*1.15];
   }
   // The words sit in a row above the rider, in the colors of the lines on the body, so they never cover it.
   function tags(eyes){
     const inside=skin==='body'||skin==='joints', bars=$('tTags').lastElementChild;if(bars.hidden===inside)bars.hidden=!inside;
     const twist=Math.round(show.r.touch.body?.shoulders||0), text={eyes:'Eyes: '+eyes[0].toLowerCase()+eyes.slice(1),shoulders:Math.abs(twist)<5?'Shoulders square to hips':`Shoulders ${Math.abs(twist)}° ${twist>0?'left':'right'} of hips`};
     for(const el of $('tTags').children)if(el.textContent!==text[el.dataset.k])el.textContent=text[el.dataset.k];
+  }
+  /* Shoulders over hips, seen from above, the way you face is up. It is there in every view, because through your own eyes you can't see your shoulders. */
+  let dialFor='';
+  const ARC=(a,b,r)=>{const p=v=>{const k=v*Math.PI/180;return `${(-r*Math.cos(k)).toFixed(1)} ${(r*Math.sin(k)).toFixed(1)}`;};return `M${p(a)}A${r} ${r} 0 0 ${b>a?0:1} ${p(b)}`;};
+  function twist(c){
+    const el=$('tTwist'), w=c.wind, on=!!w&&!inGame()&&!wordy&&!(card==='steps'&&canvas.clientWidth<700);if(el.hidden===on)el.hidden=!on;if(!on)return;
+    if(dialFor!==c.board+''){dialFor=c.board+'';el.innerHTML=`<svg viewBox="-50 -46 100 92" aria-hidden="true">${c.board?'<rect class="gear" x="-44" y="-7" width="88" height="14" rx="7"/>':'<rect class="gear" x="-13" y="-42" width="7" height="82" rx="3.5"/><rect class="gear" x="6" y="-42" width="7" height="82" rx="3.5"/>'}<path class="hips" d="M-17 0H17"/><path class="arc"/><path class="arc b"/><g class="sh"><path d="M-30 0H30"/><circle cx="-30" r="6" fill="${LEFT}"/><circle cx="30" r="6" fill="${RIGHT}"/></g><g class="hd"><path d="M-5 -8L0 -19L5 -8z"/><circle r="9"/></g></svg><b></b><span></span>`;}
+    const {now,from,thrown,strong}=twistNow(show), u=t-w.lip, side=now>0?'left':'right', lead=w.way>0?'left':'right', far=Math.abs(Math.round(now)), arcs=el.querySelectorAll('.arc');
+    el.querySelector('.sh').setAttribute('transform',`rotate(${(-now).toFixed(1)})`);el.querySelector('.hd').setAttribute('transform',`rotate(${(-show.p.neck*180/Math.PI).toFixed(1)})`);
+    arcs.forEach((a,i)=>{a.setAttribute('d',Math.abs(now-from)<4?'':ARC(from,now,41));a.style.opacity=strong;if(i)a.setAttribute('transform','rotate(180)');});
+    const say=u<w.from-w.lip?'Ready':!thrown?'Wind up':u<.34?`Throw ${lead}`:u<c.steps.at(-1).t-w.lip?'Turn':'Land', more=far<5?'Square to hips':`${far}° ${side} of hips`;
+    el.dataset.is=say[0];const [b,s]=[el.children[1],el.children[2]];if(b.textContent!==say)b.textContent=say;if(s.textContent!==more)s.textContent=more;el.setAttribute('aria-label',`Shoulders: ${say}, ${more}`);
   }
   let slowOff=false;
   const poke=()=>{if(live)world().guest(draw);};
@@ -216,7 +230,9 @@ export function makeTeach({world,school,thoughts=()=>[],care=()=>'',calm=false})
   document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ts]');if(!b||!L)return;if(card==='steps'&&canvas.clientWidth<700)open(card);go(+b.dataset.ts);}); // on a phone the list steps aside, so you see the moment you picked
   addEventListener('keydown',e=>{if(e.key!=='Escape'||!live||document.querySelector('dialog[open]')||!card&&!wordy)return;e.preventDefault();card?open(card):read(false);});
   if(self.ResizeObserver)new ResizeObserver(()=>{endH=$('tEnd').offsetHeight||endH;if(live&&!playing)poke();}).observe(bar.querySelector('#tEnd'));
-  const skins=()=>bar.querySelectorAll('[data-tskin]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tskin===skin));
+  // Through your own eyes the bottom of the picture is your body, so the round buttons move up beside the view.
+  const skins=()=>{const pov=skin==='goggles';bar.querySelectorAll('[data-tskin]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tskin===skin));bar.classList.toggle('pov',pov);if(!pov)bar.classList.remove('flip');
+    const rail=$('tRail'), home=pov?$('tSide'):$('tEnd');if(rail.parentElement!==home)pov?home.append(rail):$('tCard').after(rail);};
   time.addEventListener('input',()=>{const c=L.coach, at=time.value/1000*c.end;play(false);if(step>=0&&(at<c.steps[step].from||at>c.steps[step].to)){step=-1;was=-1;}t=at;poke();if(calm)words();});
   // One finger turns the picture, two bring it nearer. Through the goggles a drag moves your eyes.
   const on=new Map();let gap=0;
