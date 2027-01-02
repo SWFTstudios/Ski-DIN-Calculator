@@ -54,7 +54,7 @@ export function blend(p,a,b,u,course){
   // Landing sets the angles back in one step. Never turn someone round through that.
   const gap=Math.max(.01,b[0]-a[0]), snap=surface(a)!==surface(b)||a[2]!==b[2]||Math.abs(b[AT.yaw]-a[AT.yaw])>1+14*gap||Math.abs(b[AT.pitch]-a[AT.pitch])>1+14*gap;
   const near=u<.5?a:b;
-  const other=k=>(k==='sledX'||k==='sledS'||k==='sledW')&&a[AT.sledS]!==b[AT.sledS]/* where a snowmobile stands: it never slides from one spot to the next */||NAMED[k]&&a[AT[NAMED[k]]]!==b[AT[NAMED[k]]]; // which move over a rail it is, is a name: nothing lies between two of them
+  const other=k=>(k==='sledX'||k==='sledS'||k==='sledW')&&Math.hypot(a[AT.sledS]-b[AT.sledS],a[AT.sledX]-b[AT.sledX])>5/* where a snowmobile stands: it drives up when it is called, but never slides across the mountain */||NAMED[k]&&a[AT[NAMED[k]]]!==b[AT[NAMED[k]]]; // which move over a rail it is, is a name: nothing lies between two of them
   NUMS.forEach((k,i)=>{const c=HEAD+i, place=c<HEAD+3;p[k]=snap&&!place||other(k)?near[c]:a[c]+(b[c]-a[c])*u;});
   if(b[AT.gestT]<a[AT.gestT])p.gestT=near[AT.gestT]; // a second greeting starts again
   FLAGS.forEach((k,i)=>{p[k]=!!(near[1]&1<<i);});
