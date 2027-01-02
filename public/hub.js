@@ -997,7 +997,7 @@ const SET={
   time:v=>{S.time=v==='go'?undefined:v;save();W?.weather({time:v});},sky:v=>{S.sky=v==='own'?undefined:v;save();W?.weather({sky:v});},
   spot:v=>{S.spot=v;save();},line:v=>{S.line=+v;save();},startSwitch:v=>{S.startSwitch=v==='1';save();}
 };
-const TIMES={go:'Time passes',own:'As the trail is',morning:'Morning',day:'Midday',evening:'Evening',night:'Night'}, SKIES={own:'As the trail is',blue:'Bluebird',mist:'Mist',cloud:'Overcast',snow:'Snowing',storm:'Heavy snow',white:'Whiteout',change:'Changing'};
+const TIMES={go:'Time passes',own:'As the trail is',morning:'Morning',day:'Midday',evening:'Evening',night:'Night'}, SKIES={own:'As the trail is',blue:'Bluebird',broken:'Broken cloud',mist:'Mist',cloud:'Overcast',snow:'Snowing',storm:'Heavy snow',white:'Whiteout',change:'Changing'};
 const tryRumble=()=>{const p=pad()?.pad, k=.8*shaking();if(k&&RUMBLE.can(p))RUMBLE.effect(p,k,k,300);};
 const LOOKS={auto:'Automatic',best:'Best looking',light:'Smoothest'};
 const afresh=()=>SCHOOL.busy?SCHOOL.restart():CONTEST?.again()||W?.resetRun();
