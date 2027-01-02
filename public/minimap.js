@@ -73,6 +73,7 @@ export function makeMinimap({button,signs,see,taken,flag,goal=()=>null,there=()=
   function paint(at,r,px){
     const half=r*TILE, k=px/2/r, c=tile.getContext('2d');tile.width=tile.height=Math.ceil(half*2*k);tiled={at,half,r,px,on:turnedOn,shut:closedTurn()};
     c.setTransform(k,0,0,k,(half-at[0])*k,(half-at[1])*k);c.fillStyle='#eef4fa';c.fillRect(at[0]-half,at[1]-half,half*2,half*2);c.lineCap=c.lineJoin='round';
+    if(land)wilds(c,at,half);
     const w=n=>n*r/50, draw=(p,color,wide)=>{c.strokeStyle=color;c.lineWidth=w(wide);c.stroke(p);};
     draw(lines.low,'#c6d3e0',.5);draw(lines.high,'#a3b6ca',.8);draw(lines.links,'#a9b6c6',1.3);
     if(lines.paths){c.setLineDash([w(2.2),w(1.8)]);c.lineCap='butt';draw(lines.paths,'#9a6a3c',1.2);c.setLineDash([]);c.lineCap='round';draw(lines.lanes,'#b8452f',2.2);}
@@ -84,6 +85,17 @@ export function makeMinimap({button,signs,see,taken,flag,goal=()=>null,there=()=
     // Closed trails lie on top of everything: wide and red, with white bars across.
     for(const l of lines.own)if(closedWhy(l.id)){draw(l.path,'#fff',7);draw(l.path,CLOSED_INK,5);c.lineCap='butt';c.setLineDash([w(1.4),w(4)]);draw(l.path,'#fff',5);c.setLineDash([]);c.lineCap='round';}
   }
+  /* Past the edge of the trail map: the real ground there, shaded as if the light came from the top left, with the woods in green. */
+  let land=null;
+  function wilds(c,at,half){
+    const d=half>1200?40:20, n=Math.ceil(half*2/d), pic=document.createElement('canvas'), q=pic.getContext('2d'), {land:W,ground,fromMap}=land;pic.width=pic.height=n;const im=q.createImageData(n,n);let any=false;
+    for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+      const x=at[0]-half+(j+.5)*d, y=at[1]-half+(i+.5)*d, [s,t]=fromMap(x,y), out=1-W.inside(s,t);if(out<=0)continue;any=true;
+      const h=ground(s,t), a=(ground(...fromMap(x+d,y))-h)/d, b=(ground(...fromMap(x,y+d))-h)/d, lit=clamp(.5+(a+b)*.55/Math.hypot(1,a,b),0,1), w=Math.min(1,W.woods(s,t)*1.3), k=(i*n+j)*4;
+      for(let m=0;m<3;m++)im.data[k+m]=([150,170,196][m]+lit*[105,86,60][m])*(1-w)+([128,158,142][m]+lit*[66,58,58][m])*w;im.data[k+3]=255*out;
+    }
+    if(any){q.putImageData(im,0,0);c.imageSmoothingEnabled=true;c.drawImage(pic,at[0]-half,at[1]-half,n*d,n*d);}
+  }
   const path=at=>{const p=new Path2D();at.forEach((q,i)=>i?p.lineTo(...q):p.moveTo(...q));return p;};
   function ready(m){
     const low=new Path2D(), high=new Path2D(), links=new Path2D(), lifts=new Path2D();
@@ -94,13 +106,16 @@ export function makeMinimap({button,signs,see,taken,flag,goal=()=>null,there=()=
   let turnedOn='', trail='';
   function small(ride,me){
     const box=cv.clientWidth, dpr=Math.min(2,devicePixelRatio||1), px=Math.round(box*dpr);if(!px)return;if(cv.width!==px)cv.width=cv.height=px;
-    const r=(box>130?330:250)*(map.flat?.45:1);turnedOn=me.trail;
+    const r=(box>130?330:250)*(map.flat?.45:1);turnedOn=me.trail;const wild=ride.course.open&&ride.course.land?ride.course:null;if(wild!==land){land=wild;tiled=null;}
     // The paths through the woods and the lanes through the cabins (hoods.js) are only on the mountain itself, not in its trail map.
     if(ride.course.open&&lines&&lines.of!==ride.course){lines.of=ride.course;tiled=null;const part=hood=>{const p=new Path2D();for(const t of ride.course.paths||[])if(!t.hood!==hood)p.addPath(path(t.p.map(q=>ride.course.onMap(...q))));return p;};lines.paths=part(false);lines.lanes=part(true);}
     // `cy` puts you below the middle, because what is ahead matters most.
     const cy=px*.62, k=px/2/r;if(!tiled||tiled.shut!==closedTurn()||tiled.on!==turnedOn||tiled.px!==px||Math.hypot(me.at[0]-tiled.at[0],me.at[1]-tiled.at[1])>tiled.half-r*1.3)paint(me.at,r,px);
     g.setTransform(1,0,0,1,0,0);g.save();g.beginPath();g.arc(px/2,px/2,px/2,0,7);g.clip();g.fillStyle='#eef4fa';g.fillRect(0,0,px,px);
     g.translate(px/2,cy);g.rotate(-turned);g.drawImage(tile,(tiled.at[0]-tiled.half-me.at[0])*k,(tiled.at[1]-tiled.half-me.at[1])*k);
+    // The summits round you, each a small peak on the map.
+    if(land)for(const o of land.peaks){const q=land.onMap(o.s,o.x), a=(q[0]-me.at[0])*k, b=(q[1]-me.at[1])*k;if(Math.hypot(a,b)>px)continue;
+      g.save();g.translate(a,b);g.rotate(turned);const u=dpr*(box>130?1.2:1);g.beginPath();g.moveTo(0,-6*u);g.lineTo(6*u,4.5*u);g.lineTo(-6*u,4.5*u);g.closePath();g.fillStyle='#14181b';g.strokeStyle='#fff';g.lineWidth=1.6*dpr;g.lineJoin='round';g.stroke();g.fill();g.restore();}
     const dot=(at,color,size,ring='#fff')=>{g.beginPath();g.arc((at[0]-me.at[0])*k,(at[1]-me.at[1])*k,size*dpr,0,7);g.fillStyle=color;g.fill();g.lineWidth=1.5*dpr;g.strokeStyle=ring;g.stroke();};
     if(ride.course.open)for(const o of ways)dot(ride.course.onMap(o.s,o.x),COLOURS[o.level]||'#4f5c6d',3.6);
     // You, pointing the way you are going.

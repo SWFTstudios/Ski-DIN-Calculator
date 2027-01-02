@@ -167,7 +167,7 @@ export function makeSleds({P,course,where=()=>'',able=()=>true,say=()=>{},afoot=
   const save=()=>{if(mine)book[where()]={s:+mine.s.toFixed(2),x:+mine.x.toFixed(2),w:+mine.w.toFixed(3)};else delete book[where()];try{store?.setItem(SAVED,JSON.stringify(book));}catch{}};
   const park=o=>{mine=o;save();}, dist=o=>Math.hypot(o.s-P.s,o.x-P.x), here=()=>wrap((P.base||0)+P.turn);
   let wasAt='';
-  function visit(){const c=course();if(was===c)return;const left=wasAt;was=c;wasAt=where();if(P.sled>0)return;if(riding&&last&&left){book[left]={...last};riding=false;move=last=null;}due=0;from=null;const o=c?.open&&book[where()];mine=o&&canPark(c,o.s,o.x)?{...o}:null;}
+  function visit(){const c=course();if(was===c)return;const left=wasAt;was=c;wasAt=where();if(P.sled>0){if(left)delete book[left];return;}if(riding&&last&&left){book[left]={...last};riding=false;move=last=null;}due=0;from=null;const o=c?.open&&book[where()];mine=o&&canPark(c,o.s,o.x)?{...o}:null;}
   const spare=()=>{const c=course();if(!c?.open)return [];return stands(c).filter(o=>!(o===from&&(riding?dist(o)<60:mine&&Math.hypot(mine.s-o.s,mine.x-o.x)<60)));};
   const near=(far=REACH)=>{let best=null, least=far;for(const o of [...mine&&!riding?[mine]:[],...spare()]){const d=dist(o);if(d<least&&Math.abs(course().height(o.s,o.x)-P.y)<2){least=d;best=o;}}return best;};
   const calm=()=>!P.tumble&&!P.fix&&!P.hang&&!P.item&&!(P.seat>0)&&!P.seated&&!P.crawling&&!(P.fly>0)&&!P.act&&!P.hop&&(P.foot?true:P.surface==='snow'&&P.v<1.2&&!P.rail&&!P.pipe);

@@ -4,6 +4,7 @@
 import {built,level,villageOf} from './village.js';
 import {towersOf} from './liftline.js';
 import {makeWorks} from './dig.js';
+import {openWild} from './wilds.js';
 import {hoodOf,ridden,roofAt,roofPosts,wall,DRIFT} from './hoods.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -20,17 +21,19 @@ export const touching=(o,s,x,more=0)=>{
 const BIN=48, WILD=new Set(['glade','bowl','mogul']);
 const TRUNK=.34, REACH=16;        // how thick a tree is to run into, and how far from a trail its direction still counts
 
-export function openCourse(run,d,{survey,jump,bump,rail,pipe}){
-  const real=survey(d), length=(d.rows-1)*d.step, side=(d.cols-1)*d.step/2, 
+export function openCourse(run,d,{survey,jump,bump,rail,pipe,wild}){
+  const real=survey(d), length=(d.rows-1)*d.step, side=(d.cols-1)*d.step/2, land=wild?openWild(wild,run.land,survey):null,
+    // How far you can go, and how far there is anything to see: [s from, s to, x from, x to]. Without the land around it (wilds.js) the survey is all there is.
+    edge=land?land.hem:[RIM,length-RIM,RIM-side,side-RIM], ends=land?land.ends:[-PAD,length+PAD,-side-PAD,side+PAD],
     // Past the survey the hill carries on the way it was going: the last stretch turned over, and flattening out further away.
-    wildGround=(s,x)=>{const a=clamp(s,0,length), b=clamp(x,-side,side), y=real.at(a,0,b);if(a===s&&b===x)return y;const rise=y-real.at(clamp(2*a-s,0,length),0,clamp(2*b-x,-side,side));return y+rise/(1+Math.abs(rise)/260);};
+    wildGround=land?(s,x)=>{const k=land.inside(s,x);return k===1?real.at(s,0,x):k?mix(land.at(s,x),real.at(s,0,x),k):land.at(s,x);}:(s,x)=>{const a=clamp(s,0,length), b=clamp(x,-side,side), y=real.at(a,0,b);if(a===s&&b===x)return y;const rise=y-real.at(clamp(2*a-s,0,length),0,clamp(2*b-x,-side,side));return y+rise/(1+Math.abs(rise)/260);};
   // The villages at the foot of the lifts stand on ground that crews have levelled.
   let town=null;const ground=(s,x)=>{const y=wildGround(s,x), l=town&&level(town.bases,s,x);return l?mix(y,l[0],l[1]):y;};
   /* ---------- trees ---------- */
   const wide=Math.ceil(d.cols/2)*2, cover=new Uint8Array(d.rows*wide);
   if(d.cover)cover.set(d.cover);else for(let i=0;i<d.trees.length;i++){const c=d.trees.charCodeAt(i), v=c>92?c-36:c-35;cover[i*2]=v/9|0;cover[i*2+1]=v%9;}
   // How much of the ground here is under trees, 0 to 1.
-  const woods=(s,x)=>{s=2*clamp(s,0,length)-s;x=2*clamp(x,-side,side)-x;const a=clamp(s/d.step,0,d.rows-1.001), b=clamp((x-d.x0)/d.step,0,d.cols-1.001), i=a|0, j=b|0, u=a-i, v=b-j, at=(i,j)=>cover[i*wide+j];
+  const woods=(s,x)=>{if(land&&land.inside(s,x)<.5)return land.woods(s,x);s=2*clamp(s,0,length)-s;x=2*clamp(x,-side,side)-x;const a=clamp(s/d.step,0,d.rows-1.001), b=clamp((x-d.x0)/d.step,0,d.cols-1.001), i=a|0, j=b|0, u=a-i, v=b-j, at=(i,j)=>cover[i*wide+j];
     return ((at(i,j)*(1-v)+at(i,j+1)*v)*(1-u)+(at(i+1,j)*(1-v)+at(i+1,j+1)*v)*u)/8;};
 
   /* ---------- trails ---------- */
@@ -194,11 +197,16 @@ export function openCourse(run,d,{survey,jump,bump,rail,pipe}){
   const kicker=(s,x)=>facing(lumps.get(key(s,x))||NONE,s,x)||(works.hits.length?facing(works.hits,s,x):null);
 
   /* ---------- where each tree stands ---------- */
-  const M=PAD/CELL, N=Math.ceil(length/CELL)+1+M, W=Math.ceil(side*2/CELL)+1+M, known=new Uint8Array((N+M)*(W+M));
+  // What is known of each square so far, kept in blocks of 64 by 64 that are made when somebody comes by.
+  const known=new Map();let block_=null, blockKey=NaN;
+  const kept=(i,j)=>{const k=(i>>6)*65536+(j>>6);if(k!==blockKey){block_=known.get(k);if(!block_)known.set(k,block_=new Uint8Array(4096));blockKey=k;}return block_;}, [S0,S1,X0,X1]=ends;
   // The tree in one square, or null.
   const tree=(i,j)=>{
-    if(i<-M||j<-M||i>=N||j>=W)return null;const at=(i+M)*(W+M)+j+M;if(known[at]===1)return null;
-    const s=(i+.5+(roll(i,j,1)-.5)*.62)*CELL, x=(j+.5+(roll(i,j,2)-.5)*.62)*CELL-side;
+    const known=kept(i,j), at=(i&63)*64+(j&63);if(known[at]===1)return null;
+    const s_=(i+.5)*CELL, x_=(j+.5)*CELL-side;if(s_<S0||s_>S1||x_<X0||x_>X1)return null;
+    // Out on the land between the resorts a tree goes by where it is on the earth, so it is the same one on either resort's map.
+    let s, x;if(land&&(s_<0||s_>length||Math.abs(x_)>side)){let [e,n]=land.onEarth(s_,x_);i=Math.floor(e/CELL);j=Math.floor(n/CELL);[s,x]=land.fromEarth((i+.5+(roll(i,j,1)-.5)*.62)*CELL,(j+.5+(roll(i,j,2)-.5)*.62)*CELL);}
+    else{s=(i+.5+(roll(i,j,1)-.5)*.62)*CELL;x=(j+.5+(roll(i,j,2)-.5)*.62)*CELL-side;}
     if(!known[at]){
       const c=woods(s,x);let yes=c>.1&&roll(i,j,3)<Math.min(.93,c*1.2);
       if(yes){const n=near(s,x,null);yes=!(n&&n.edge<(n.t.kind==='glade'?-1:n.t.path&&!n.t.hood?1.1:1.6))&&!inLine(s,x)&&!built(stands,s,x)&&!(lumps.get(key(s,x))||NONE).some(h=>{const a=s-h.s,b=x-h.x,u=a*h.c+b*h.n;return u>-16&&u<h.end+12&&Math.abs(b*h.c-a*h.n)<(h.giant?h.width/2+3:4.5);})&&!jibsAt(s,x).some(h=>{const a=s-h.s,b=x-h.x,u=a*h.c+b*h.n;return u>-20&&u<h.end+15&&Math.abs(b*h.c-a*h.n-lean(h,u))<h.w/2+2;});}
@@ -224,7 +232,7 @@ export function openCourse(run,d,{survey,jump,bump,rail,pipe}){
   const soft=(s,x)=>{const k=works.firm(s,x);return k?k*lying(s,x):0;};
   const lying=(s,x)=>{
     if(run.decor.wild){const l=town&&level(town.bases,s,x);return (.84+.16*woods(s,x))*(l?1-l[1]/.94:1);} // nobody has been here: deep snow on the lines too
-    const n=near(s,x,null,true);let out=n?clamp((n.edge+1)/4.5,0,1):1;if(!out)return 0;
+    const n=near(s,x,null,true);let out=n?clamp((n.edge+1)/4.5,0,1):1;if(!out)return 0;if(land&&!n&&land.inside(s,x)<1)out*=1-.8*land.packed(s,x);
     if(run.decor.made){const w=near(s,x);if(w?.t.wild&&w.t.half)out*=mix(.42,1,ease((w.edge+2)/6));} // the wind has packed the wild ways of a made-up mountain, so you keep your speed
     const l=town&&level(town.bases,s,x);const w=trod(s,x), deep=out*(.68+.28*woods(s,x))*packed(s,x)*(l?1-l[1]/.94:1);
     if(drifts.get(key(s,x))?.some(f=>roofAt(f,s,x)>.3))return Math.min(deep,.34);
@@ -240,7 +248,7 @@ export function openCourse(run,d,{survey,jump,bump,rail,pipe}){
     if(w){const to=bearing(n);c+=w*Math.cos(to);e+=w*Math.sin(to);}
     // Close to where the map ends, down never leads out: it swings along the edge and a little back in.
     const back=(v,gap)=>{const k=1-ease((gap-RIM)/110);return Math.max(v,mix(v,.35,k));};
-    c=back(c,s);c=-back(-c,length-s);e=back(e,x+side);e=-back(-e,side-x);
+    c=back(c,s-edge[0]+RIM);c=-back(-c,edge[1]+RIM-s);e=back(e,x-edge[2]+RIM);e=-back(-e,edge[3]+RIM-x);
     return going+round(Math.atan2(e,c)-going);
   };
   // Straight down the hill from here, whatever trails there are. Null where it is close to flat.
@@ -257,7 +265,7 @@ export function openCourse(run,d,{survey,jump,bump,rail,pipe}){
   const fromMap=(p,q)=>{const [a,b]=m.down, u=p-m.origin[0], v=m.tall-q-m.origin[1];return [u*a+v*b,v*a-u*b];};
   return {open:true,real:true,village:town,float:run.float||1,cushion:run.cushion||1,rings,pads,panes,sights:d.sights||[],blocks:d.blocks||[],lights:d.lights||[],dark:d.dark||[],heli:d.heli||null,cloud:d.cloud?[-700,-200,220,650].reduce((a,x)=>a+ground(d.cloud,x)/4,0)+6:0,made:!!run.decor.made,decor:run.decor,length,finish:length+1e3,wide:side,legs:[],features:jibs,rails:jibs,jibsAt,pipes,courses:d.courses||[],roughness:()=>.55,
     at,here:()=>view.at||me,view,paths:trails.filter(t=>t.path),trod,base,pitch:s=>(base(s+.4)-base(s-.4))/.8,centre:()=>0,bend:()=>Math.tan(me.base),turned:()=>me.base,curve:()=>0,half:()=>side,
-    span:[RIM,length-RIM],room:(s,x)=>clamp(x,RIM-side,side-RIM),height,ground,snow:soft,firm,heap,railY:(f,s)=>f.steel(s),woods,near,down,fall,tree,block,kicker,lump,trails,lifts,works,get hits(){return works.hits.length?[...hits,...works.hits]:hits;},busy:(s,x)=>inLine(s,x)||built(stands,s,x,10),spots,start,onMap,fromMap,
+    span:[edge[0],edge[1]],room:(s,x)=>clamp(x,edge[2],edge[3]),edge:{s0:edge[0],s1:edge[1],x0:edge[2],x1:edge[3]},ends,land,bearing:land?.bearing||0,onEarth:land?.onEarth,fromEarth:land?.fromEarth,peaks:land?.peaks||[],height,ground,snow:soft,firm,heap,railY:(f,s)=>f.steel(s),woods,near,down,fall,tree,block,kicker,lump,trails,lifts,works,get hits(){return works.hits.length?[...hits,...works.hits]:hits;},busy:(s,x)=>inLine(s,x)||built(stands,s,x,10),spots,start,onMap,fromMap,
     // `on` is the trail you were on: where two meet you stay on it until you really leave it.
     onTrail:(s,x,on=-1)=>{const n=near(s,x);if(!n||n.edge>=0)return null;return trails[on]&&n.t.n!==on&&near(s,x,null,false,on)?.edge<3?trails[on]:n.t.title?n.t:null;},
     around:(s,x,far)=>{const out=[], i=Math.floor(s/CELL), j=Math.floor((x+side)/CELL), m=Math.ceil(far/CELL);for(let a=-m;a<=m;a++)for(let b=-m;b<=m;b++){const o=tree(i+a,j+b);if(o)out.push(o);}for(const o of posts.get(key(s,x))||NONE)out.push(o);return out;},
