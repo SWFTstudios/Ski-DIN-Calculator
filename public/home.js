@@ -30,19 +30,31 @@ if(!still)for(const b of hears){b.hidden=false;b.onclick=()=>{const on=b.getAttr
   const close=make(dialog,'button','Close',()=>dialog.close());
   const status=make(dialog,'p','');
   status.setAttribute('role','status');
-  let epoch=0,cleanup;
-  function clear(){epoch++;cleanup?.();cleanup=null;}
+  const clip=document.createElement('video');
+  clip.muted=true;clip.playsInline=true;clip.loop=true;clip.controls=true;
+  clip.style.cssText='width:100%;height:min(60svh,55vw,510px);object-fit:cover';
+  dialog.append(clip);
+  let epoch=0,cleanup,timeout;
+  function clear(){clearTimeout(timeout);clip.pause();epoch++;cleanup?.();cleanup=null;}
   dialog.addEventListener('close',clear);
   async function inspect(name,label){
     clear();
     const token=epoch, moon=name==='moonroam';
     title.textContent=label;
-    status.textContent='Loading the mountain…';
+    const media='/media/world-'+(moon?'moon':'cinder');
+    clip.hidden=false;clip.poster=media+'.webp';clip.src=media+'.mp4';
+    if(!still)clip.play().catch(()=>{});
+    status.textContent='Loading 3D terrain…';
+    timeout=setTimeout(()=>{
+      if(token!==epoch)return;
+      epoch++;status.textContent='The 3D view took too long. Watch the recorded run here.';
+    },45000);
     dialog.showModal();
     close.focus();
     try{
       const [T,{makeRoam},{loadRun,makeCourse,wayOf}]=await Promise.all([
         import('./vendor/three-0.170.0.module.min.js'),import('./roamview.js'),import('./course.js')]);
+      if(token!==epoch||!dialog.open)return;
       await loadRun(name);
       if(token!==epoch||!dialog.open)return;
       const c=makeCourse(wayOf(name)), target=moon?c.rings[0]:c.pads.find(p=>p.kind==='vent');
@@ -55,6 +67,7 @@ if(!still)for(const b of hears){b.hidden=false;b.onclick=()=>{const on=b.getAttr
         cancelAnimationFrame(frame);observer?.disconnect();map?.dispose();
         canvas.remove();renderer.dispose();renderer.forceContextLoss();
       };
+      clearTimeout(timeout);clip.pause();clip.hidden=true;
       dialog.append(canvas);
       const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,1,.2,1700);
       scene.background=new T.Color(moon?'#0b1229':'#c58d80');
@@ -92,7 +105,8 @@ if(!still)for(const b of hears){b.hidden=false;b.onclick=()=>{const on=b.getAttr
       if(!still)frame=requestAnimationFrame(tick);
     }catch(error){
       if(token!==epoch)return;
-      clear();status.textContent='3D preview unavailable. Close to watch the run.';
+      clear();clip.hidden=false;if(!still)clip.play().catch(()=>{});
+      status.textContent='3D preview unavailable. Watch the recorded run here.';
     }
   }
   for(const [run,label] of [['cinroam','Cinderhead'],['moonroam','Low Moon']]){
