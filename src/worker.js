@@ -77,6 +77,7 @@ import rideHud from '../public/ridehud.js';
 import bar from '../public/bar.js';
 import statsJs from '../public/stats.js';
 import stats from './stats.js';
+import tally from './tally.js';
 import keysCss from '../public/keys.css';
 import menuCss from '../public/menu.css';
 import keys from '../public/keys.js';
@@ -245,6 +246,8 @@ import mark from '../public/mark.js';
 import offer from '../public/offer.js';
 import proPage from '../public/pro.html';
 import proJs from '../public/pro.js';
+import getPage from '../public/get.html';
+import getJs from '../public/get.js';
 import privacy from '../public/privacy.html';
 import terms from '../public/terms.html';
 import strip from '../public/strip.js';
@@ -517,6 +520,7 @@ import favicon from '../public/favicon.png';
 
 const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = 'text/javascript; charset=utf-8', CLOTH = 'application/octet-stream';
 const FILES = {
+  '/get.html': [getPage, HTML], '/get.js': [getJs, JS],
   '/howto.js': [howto, JS],
   '/trickrun.js': [trickrun, JS], '/trickrunui.js': [trickrunui, JS],
   '/lang.js': [langJs, JS],
@@ -605,6 +609,7 @@ export default {
     const at = new URL(req.url).pathname;
     if (at === '/api/kiosk') return line(req);
     if (at === '/api/stats') return stats(req, env);
+    if (at === '/api/tally') return tally(req, env);
     if (at === '/api/live' || at === '/updates.json') {
       const all = versions(updatesText, sw, env.LIVE?.timestamp);
       return at === '/api/live' ? live(all, new URL(req.url).searchParams.get('v')) : Response.json(all, { headers: { 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' } });

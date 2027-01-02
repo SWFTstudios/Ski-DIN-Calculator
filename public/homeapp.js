@@ -22,7 +22,8 @@ return {FILES,device,STEPS};
 if(typeof module!=='undefined')module.exports=GETAPP;
 else (()=>{
 const $=id=>document.getElementById(id),{FILES,device,STEPS}=GETAPP,me=device(navigator.userAgent,navigator.maxTouchPoints),file=FILES[me.os]||'',hand=me.os==='ios'||me.os==='android';
-const count=(name,more)=>{try{window.STATS?.hit?.(name,more);}catch{}};
+const count=(name,more)=>{try{window.STATS?.hit?.(name,more);}catch{}}; // only after a yes: docs/stats.md
+const add=name=>fetch('/api/tally',{method:'POST',body:JSON.stringify({name,device:me.os}),keepalive:true}).catch(()=>{}); // everybody, as sums a day: src/tally.js
 let ask=null,done=false;
 $('appName').textContent={ios:/iPad|Macintosh/.test(navigator.userAgent)?'On your iPad.':'On your iPhone.',android:'On your phone.',mac:'On your Mac.',windows:'On your PC.'}[me.os]||'On your computer.';
 $('appSteps').innerHTML=STEPS[me.way].map(s=>`<li>${s}</li>`).join('');
@@ -33,11 +34,11 @@ if(me.way==='inside'){const b=$('appCopy');b.hidden=false;b.onclick=async()=>{co
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;state();});
 addEventListener('appinstalled',()=>{done=true;ask=null;state();count('app_added',{device:me.os});});
 document.querySelectorAll('[data-app]').forEach(a=>a.addEventListener('click',async e=>{
-  count('get_app',{device:me.os,way:file?'file':ask?'press':me.way,from:a.dataset.app});
+  add('press');count('get_app',{device:me.os,way:file?'file':ask?'press':me.way,from:a.dataset.app});
   if(done)return; if(file){e.preventDefault();location.href=file;return;} if(!ask)return;
   e.preventDefault();const p=ask;ask=null;try{p.prompt();await p.userChoice;}catch{}state();
 }));
-state();
+state();add('visit');
 // The films above take their room late and push this part down, so hold on to it until the page is still or someone scrolls.
 const hold=()=>{let left=40;const stop=()=>{left=0;},f=()=>{if(left--<1)return;const y=$('app').getBoundingClientRect().top;if(Math.abs(y)>4)scrollTo({top:scrollY+y,behavior:'instant'});setTimeout(f,60);};for(const n of ['wheel','touchstart','keydown','pointerdown'])addEventListener(n,stop,{once:true,passive:true});f();};
 const here=()=>{if(location.hash==='#app')hold();};addEventListener('hashchange',here);addEventListener('load',here);
