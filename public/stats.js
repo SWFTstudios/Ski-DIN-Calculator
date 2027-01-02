@@ -1,5 +1,5 @@
 /* Play counts, on the pages of the game and the site. How it works and what is never sent: docs/stats.md.
-   Cloudflare counts visits for everybody, without cookies or an id. Google Analytics and PostHog count only after a clear yes from someone of 16 or older. */
+   Cloudflare counts visits for everybody, without cookies or an id. Google Analytics and PostHog count only after a clear yes from someone of 16 or older, except that Google counts everyone on the front page (home.html). */
 const STATS = (() => {
   const KEY = 'steez-stats', AGE = 16;
   const oldEnough = (b, now = new Date()) => (now.getFullYear() - b.year) * 12 + now.getMonth() + 1 - b.month > AGE * 12; // the month itself waits: we don't ask for the day
@@ -11,7 +11,8 @@ const STATS = (() => {
 })();
 if (typeof module !== 'undefined') module.exports = STATS;
 else (() => {
-  const { KEY } = STATS, framed = window !== parent; let on = null, queue = [], timer = 0, last = '', google = null;
+  const { KEY } = STATS, framed = window !== parent, own = !!window.gtag; // the front page has Google's tag itself and counts everyone there
+  let on = null, queue = [], timer = 0, last = '', google = null;
   const clean = STATS.plain(location.hash) && !location.search; // as the page was opened, before a sign-in code is tidied away
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, keep = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} };
   const script = (src, more = {}) => { const s = document.createElement('script'); s.src = src; s.async = true; Object.assign(s.dataset, more); document.head.append(s); };
@@ -33,8 +34,9 @@ else (() => {
     const events = queue.splice(0, 20); if (on.posthog) fetch('/api/stats', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: read().id, events }), keepalive: true }).catch(() => {});
   }
   function hit(name, more = {}) {
+    if (own && name !== 'page') window.gtag('event', 'game_' + name, more);
     if (framed || !yes()) return; queue.push({ event: name, ...more }); if (!timer) timer = setTimeout(flush, 5000);
-    if (!on.google) return; if (!google) { startGoogle(more.page || 'other'); if (name === 'page') return; }
+    if (!on.google || own) return; if (!google) { startGoogle(more.page || 'other'); if (name === 'page') return; }
     name === 'page' ? gtag('event', 'page_view', { page_location: location.origin + '/' + more.page, page_title: more.page }) : gtag('event', 'game_' + name, { ...more, page_location: location.origin + '/' + (last || 'other'), page_title: last || 'other' });
   }
   const page = () => { const p = STATS.pageOf(location.pathname, location.hash); if (p !== last && yes()) { last = p; hit('page', { page: p }); } };

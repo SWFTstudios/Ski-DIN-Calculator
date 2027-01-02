@@ -5,13 +5,14 @@ Two kinds, in `public/stats.js` and `src/stats.js`.
 | | Who is counted | What it leaves on the device |
 |---|---|---|
 | Cloudflare Web Analytics | Everybody | Nothing |
-| PostHog and Google Analytics | Only someone of 16 or older who said yes | `steez-stats` (a random number), Google's `_ga` cookies |
+| Google Analytics on the front page | Everybody, unless they said no in the game or send Global Privacy Control | Google's `_ga` cookies |
+| PostHog and Google Analytics in the game and on the other pages | Only someone of 16 or older who said yes | `steez-stats` (a random number), Google's `_ga` cookies |
 
 ## Switching on
 
 The ids are in `vars` in `wrangler.jsonc`: `CF_BEACON`, `POSTHOG_KEY` (starts with `phc_`), `POSTHOG_REGION` (`us` or `eu`) and `GA_ID` (starts with `G-`). All are public. An empty one is off, and while PostHog and Google are both empty nobody is asked anything. Branch previews don't get them, so testing never lands in the real numbers.
 
-In PostHog, switch on "Discard client IP data". In Google Analytics, leave Google signals off. Google Tag Manager's GTM-W944ZQVZ is the same Google tag as G-PT6RJ1W8XK, so don't add it as well.
+In PostHog, switch on "Discard client IP data". In Google Analytics, leave Google signals off. Google Tag Manager's GTM-W944ZQVZ is the same Google tag as G-PT6RJ1W8XK. `public/home.html` holds its snippet, so that everyone on the front page is counted (Elombe's choice, 2027-01-02) and Google's own tag test finds it. There `STATS.hit` sends its events through that tag too. Don't add the snippet to other pages.
 
 ## The question
 
