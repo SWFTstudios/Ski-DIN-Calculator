@@ -6,7 +6,10 @@ import { piece } from './tailor.js';
 import { STUFF, LAY, patches, shine } from './stuff.js';
 import { CUT } from './shape.js';
 const mix = (a, b, t) => a + (b - a) * t, ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, SPLAY = .2, ARM = .85;
-const tuck = (y, x, z) => x < .08 && z > 0 ? z * (1 - .8 * ease(.318, .336, y)) : z; // the front of the throat ends under the chin, so it never shows in an open mouth
+/* The figure this was made from had a head, and what is left of its chin stuck out of the throat as a round lump whenever the head turned. The throat is brought back to a
+   neck's own depth, and the higher up it is the more it goes with the head, so the two never come apart. */
+const tuck = (y, x, z) => { const most = mix(.05, .029, ease(.298, .316, y)); return y > .298 && z > most - .006 ? most - .006 + .006 * (1 - Math.exp(-(z - most + .006) / .006)) : z; };
+const nape = (y, x, z) => { const b = ease(.2, 1, Math.abs(Math.atan2(x, z - .004)) / Math.PI); return ease(.296 + .0176 * b, .3232 + .0208 * b, y); }; // the collar stays with the shoulders. The same as in face.js, which measures from the middle of the head
 export const SLEEVE = .62; // where a T-shirt ends: this far down the upper arm
 
 /* The body at the size the clothes are cut to: H is the height, g the build. `worn` says what is on over it: { top, sleeve: how far down the arm it goes }.
@@ -24,11 +27,18 @@ export function cutBody(H, g, worn = {}, lite) {
     const X = trunk * x * mix(w, 1, ease(.27, .31, y)) + arm * (x + out * thick * ca) + leg * (x + across * wide * cl), Y = y + arm * out * thick * sa + leg * across * wide * sl, Z = tuck(y, x, z) * (trunk * w + arm * (1 + thick) + leg * mix(w, fat, ease(.05, .4, low)));
     const nx = N[i * 4] / 127, ny = N[i * 4 + 1] / 127, nz = N[i * 4 + 2] / 127, tight = worn.top ? trunk * (worn.open ? .017 * (1 - ease(.12, .17, y) * ease(.0, .03, z)) : .017) * (1 - ease(.27, .3, y) * ease(.07, .045, x)) + leg * .007 + arm * mix(.013, .005, ease(.2, .6, far)) * (1 - ease(worn.sleeve - .3, worn.sleeve - .1, far)) : 0;
     if (worn.top) wear[i * 3 + 2] = Math.min(1, trunk * (1 - ease(.27, .3, y) * ease(.07, .045, x)) + leg * (1 - ease(1.75, 1.9, low > 1 ? 1 + (low - 1) * CUT.thigh / CUT.shin : low)) + arm * (1 - ease(worn.sleeve - .25, worn.sleeve - .1, far)) * (1 - ease(1.7, 1.9, far)));
-    pos[i * 3] = (X * side - nx * tight) * H; pos[i * 3 + 1] = (Y - ny * tight) * H; pos[i * 3 + 2] = (Z - nz * tight) * H; nor[i * 3] = nx; nor[i * 3 + 1] = ny; nor[i * 3 + 2] = nz;
+    const slim = F[i * 2] < -3000 ? 1 - .25 * ease(.001, .012, F[i * 2 + 1] / 60000) : 1; // the face brings the skin of the neck down to the collar: what is above the collar here stays inside it
+    pos[i * 3] = (X * side * slim - nx * tight) * H; pos[i * 3 + 1] = (Y - ny * tight) * H; pos[i * 3 + 2] = (.005 + (Z - .005) * slim - nz * tight) * H; nor[i * 3] = nx; nor[i * 3 + 1] = ny; nor[i * 3 + 2] = nz;
   }
-  const geo = new THREE.BufferGeometry(), set = (k, arr, m, norm) => geo.setAttribute(k, new THREE.BufferAttribute(arr, m, norm)); set('position', pos, 3); set('normal', nor, 3); set('wear', wear, 3); set('skinIndex', a[k + 'bone'][0], 4); set('skinWeight', a[k + 'share'][0], 4, true);
+  const geo = new THREE.BufferGeometry(), set = (k, arr, m, norm) => geo.setAttribute(k, new THREE.BufferAttribute(arr, m, norm)); set('position', pos, 3); set('normal', nor, 3); set('wear', wear, 3); 
+  const bone = Uint8Array.from(B), share = Uint8Array.from(S); for (let i = 0; i < n; i++) { // the neck turns with the head, a little at its root and all the way under the jaw
+    const y = P[i * 3 + 1] * scale, o = i * 4, at = bone.subarray(o, o + 4).indexOf(12); if (at < 0 || F[i * 2] > -3000 || y < .28) continue; const was = share[o + at], to = Math.round(255 * nape(y, P[i * 3] * scale, P[i * 3 + 2] * scale)), rest = 255 - was; let sum = 0;
+    for (let j = o; j < o + 4; j++) if (j !== o + at) sum += share[j] = rest ? Math.floor(share[j] * (255 - to) / rest) : 0; share[o + at] = 255 - sum; }
+  set('skinIndex', bone, 4); set('skinWeight', share, 4, true);
   // Under closed clothes only the parts an opening can show are drawn: the neck, the waist where a jacket lifts, the wrists and ankles, and the arms out of a T-shirt.
   let index = a[k + 'index'][0]; if (worn.top) { const short = worn.sleeve < 1, seen = i => { const x = Math.abs(P[i * 3] * scale), y = P[i * 3 + 1] * scale, far = wear[i * 3]; return far > 2.9 ? far > 4.3 || y > -.1 : far > -.5 ? short || far > 1.45 : short || y > .235 ? short || x < .07 : worn.open && y > .17 && P[i * 3 + 2] > 0 ? x < .06 : y < .13; }; const l = []; for (let i = 0; i < index.length; i += 3) if (seen(index[i]) && seen(index[i + 1]) && seen(index[i + 2])) l.push(index[i], index[i + 1], index[i + 2]); index = new Uint16Array(l); }
+  // The head brings its own jaw and ears: the ones on this figure came through the cheeks as thin lines.
+  { const l = [], low = i => F[i * 2] > -3000 || P[i * 3 + 1] * scale < .336; for (let i = 0; i < index.length; i += 3) if (low(index[i]) && low(index[i + 1]) && low(index[i + 2])) l.push(index[i], index[i + 1], index[i + 2]); index = new Uint16Array(l); }
   geo.setIndex(new THREE.BufferAttribute(index, 1)); return geo;
 }
 
@@ -50,7 +60,7 @@ float deep_=max(wear.z*(.055+deeper*smoothstep(.06,.0,position.y/tall)),gaiter.w
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWear;varying vec3 vRest,vFlat;uniform vec3 bare,layer;uniform vec4 gaiter;uniform float tall,within;')
       .replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\n' + LAY)
       .replace('#include <color_fragment>', `#include <color_fragment>
-if(within>.5&&vWear.x<-.5&&vRest.y>.2*tall)discard;
+if(within>.5&&vWear.x<-.5&&vRest.y>.2*tall||gaiter.w<.5&&vWear.x<-.5&&vWear.y>-.0012&&vRest.y>.27*tall)discard; // above the collar the face brings its own neck
 float e_=vWear.y,w_=fwidth(e_)+1e-5,skin_=smoothstep(-w_,w_,e_);vec2 ux_,uy_,vx_,vy_;vec4 a_=lay(${sl}.,${ss.toFixed(3)},vRest,vFlat,ux_,uy_),b_=lay(${kl}.,${(ks * .6).toFixed(3)},vRest,vFlat,vx_,vy_);
 float joint_=smoothstep(.13,.0,abs(vWear.x-1.))*.5; // skin is a little redder over the elbow
 vec3 flesh_=bare*(.86+.18*a_.b/.784)*mix(vec3(1.),vec3(1.03,.9,.86),joint_)*(1.-.35*smoothstep(.007,0.,e_));

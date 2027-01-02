@@ -17,3 +17,7 @@ Rider options: `style` (the cut), `hair` (color), `wisps` (two strands in front 
 2. Add its name to `SLOTS.style.items` in `wardrobe.js`, to a group in `hub.js`, and to the four `lang-*.js` files.
 3. Pick who models it in `HAIR` in `tools/thumbs.mjs`, then run `node tools/thumbs.mjs`.
 4. Look at it from the front, side and back, with a helmet, with a hat and with no hat. `test/hair.test.mjs` checks that nothing hangs in the face and that no cut is too heavy.
+
+## The neck
+
+On a bare face or a beard nothing lies round the neck: the face mesh brings its own skin down to the collar of the base layer, and `skinOf` in `face.js` cuts it off in one clean line there. `nape` says how much each point stays with the shoulders (1 at the collar, 0 under the jaw). The shader bends the rest with the head, and lets go on the side the head tips towards. `nape` in `anatomy.js` is the same rule for the body underneath, so change both together. The body's own neck above the collar isn't drawn then. With a tube, skull mask or bandana the cloth ring in `makeHead` covers the neck as before.
