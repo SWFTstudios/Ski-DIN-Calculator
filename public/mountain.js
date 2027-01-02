@@ -196,7 +196,7 @@ export function makeFar(gl) {
   dome.renderOrder = 9; /* last, right at the back: only the sky you can see is worked out */ dome.frustumCulled = false; far.add(dome); const u = dome.material.uniforms;
   // `night` is 2 in the far north, `north` says the far hills are low ones.
   far.dim = v => { u.room.value = v; }; // how light the room is that you are in, in the made-up worlds that are indoors
-  RICH.tones = { ...tone, sun: { value: SUN }, night: u.night, room: u.room }; far.wide = v => { u.wide.value = +v; };
+  RICH.tones = { ...tone, sun: { value: SUN }, night: u.night, room: u.room }; far.wide = v => { u.wide.value = +!!v; };
   // Coming onto a neighbour's map can turn north round. The sky is turned with it, so its clouds stay where they were.
   far.face = a => { dome.rotation.y = a; }; dome.onBeforeRender = () => { u.sun.value.copy(SUN).applyAxisAngle(dome.up, -dome.rotation.y); };
   far.tone = tone; far.sea = v => { u.sea.value = v; }; // how much of what lies below the horizon is cloud (cloudsea.js)

@@ -25,3 +25,7 @@ test('a stronger device gets more grass, the weakest none', () => { assert.equal
 test('the top rows of a range hold only a smear of the picture above, so the sky leaves them out', () => { // or it stretches them into stripes overhead
   const t = fs.readFileSync(at('mountain.js'), 'utf8'), m = t.match(/seen=smoothstep\(\.10,\.20,what\.r\)\*\(1\.-smoothstep\((\.\d+),(\.\d+),u\.y\)\)/); assert.ok(m); assert.ok(+m[1] > .9 && +m[2] < .99); // ten rows of 640 at least
 });
+test('the sky gets a plain number, also on a mountain that never says how far its land goes', () => { // `wide` is missing on every run but the open mountains, and a missing number painted the whole sky black
+  const src = fs.readFileSync(at('mountain.js'), 'utf8'), set = src.match(/far\.wide = (v => \{[^}]*\})/)[1], u = { wide: {} }, f = Function('u', 'return ' + set)(u);
+  for (const [v, want] of [[undefined, 0], [false, 0], [true, 1]]) { f(v); assert.equal(u.wide.value, want); }
+});
