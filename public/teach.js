@@ -178,7 +178,7 @@ export function makeTeach({world,school,thoughts=()=>[],care=()=>'',calm=false})
   // The rider as big as the room between the words above and below allows. On the Feet card the camera goes down to the feet.
   const heels=new THREE.Vector3(), chest=new THREE.Vector3();
   function place(w,h,dt){
-    near+=((card==='feet'?1:0)-near)*(cut||calm?1:1-Math.exp(-dt*7));upper+=(close()-upper)*(cut||calm?1:1-Math.exp(-dt*5));const snug=1-.42*upper, wide=w>=700, beside=inGame()&&h<520, top=wordy?0:beside?104:!wide?(inGame()?112:192):h<520?48:70, low=wordy||beside?0:endH, tallest=Math.max(120,h-top-low), aside=beside?480:wide&&card?Math.min(180,w*.2):0, big=farOf(L.move)/4.9;
+    near+=((card==='feet'?1:0)-near)*(cut||calm?1:1-Math.exp(-dt*7));upper+=(close()-upper)*(cut||calm?1:1-Math.exp(-dt*5));const snug=1-.42*upper, wide=w>=700, beside=inGame()&&h<520, top=wordy?0:beside?104:!wide?(inGame()?112:192):h<520?48:70, low=wordy||beside?0:endH, tallest=Math.max(120,h-top-low), aside=beside?480:wide&&card?Math.min(180,w*.2):!wide&&L.coach.wind&&!inGame()&&!wordy&&!card?70:0, big=farOf(L.move)/4.9;
     const tall=(2.2*big*(1-near)+.95*near)*h/tallest, broad=(2.1*big*(1-near)+1.05*near)*h/(w-aside*(beside?1.05:1.4)), far=Math.max(tall,broad)/(2*Math.tan(cam.fov*Math.PI/360))*zoom*snug, j=show.joints();
     heels.set(...j[11]).add(new THREE.Vector3(...j[12])).multiplyScalar(.5);heels.y+=.08;heels.lerpVectors(show.centre,heels,near);chest.set(...j[2]).add(new THREE.Vector3(...j[3])).multiplyScalar(.5);heels.lerp(chest,.6*upper);
     cam.setViewOffset(w,h,aside/2,h/2-(top+tallest/2),w,h);cam.updateProjectionMatrix();if(circle&&!on.size&&!card)yaw+=dt*.45;frame(show,yaw,tilt+.26*upper,far*fit,0,heels);cam.updateMatrixWorld();
