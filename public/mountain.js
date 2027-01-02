@@ -82,7 +82,7 @@ export function makeFar(gl) {
     vec4 surveyed(){float a=u.x*6.2831853;vec2 g=vec2(sin(a),cos(a)),east=vec2(-way.x,way.y),north=way.yx; // of x (left) and z (down the trail)
       float e=dot(g,east),n_=dot(g,north),k=fract(atan(e,-n_)/6.2831853),v=(1.-u.y)*.999;
       #define PLANE(i) textureLod(view,vec2(k,(clamp(v,.002,.998)+i)/3.),0.).rgb
-      vec3 what=PLANE(2.);float seen=smoothstep(.10,.20,what.r);if(seen<=0.)return vec4(0.);
+      vec3 what=PLANE(2.);float seen=smoothstep(.10,.20,what.r)*(1.-smoothstep(.975,.985,u.y));if(seen<=0.)return vec4(0.); // the top rows hold a smear of the plane above, and the sky would stretch it into stripes overhead
       float le=(PLANE(0.).r*255.-128.)/127.,ls=(PLANE(1.).r*255.-128.)/127.,near=clamp((what.r*255.-60.)/195.,0.,1.),bare=what.g,wood=what.b;
       vec3 m=normalize(vec3(dot(vec2(le,-ls),east),sqrt(max(.02,1.-le*le-ls*ls)),dot(vec2(le,-ls),north)));
       vec2 p=u*vec2(4096.,640.);float lit=clamp(dot(m,sun)*1.55+.10,0.,1.),grain=n(p*.9)*.6+n(p*.37)*.4;
@@ -120,9 +120,9 @@ export function makeFar(gl) {
     gl.setRenderTarget(to); gl.autoClear = clears; };
   const repaint = () => { const same = painted === 'on ' + shown, off = lit.distanceTo(SUN); if (same && off < (next < 16 ? .2 : .05)) return; painted = 'on ' + shown; lit.copy(SUN); next = 0; if ((!same || off > .2) && !far.easy?.()) strips(16); }; // all of it at once stops a phone for seconds, so on a ride it takes a few pictures (creep)
   const tone = Object.fromEntries(['low', 'mid', 'high', 'glow', 'lit', 'shade', 'grey', 'haze', 'soil'].map(k => [k, { value: new THREE.Vector3() }])); for (const k of ['cover', 'gone', 'veil', 'odd']) tone[k] = { value: 0 };
-  const far = new THREE.Group(), dome = new THREE.Mesh(new THREE.SphereGeometry(860, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, pano: { value: pano.texture }, dawnMap: { value: null }, dawn: { value: 0 }, night: { value: 0 }, time: { value: 0 }, fells: { value: 1 }, room: { value: 1 }, sea: { value: 0 }, ...tone },
+  const far = new THREE.Group(), dome = new THREE.Mesh(new THREE.SphereGeometry(860, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN.clone() }, pano: { value: pano.texture }, dawnMap: { value: null }, dawn: { value: 0 }, night: { value: 0 }, time: { value: 0 }, fells: { value: 1 }, room: { value: 1 }, sea: { value: 0 }, wide: { value: 0 }, ...tone },
     vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
-    fragmentShader: `precision highp float;varying vec3 d;uniform vec3 sun;uniform sampler2D pano,dawnMap;uniform float dawn,night,time,fells,cover,gone,veil,odd,room,sea;uniform vec3 low,mid,high,glow,lit,shade,grey,haze,soil;${NOISE}
+    fragmentShader: `precision highp float;varying vec3 d;uniform vec3 sun;uniform sampler2D pano,dawnMap;uniform float dawn,night,time,fells,cover,gone,veil,odd,room,sea,wide;uniform vec3 low,mid,high,glow,lit,shade,grey,haze,soil;${NOISE}
       // Cloud: soft grey folds, darker underneath, that thicken into plain haze as the weather closes in.
       vec3 closed(vec3 c,vec3 q){float y=max(q.y,0.);vec2 p=q.xz/(y+.22);float w=n(p*.9+time*.02)*.5+n(p*2.1-time*.015)*.3+n(p*4.7)*.2;
         c=mix(c,grey*mix(.86,1.1,w),clamp(cover*1.25-.25*w,0.,1.)*mix(1.,.96,y));return mix(c,haze,max(veil,gone*exp(-y*9.)));}
@@ -136,7 +136,7 @@ export function makeFar(gl) {
         float seen=smoothstep(.03,.12,y)*(.35+.65*n(vec2(a.x*.6+4.,time*.015)));c+=(vec3(.10,.62,.36)*shine+vec3(.22,.08,.36)*top)*seen*.95*step(1.5,night); // 2 is a night in the far north, 1 is anywhere else
         c=closed(c,q);
         // The same far hills as by day. In the far north they are a fraction as tall, which is about what there is around Kuusamo.
-        float e=degrees(asin(q.y));vec4 m=texture2D(pano,vec2(atan(q.x,q.z)/6.2831853,clamp(((e>0.?e*fells:e)-(${LOW}.))/${HIGH - LOW}.,.002,.998)));
+        float e=degrees(asin(q.y));vec4 m=texture2D(pano,vec2(atan(q.x,q.z)/6.2831853,clamp(((e>0.?e*fells:e)-(${LOW}.))/${HIGH - LOW}.,.002,.998)))*(1.-wide);
         c=mix(c,m.rgb/max(m.a,.001)*vec3(.15,.20,.34)+vec3(.012,.02,.045),m.a);c=mix(c,haze,max(veil,m.a*gone));
         vec2 t=vec2(atan(q.x,q.z)*170.,e*6.),at=floor(t),off=.5+.5*(vec2(h(at+2.),h(at+8.))-.5);float town=smoothstep(.76,.9,n(at*vec2(.07,.13)+3.));
         c+=vec3(1.,.74,.42)*smoothstep(.26,.04,length(fract(t)-off))*(.4+.6*h(at+5.))*step(.6,h(at+.5))*town*smoothstep(-7.,-2.,e)*smoothstep(.1,-.7,e)*(1.-gone);
@@ -177,7 +177,7 @@ export function makeFar(gl) {
         float s=max(dot(q,sun),0.);c+=glow*(pow(s,6.)*.14+pow(s,60.)*.25+smoothstep(.9992,.9996,s));
         vec2 p=q.xz/(y+.16)*vec2(1.1,2.6);float w=n(p*1.3)*.5+n(p*2.9+4.)*.3+n(p*6.1)*.2;
         c=mix(c,mix(vec3(1.),glow,.35),smoothstep(.52,.86,w)*.42*smoothstep(.05,.3,y)*(1.-cover)*step(odd,1.5));c=closed(c,q);
-        vec4 m=texture2D(pano,vec2(atan(q.x,q.z)/6.2831853,clamp(((q.y>0.?fells:1.)*degrees(asin(q.y))-(${LOW}.))/${HIGH - LOW}.,.002,.998)));
+        vec4 m=texture2D(pano,vec2(atan(q.x,q.z)/6.2831853,clamp(((q.y>0.?fells:1.)*degrees(asin(q.y))-(${LOW}.))/${HIGH - LOW}.,.002,.998)))*(1.-wide); // where the real land is drawn all the way out, the picture of it stays away
         vec3 rock=m.rgb/max(m.a,.001);float wood=odd*smoothstep(.46,.28,dot(rock,vec3(.33)));rock*=mix(shade,lit,smoothstep(.55,.95,dot(rock,vec3(.33))));
         // Made-up worlds have no forests in the valley: bare ground in a colour of its own, with cracks of lava in it where odd is 3.
         if(odd>.5){wood=max(min(wood,1.),.9*smoothstep(.03,-.05,q.y));rock=mix(rock,soil*(.85+.6*dot(m.rgb,vec3(.33))+.22*n(vec2(atan(q.x,q.z)*14.,q.y*46.))),wood);vec2 v=vec2(atan(q.x,q.z)*9.,q.y*34.);rock+=glow*pow(1.-abs(2.*n(v+2.*n(v*.7))-1.),16.)*smoothstep(.02,-.10,q.y)*step(2.5,odd)*.9;}
@@ -196,6 +196,9 @@ export function makeFar(gl) {
   dome.renderOrder = 9; /* last, right at the back: only the sky you can see is worked out */ dome.frustumCulled = false; far.add(dome); const u = dome.material.uniforms;
   // `night` is 2 in the far north, `north` says the far hills are low ones.
   far.dim = v => { u.room.value = v; }; // how light the room is that you are in, in the made-up worlds that are indoors
+  RICH.tones = { ...tone, sun: { value: SUN }, night: u.night, room: u.room }; far.wide = v => { u.wide.value = +v; };
+  // Coming onto a neighbour's map can turn north round. The sky is turned with it, so its clouds stay where they were.
+  far.face = a => { dome.rotation.y = a; }; dome.onBeforeRender = () => { u.sun.value.copy(SUN).applyAxisAngle(dome.up, -dome.rotation.y); };
   far.tone = tone; far.sea = v => { u.sea.value = v; }; // how much of what lies below the horizon is cloud (cloudsea.js)
   // Only the unsurveyed downhill skyline gets the dawn painting. Leave weather and real terrain intact.
   let dawnTexture, dawnStrength = 0;
@@ -264,6 +267,24 @@ attribute float soft;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 rode=ridden(vSnow.xz);deep_=smoothstep(.42,.85,vSoft);rode*=1.-.93*deep_;rode*=1.-.65*smoothstep(.04,.16,1.-abs(normalize(cross(dFdx(vSnow),dFdy(vSnow))).y)); // nobody has ridden the deep snow yet
           diffuseColor.rgb*=1.-rode.z;
+          // Wind scours shallow, broken ribbons in exposed snow. Use world metres
+          // so adjacent terrain tiles and the replay camera see the same shapes.
+          float range_=length(vViewPosition);
+          float face_=abs(normalize(cross(dFdx(vSnow),dFdy(vSnow))).y);
+          float wind_=mix(.24,1.,max(wild,deep_))*(1.-smoothstep(52.,175.,range_));
+          if(wind_>0.){
+            vec2 drift_=vec2(vSnow.x+.36*vSnow.z,vSnow.z-.36*vSnow.x);
+            drift_.y+=3.4*vPatch.x+1.2*vPatch.y;
+            float crest_=sn(drift_*vec2(.14,1.35));
+            float cut_=smoothstep(.46,.86,crest_)*(.35+.65*vPatch.y);
+            diffuseColor.rgb*=1.-wind_*cut_*vec3(.17,.113,.06);
+          }
+          // Exposed faces get broken strata aligned to elevation across seams.
+          float rock_=(1.-smoothstep(.62,.89,face_))*(1.-smoothstep(120.,460.,range_));
+          if(rock_>0.){
+            vec2 layer_=vec2(dot(vSnow.xz,vec2(.17,.13)),vSnow.y*.74+vPatch.y*1.8);
+            diffuseColor.rgb*=1.-rock_*(.25*sn(layer_)+.13*sn(layer_*3.8));
+          }
           // Ice: scraped bare, blue grey and glassy, with a ragged edge.
           float ice_=smoothstep(.12,.55,-vSoft+(sn(vSnow.xz*vec2(1.7,.7))-.5)*.35*step(.02,-vSoft));diffuseColor.rgb*=mix(vec3(1.),vec3(.70,.80,.90)*(.93+.14*sn(vSnow.xz*vec2(5.,1.3))),ice_);
           // Round the lodges people have walked it all to lumps: the scan of a trodden path, at two sizes, and a little grey.

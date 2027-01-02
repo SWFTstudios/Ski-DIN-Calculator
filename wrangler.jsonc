@@ -7,7 +7,8 @@
   "previews": { "version_metadata": { "binding": "LIVE" }, "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] } },
   "version_metadata": { "binding": "LIVE" },
   "observability": { "enabled": true },
-  "vars": { "MAIL_FROM": "signin@laps.swftstudios.com" },
+  // Play counts (docs/stats.md). All three are public ids, not secrets. Leave one empty and that counter is off.
+  "vars": { "MAIL_FROM": "signin@laps.swftstudios.com", "CF_BEACON": "f164dcce374c453a8734540158a59dab", "GA_ID": "G-PT6RJ1W8XK", "POSTHOG_KEY": "phc_AwfkAWFJ3Xs2vcFLcjhN9CfeSfZ6nYStWvpXMTi3uMkb", "POSTHOG_REGION": "us" },
   "d1_databases": [{ "binding": "DB", "database_name": "laps", "database_id": "f65b3664-5fe1-4b7b-922a-8d48b9236d3c" }],
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   "migrations": [{ "tag": "rooms", "new_sqlite_classes": ["Room"] }],

@@ -28,6 +28,7 @@ const KEYS={
       nose:[[n.push,n.keys?'Tap to stay up':'Lean forward to stay up'],[n.brake,'Pull back if you tip too far'],[turn,'Butter'],[n.pop,'Pop out of it']],
       rail:[[turn,'Balance'],[n.keys?n.tweak:'','Gently'],[lean,'Nose / tail press'],[n.pop+' + '+lean,'Press, '+turn+' to butter'],[n.pop,'Lift to pop'],...n.one?[]:[[n.jump,'Pop off and grab']]],
       foot:[[n.body,'Walk'],[n.hands,'Hands'],[n.wave,'Wave'],[n.tweak,'Run'],[n.rodeoR,'Jump'],[n.rodeoL,'Sit'],[n.tail,'Crawl'],[n.nose,'Change your hold, or hands in pockets'],...look,[n.pop,'Pick up or put down your '+kit],[n.boots,'Boots'],[n.bindings,'Back into your '+kit]]
+      ,sled:[[n.push,'Gas'],[n.brake,'Brake, then reverse'],[turn,'Steer and lean'],...look,[n.bindings,'Stop, then get off']]
     }[state]).filter(([k])=>k);
   },
   /* The hints on screen with a keyboard: your steering keys drawn where they are under your fingers, the pop key under them, and a few more beside it.
@@ -42,7 +43,8 @@ const KEYS={
       tail:[{push:'Ease off',left:'Butter',brake:'Stay up',right:'Butter'},'Pop out',[]],
       nose:[{push:'Stay up',left:'Butter',brake:'Ease off',right:'Butter'},'Pop out',[]],
       rail:[{push:'Nose press',left:'Balance',brake:'Tail press',right:'Balance'},'Pop off',[]],
-      foot:[{rodeoL:'Sit',push:'Walk',rodeoR:'Jump',left:'Left',brake:'Back',right:'Right'},'',[['hands','Hands'],['wave','Wave'],['ball','Snowball'],['tweak','Run'],['help','All keys']]]
+      foot:[{rodeoL:'Sit',push:'Walk',rodeoR:'Jump',left:'Left',brake:'Back',right:'Right'},'',[['hands','Hands'],['wave','Wave'],['ball','Snowball'],['tweak','Run'],['help','All keys']]],
+      sled:[{push:'Gas',left:'Steer',brake:'Brake',right:'Steer'},'',[['bindings','Get off'],['camera','Camera'],['help','All keys']]]
     })[state];
     return {cells:six.map(a=>[a,n[a],cells[a]||'']),bar:bar&&n.pop?['pop',n.pop,bar]:null,rows:rows.map(([a,t])=>[a,a in n?n[a]:a,t]).filter(([,k])=>k)};
   },

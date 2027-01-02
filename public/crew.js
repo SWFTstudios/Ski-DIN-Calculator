@@ -97,14 +97,14 @@ export function makeCrew(take,course){
     return glide(keys);
   }
   // A lens carried round you, from places in time: [seconds, how far round, metres away, above the snow]. With `fly` it leaves the jump where you did.
-  function glide(keys,fly=false){
+  function glide(keys,fly=false,under=.45){
     const a=new Float64Array(n), r=new Float64Array(n), h=new Float64Array(n);
     for(let i=0,k=0;i<n;i++){const t=i/HZ;while(k<keys.length-1&&t>keys[k+1][0])k++;
       const p=keys[k], q=keys[Math.min(k+1,keys.length-1)], u=q===p?0:ease((t-p[0])/(q[0]-p[0]));
       a[i]=mix(p[1],q[1],u);r[i]=mix(p[2],q[2],u);h[i]=mix(p[3],q[3],u);}
     const A=smooth(a,.22), D=smooth(r,.22), rise=smooth(h,.2), es=new Float64Array(n), ex=new Float64Array(n), low=new Float64Array(n);
     for(let i=0;i<n;i++){es[i]=S[i]-Math.cos(A[i]-W[i])*D[i];const room=course.half(es[i])+1;ex[i]=clamp(X[i]+Math.sin(A[i]-W[i])*D[i],-room,room);low[i]=course.height(es[i],ex[i])+.45;
-      if(fly)for(const c of things)if(!c.rail&&i>=c.a&&i<=c.b+HZ){let j=i,d=1e9;for(let k=Math.max(0,i-HZ);k<=i;k++){const e=Math.hypot(path.s[k]-es[i],path.x[k]-ex[i]);if(e<d){d=e;j=k;}}low[i]=Math.max(low[i],path.y[j]+.45);}}
+      if(fly)for(const c of things)if(!c.rail&&i>=c.a&&i<=c.b+HZ){let j=i,d=1e9;for(let k=Math.max(0,i-HZ);k<=i;k++){const e=Math.hypot(path.s[k]-es[i],path.x[k]-ex[i]);if(e<d){d=e;j=k;}}low[i]=Math.max(low[i],path.y[j]+under);}}
     const floor=smooth(highest(low,.1),.12), want=new Float64Array(n);
     for(let i=0;i<n;i++){const y=floor[i]-.45+rise[i];want[i]=Math.min(y+2.6,clear(es[i],ex[i],y,i));}
     const ey=smooth(highest(want,.12),.16);
@@ -244,14 +244,14 @@ export function makeCrew(take,course){
   function angled(id,{side:want,near,high}){
     const A=ANGLES.LIST[id], wish=want==='left'?1:want==='right'?-1:A.lamps?-1:0, last=(n-1)/HZ;
     if(A.ride){
-      const keys=[], home=wish||things[0]?.side||1, spot=(t,k,[a,r,h])=>keys.push([t,a*k*Math.PI/180,Math.max(1.6,r*near),h*high]);
+      const keys=[], home=wish||things[0]?.side||1, spot=(t,k,[a,r,h])=>keys.push([t,a*k*Math.PI/180,Math.max(A.reach?1.1:1.6,r*near),h*high]);
       things.forEach((t,i)=>{
         const k=wish||t.side, d=t.land-t.off, before=things[i-1]?.land??-9, after=things[i+1]?.off??1e9;
         const list=[[0,-1.4,...A.ride],...(A.trick||[]),[1,1.8,...A.ride]].map(([u,sec,...v])=>[u*d+sec,v]).sort((a,b)=>a[0]-b[0]);
         for(const [q,v] of list)if(!(q<0&&t.off+q<before+.35||q>d&&t.off+q>after-.35)&&!(keys.length&&t.off+q<=keys.at(-1)[0]))spot(t.off+q,k,v);
       });
       if(!keys.length)spot(0,home,A.ride);
-      return {...glide(keys,A.fly),A};
+      return {...glide(keys,A.fly,A.reach?-.35:.45),A};
     }
     const P=A.stand, list=[], out=P.out*near, down=P.down*near, step=P.every;
     const put=(p,j,k)=>{p.h=P.high*high;p.side=k;p.a=j;const q=settle(p,!!P.far,Math.min(2.4,1.5+out*.3));q.aim=mid[clamp(j,0,n-1)];list.push(q);};

@@ -56,6 +56,17 @@ function drawKicker(course, h) {
 }
 function drawRing(o, look) {
   const g = new THREE.Group(); g.position.set(o.x, o.y, o.s); g.rotation.y = o.way;
+  // Segmented ceramic collar and dark joints outside the scoring aperture.
+  if (look === 'dust') {
+    const parts = [];
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      parts.push(tint(new THREE.TorusGeometry(o.r + 1.18, .34, 6, 8, .445).rotateZ(a),
+        i % 3 ? '#697588' : '#d1dae3'));
+      parts.push(tint(new THREE.BoxGeometry(.54, .17, .92).translate(o.r + 1.18, 0, 0).rotateZ(a), '#202938'));
+    }
+    mesh(merge(parts), paint('#ffffff', { vertexColors: true, shininess: 64 }), g, false);
+  }
   if (look === 'icing') { mesh(new THREE.TorusGeometry(o.r + .7, 1.05, 12, 40), paint('#d99a55'), g, false); mesh(new THREE.TorusGeometry(o.r + .7, 1.12, 12, 40).scale(1, 1, .8).translate(0, 0, -.3), glow(o.colour, .45), g, false); return g; }
   mesh(new THREE.TorusGeometry(o.r, .24, 10, 44), glow(o.colour, 1), g, false); mesh(new THREE.TorusGeometry(o.r + .75, .07, 6, 44), glow('#ffffff', .8), g, false); return g;
 }

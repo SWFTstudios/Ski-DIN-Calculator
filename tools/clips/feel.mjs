@@ -19,4 +19,9 @@ export const CUT=[
  c('click-board',{...R,...B,...l('b-strap-in',335,{x:13}),ride:8},1.2,3.9,'boots',{w:'wine'}),
  c('slow-ski',{...R,...l('grab-japan-tweaked','Last booter',{v:16}),ride:6.5},3.2,4.9,'beside',{w:'rust',rate:.4}),
  c('slow-board',{...R,...B,...l('b-grab-method-tweaked','Last booter',{v:16}),ride:6.5},3.2,4.9,'beside',{w:'navy',rate:.4}),
+ // the small things riders do by themselves (public/habits.js), not on the page yet. Check these at 6 pictures a second and step 1: bigger steps skip past a habit.
+ c('own-breath',{...R,...l('habit-breath-hands',341,{x:15}),ride:6},.7,2.5,'front',{w:'olive',near:.6}),
+ c('own-head',{...R,...B,...l('b-habit-claim-head',318,{x:12,v:8}),ride:7},1,3.2,'front',{w:'wine',near:.6}),
+ c('own-stretch',{...R,...l('habit-arm-across',341,{x:15}),ride:6},.7,2.5,'front',{w:'navy',near:.6}),
+ c('own-claim',{...R,...l('habit-claim-both',318,{x:12,v:8}),ride:7},1,3.2,'front',{w:'rust',near:.6}),
 ];

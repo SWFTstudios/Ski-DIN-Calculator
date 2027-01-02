@@ -19,3 +19,16 @@
 #loading .loadActs .main{background:#ceff29;border-color:#ceff29;color:#0b1114}
 #loading .why{flex-basis:100%;font-size:13px;line-height:1.35;color:#ffffffb8;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){#loading .art img{animation:none}}
+
+/* The lower word fills with real mountain progress. */
+#loading .swftIntro{position:absolute;top:calc(50% - 52px);left:50%;transform:translate(-50%,-50%);width:min(63vw,420px,52svh);filter:drop-shadow(0 5px 18px #020710bb);pointer-events:none}
+#loading .swftIntro svg{display:block;width:100%;overflow:visible}
+#loading .swftIntro svg:first-child path{animation:swftCarve .55s cubic-bezier(.16,.85,.3,1.16) calc(var(--i)*75ms) backwards}
+#loading .swftIntro svg+svg{animation:swftReveal .5s ease-out .24s backwards}
+#loading .swftIntro svg:last-child{position:absolute;bottom:0;clip-path:inset(0 calc((1 - var(--ride-progress,0))*100%) 0 0);transition:clip-path .4s ease-out}
+#loading.stuck .swftIntro{display:none}
+@keyframes swftCarve{from{transform:translate(-110px,12px);opacity:0}to{transform:translate(0);opacity:1}}
+@keyframes swftReveal{from{opacity:0}to{opacity:1}}
+@media(max-height:490px){#loading .swftIntro{width:min(37vw,40svh)}}
+@media(max-height:280px){#loading .swftIntro{display:none}}
+@media(prefers-reduced-motion:reduce){#loading .swftIntro *{animation:none!important;transition:none!important}#loading{transition:none}}

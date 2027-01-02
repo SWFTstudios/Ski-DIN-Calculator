@@ -7,6 +7,16 @@ body[data-ride=go]:not(.peek) #v-ride #exitRide,
 body[data-ride=go]:not(.peek) #camPick:not(.flash,.open),
 body[data-ride=go].hintsRead:not(.peek) #v-ride #keyBar{opacity:0;visibility:hidden;pointer-events:none}
 body[data-ride=go] #rec button{opacity:.82}
+/* The camera, the marker and your line wait too. What is running stays: the recording clock, and the marker once there is one to go back to. */
+#rec button,#runInfo,.game>div>span,#footpad .fpBall{transition:opacity .25s,visibility .25s}
+body[data-ride=go]:not(.peek) #v-ride #rec button:not(#recDot[aria-pressed=true],#spotBtn[data-v*="|true|"]){opacity:0;visibility:hidden;pointer-events:none}
+body[data-ride=go].calm:not(.peek) #v-ride #runInfo:not(:has(:is(#contestLine,#storyLine,#dareLine,#called,#handNote):not(:empty),#score:is(.open,.won,.lost),#purse:not([hidden]))){opacity:0;visibility:hidden}
+body[data-ride=go].hintsRead:not(.peek,[data-lesson]) :is(#leftHint,#rightHint){opacity:0}
+body[data-ride=go]:not(.peek) #footpad[data-on=ride] .fpBall:not(.on,.lit){opacity:.5}
+/* The ring on whoever a snowball would go to shows once you hold the button */
+body[data-ride=go]:not(.peek) #crewTags .aim:not(.lock,.got){opacity:0}
+/* The next turn-off: one quiet line until you are taking it */
+body[data-ride=go] #turnOff:not(.on){min-height:44px;padding:5px 12px;border:1px solid #ffffff73;background:rgb(11 14 15/calc(var(--signs,.72)*.7));font-size:14px}body[data-ride=go] #turnOff:not(.on) small{display:none}body[data-ride=go] #turnOff:not(.on) b{font-size:18px}
 body[data-ride=go] #riderName:not(.onTrail){display:none}
 
 /* One button to pause, and it says so */
@@ -34,7 +44,7 @@ body[data-ride=wait] #v-ride #surface{color:var(--onacc)}body[data-ride=wait] #v
 body[data-lesson] #score{display:none}
 
 /* Over the mountain: what you read while riding is see-through, and nothing sits on the next feature. --signs is the setting, set by ridehud.js. */
-body[data-ride=go] #v-ride :is(#runInfo,.telemetry,#rec button){background:rgb(11 14 15/calc(var(--signs,.72)*.8));box-shadow:none}
+body[data-ride=go] #v-ride :is(#runInfo,#crew,.telemetry,#rec button){background:rgb(11 14 15/calc(var(--signs,.72)*.8));box-shadow:none}
 body[data-ride=go] #repReadout{display:none}
 #marks span{background:rgb(11 14 15/calc(var(--signs,.72)*.85));color:#fff;box-shadow:none;margin-top:-30px;opacity:calc(var(--near,1)*min(1,var(--signs,.72) + .28));transition:opacity .2s}
 #marks span::after{border:0;width:1.5px;height:26px;background:#fff;box-shadow:0 0 0 .5px #0b0e0f80}
@@ -112,3 +122,8 @@ body[data-ride=paused]:not([data-lesson]) #v-ride.paused #pause{display:block;po
 #helpTip[hidden],.filming #helpTip{display:none}#helpTip p{margin:0 0 10px}#helpTip div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}#helpTip button{min-height:44px;padding:0 16px}
 /* Something new to see in the menu */
 #v-ride #rideHelp.isNew{position:relative}#rideHelp.isNew::after{content:"";position:absolute;top:-4px;right:-4px;width:13px;height:13px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #0b0e0f}
+
+/* While you ride, the two thumb pads are glass: the snow shows through, and dark edges keep the words readable on white. */
+body:not(.keys)[data-ride=go] #v-ride .game button{background:#0f1c2461;box-shadow:inset 0 0 0 1px #0c203640;text-shadow:0 0 3px #0b1419,0 1px 4px #0b1419}
+body:not(.keys)[data-ride=go] #v-ride .game button.pressed{box-shadow:0 0 0 2px #dbff7199}
+body:not(.keys)[data-ride=go] #v-ride .game button :is(i,.on,.aim){text-shadow:none}

@@ -27,10 +27,10 @@ else {
   COLORS.show(COLORS.saved());
   addEventListener('storage', () => COLORS.show(COLORS.saved()));
 
-  const game = /^\/(play|index\.html)$/.test(location.pathname), inside = window !== parent && location.search === '?in=1', page = document.documentElement;
+  const game = /^\/(play|demo|index\.html)$/.test(location.pathname), inside = window !== parent && location.search === '?in=1', page = document.documentElement;
   if (inside) page.classList.add('inside'); // the gear page, shown within the game so full screen carries on
   const draw = d => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-  const LOGO = '<svg viewBox="0 0 461 119" aria-hidden="true"><g fill="currentColor" transform="translate(29 2) skewX(-14)"><path d="M1 75H33V87Q33 93 41 93T49 86Q49 80 42 77L15 62Q1 54 1 34Q1 0 43 0Q82 0 82 32V39H50V30Q50 23 42 23T34 30Q34 35 41 39L68 54Q82 62 82 81Q82 115 40 115Q1 115 1 85Z"/><path d="M78 2H160V30H137V113H102V30H78Z"/><path d="M163 2H233V29H197V44H229V70H197V86H233V113H163Z"/><path d="M237 2H307V29H271V44H303V70H271V86H307V113H237Z"/><path d="M311 2H389V26L350 86H389V113H310V89L349 29H311Z"/><path d="M393 2H430L425 78H397ZM395 83H426V113H395Z"/></g></svg>';
+  const LOGO = '<svg viewBox="0 0 540 72" aria-hidden="true"><g transform="translate(16 0) skewX(-12)" fill="currentColor"><path d="M10,0 54,0 54,16 19,16 19,26 44,26 54,36 54,62 44,72 0,72 0,56 35,56 35,46 10,46 0,36 0,10ZM58,0 76,0 79,43 88,0 104,0 112,43 116,0 134,0 124,72 103,72 96,38 89,72 68,72ZM138,0 186,0 186,17 158,17 158,29 182,29 182,46 158,46 158,72 138,72ZM190,0 244,0 244,18 227,18 227,72 207,72 207,18 190,18Z"/><path fill="var(--acc,#ceff29)" d="M276,0 320,0 320,16 285,16 285,26 310,26 320,36 320,62 310,72 266,72 266,56 301,56 301,46 276,46 266,36 266,10ZM325,0 345,0 364,37 364,0 382,0 382,72 363,72 343,35 343,72 325,72ZM397,0 434,0 444,10 444,62 434,72 397,72 387,62 387,10ZM407,17 407,55 424,55 424,17ZM448,0 466,0 469,43 478,0 494,0 502,43 506,0 524,0 514,72 493,72 486,38 479,72 458,72Z"/></g></svg>';
   const PAGES = [['ride', 'Mountain', 'M2 19 10 4l5 9 3-5 5 11ZM7 10l3 2 2-3'], ['tricks', 'Tricks', 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14'], ['me', 'Rider', 'M4 21a8 8 0 0 1 16 0M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0']];
 
   const FULL = {
@@ -58,7 +58,7 @@ else {
     connectedCallback() {
       if (inside) return this.remove();
       const here = location.pathname === '/gear.html' ? 'me' : '', to = k => (game ? '#' : '/play#') + k;
-      this.innerHTML = `<nav class="dock" aria-label="App"><a class="home" href="/" aria-label="STEEZ! home">${LOGO}</a>${PAGES.map(([k, n, d]) => `<a href="${to(k)}"${k === here ? ' aria-current="page"' : ''}>${draw(d)}${n}</a>`).join('')}<a class="tool" href="${to('colors')}" aria-label="Colors" title="Colors"><i></i></a>${FULL.can ? '<button class="tool" data-full></button>' : ''}</nav>`;
+      this.innerHTML = `<nav class="dock" aria-label="App"><a class="home" href="/" aria-label="SWFT SNOW home">${LOGO}</a>${PAGES.map(([k, n, d]) => `<a href="${to(k)}"${k === here ? ' aria-current="page"' : ''}>${draw(d)}${n}</a>`).join('')}<a class="tool" href="${to('colors')}" aria-label="Colors" title="Colors"><i></i></a>${FULL.can ? '<button class="tool" data-full></button>' : ''}</nav>`;
       label();
     }
   });

@@ -2,6 +2,7 @@
    pockets, a hand on the rail or wall beside you, a shoulder turned to slip past someone, going down to get under a bar, and the small things
    people do when they stand about. onfoot.js has the legs. Everything is plain numbers on the rider, so replays and friends show it too.
    docs/on-foot.md says which of it was read from footage. */
+import {HABITS,habitOnFoot,fits,choose} from './habits.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 const wrap=a=>a-Math.round(a/(2*pi))*2*pi, follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
 
@@ -21,9 +22,9 @@ export const GRIPS={
     {name:'stood on the snow',sh:1,at:[.075,0,.1],turn:[-1.5,0,0],ground:true,own:[0,.05,.6],roll:1,with:0}],
   board:[
     {name:'under your # arm',sh:1,at:[.025,-.2,.02],turn:[-.3,0,0],slide:0,own:[.045,-.085,.01],roll:1,with:.45},
-    {name:'low in your # hand',sh:1,at:[.085,-.385,.02],turn:[-.1,.03,0],slide:0,own:[.006,.075,.02],roll:1,with:.12},
+    {name:'low in your # hand',sh:1,at:[.085,-.385,.05],turn:[-.52,.08,0],slide:.05,own:[.006,.075,.0],roll:1,with:.12},
     {name:'behind your back',sh:0,at:[0,-.33,-.125],turn:[0,pi/2,0],slide:0,own:[0,-.05,.13],other:[0,-.05,-.13],roll:1,with:.5,round:1},
-    {name:'stood on the snow',sh:1,at:[.1,0,.11],turn:[-1.5,0,0],ground:true,own:[0,.05,.6],roll:0,with:0}]};
+    {name:'stood on the snow',sh:.45,at:[0,0,.17],turn:[-1.47,0,0],ground:true,nose:true,own:[0,.012,.022],roll:0,with:0}]};
 export const wayOf=g=>g>>1, sideOf=g=>g&1?1:-1; // + is your left
 export const gripName=p=>GRIPS[p.board?'board':'ski'][wayOf(p.grip||0)].name.replace('#',sideOf(p.grip||0)>0?'left':'right');
 export const SHIFT=1.15; // s: from one hold to the next
@@ -108,13 +109,24 @@ export function handle(p,course,dt,way,size,H=1.75){
   const cold=p.still>1&&p.idleAt<0&&p.idlePick==='pocket', want=(p.pockets||cold)&&!p.run&&p.v<2.3&&!p.fix&&!p.act&&!p.hop&&!(p.fly>0)&&!p.crawling&&!p.seated&&!talk&&!p.guard;
   p.pocket=clamp(p.pocket+dt/.55*(want?1:-1.3),0,1);
   /* Standing about */
-  if(p.idle){p.idleT+=dt/IDLES[p.idle].time*(still?1:2.6);if(p.idleT>=1||p.act||p.fly>0||talk){p.idle=p.idleT=0;p.idleAt=4+5*roll(p);}}
-  else if(!still||talk){p.idleAt=2.5+2*roll(p);p.idlePick=null;}
-  else if(!(p.puff>.45)&&p.gripT>=1&&(p.idleAt-=dt)<0&&!p.idlePick){
-    const free=freeHand(p), list=IDLES.map((o,i)=>i).filter(i=>i&&(free===2||IDLES[i].hands<2)), at=Math.floor(roll(p)*(list.length+(free===2&&!p.pockets?3:0)));
-    if(at>=list.length)p.idlePick='pocket',p.pocketFor=6+6*roll(p,1);else{p.idle=list[at];p.idleT=1e-4;}
+  const doing=p.idle?IDLES[Math.abs(p.idle)]:null, ways=doing?.habit?.when.includes('w')?'w':'s', strolling=p.v>.7&&p.v<2.5&&!p.run&&!p.fix&&!p.act&&!p.hop&&!p.seated&&!p.prone&&!p.crawling&&!(p.fly>0)&&!p.stepping&&!(p.duck>0)&&!p.touches&&Math.abs(p.past||0)<.2&&!p.pockets;
+  if(p.idle){const fine=doing&&(still||strolling&&ways==='w');p.idleT+=dt/(doing?.time||1)*(fine?1:2.6);if(p.idleT>=1||p.act||p.fly>0||talk){p.slowly=!!doing?.habit?.long;p.idle=p.idleT=0;p.idleAt=(strolling?3:p.slowly?1.5:3)+4*roll(p);}}
+  else if(strolling&&!talk){ // out for a walk
+    if(!p.strolls){p.strolls=1;p.idleAt=3+3*roll(p);p.idlePick=null;}
+    if((p.idleAt-=dt)<0){const n=pickOf(p,'w');if(n){p.idle=n;p.idleT=1e-4;}else p.idleAt=3;}
+  }
+  else if(!still||talk||p.iced>.2){p.idleAt=2.5+2*roll(p);p.idlePick=null;p.strolls=0;}
+  else if((p.strolls&&(p.strolls=0,p.idleAt=Math.max(p.idleAt,2)),!(p.puff>.45))&&p.gripT>=1&&(p.idleAt-=dt)<0&&!p.idlePick){
+    const free=freeHand(p), at=roll(p);
+    if(free===2&&!p.pockets&&at<.12)p.idlePick='pocket',p.pocketFor=6+6*roll(p,1);else{const n=pickOf(p,'s');if(n){p.idle=n;p.idleT=1e-4;}else p.idleAt=3;}
   }
   if(p.idlePick==='pocket'&&p.idleAt<-(p.pocketFor||8)){p.idlePick=null;p.idleAt=3+3*roll(p);}
+}
+// The next small thing to do. Below zero it is the other way round: the left hand does the work. With gear in one hand, the free hand does.
+function pickOf(p,when){
+  const free=freeHand(p), have={board:p.board,poles:false,hands:free===2?2:free?1:0,cold:p.chilly,tired:p.puff>.15,slow:true}, list=[];
+  IDLES.forEach((o,i)=>{if(!o)return;if(o.habit?fits(o.habit,when,have)&&!(p.haul&&o.habit.time>4.5):when==='s'&&(free===2||o.hands<2))list.push(i);});
+  const n=choose(list,p,p.lately||=[]);if(n<0)return 0;return IDLES[n].habit&&(free===2?roll(p,1)<.5:free>0)?-n:n;
 }
 const roll=(p,i=0)=>{const v=Math.sin((p.sway+i*3.1)*91.7+p.s*7.13)*43758.5453;return v-Math.floor(v);}; // from where and when you are, so a run plays back the same
 
@@ -131,7 +143,9 @@ export const IDLES=[null,
   {name:'about',time:3.6,hands:0,do(b,u){const t=track(u,[[0,0],[.25,1],[.45,1],[.7,-.85],[.85,-.85],[1,0]]);b.twist+=.42*t;b.hips+=.12*t;b.look+=.75*t;b.nod-=.04;}},
   {name:'wrist',time:2.8,hands:1,do(b,u,to,i){const k=held(u,.22,.78);to(i,[-.03,-.1,.16],k);b.nod+=.34*k;b.look-=(i?-1:1)*.16*k;}},
   {name:'zip',time:2,hands:1,do(b,u,to,i){const k=held(u,.25,.85);to(i,[0,track(u,[[.2,-.24],[.6,-.03],[1,-.03]]),.1],k);b.nod+=.2*k*(1-u);b.nod-=.14*ease((u-.4)/.3)*k;}},
-  {name:'roll',time:2.6,hands:0,do(b,u,to){const k=Math.sin(pi*u);b.tilt+=.13*Math.sin(u*2*pi)*k;b.lean-=.05*k;b.look+=.2*Math.sin(u*4*pi)*k;}}];
+  {name:'roll',time:2.6,hands:0,do(b,u,to){const k=Math.sin(pi*u);b.tilt+=.13*Math.sin(u*2*pi)*k;b.lean-=.05*k;b.look+=.2*Math.sin(u*4*pi)*k;}},
+  // And everything in habits.js, on foot and on the snow. Recordings keep the number, so both lists only ever grow at the end.
+  ...HABITS.map(h=>({name:h.id,time:h.time,hands:h.hands,habit:h}))];
 /* Changes a pose from onfoot.js: `b` has hip, lean, twist, tilt, look, nod, feet and hands, in metres. `shoulders(b)` gives both shoulders. */
 export function handled(b,p,H,shoulders){
   const k=H/1.75, free=freeHand(p), can=i=>free===2||free===(i?-1:1), go=ease(p.v/.5), idle=(1-go)*(p.act?0:1);
@@ -140,6 +154,9 @@ export function handled(b,p,H,shoulders){
   // Loaded on one side you lean a little the other way, and the shoulder under the load keeps still.
   if(p.haul&&p.gripT!==undefined){const m=ease(p.gripT), load=g=>[1,.9,.45,0][wayOf(g)]*(p.board&&wayOf(g)===2?0:1)*sideOf(g), l=mix(load(p.gripA),load(p.gripB),m)*(1-.6*(p.fix?1:0));b.tilt+=.055*l;b.hip[0]+=.012*l*k;
     const hitch=Math.max(0,1-Math.abs((p.sway%19)-9)/.35)*Math.abs(l);b.hip[1]+=.018*ease(hitch)*k;b.tilt-=.05*ease(hitch)*Math.sign(l);} // now and then it gets shrugged back into place
+  // With the board stood in front of you there is nothing to hold up: the weight goes onto the leg beside it, and the other knee gives.
+  if(p.haul&&p.board&&p.gripT!==undefined){const m=ease(p.gripT), at=g=>wayOf(g)===REST?1:0, w=mix(at(p.gripA),at(p.gripB),m)*idle, s=sideOf(at(p.gripB)?p.gripB:p.gripA), f=b.feet[s>0?1:0];
+    b.hip[0]+=s*.045*k*w;b.hip[1]-=.012*k*w;b.tilt-=s*.075*w;b.hips+=s*.1*w;b.twist-=s*.08*w;b.nod+=.06*w;f.z+=.07*k*w;f.y+=.018*k*w;f.tip+=.16*w;f.x-=s*.03*k*w;}
   // Under a bar: the knees go first, then the back, with the eyes still ahead.
   if(p.duck){const d=p.duck/.75;b.hip[1]-=.46*d*k*(1+.12*d);b.hip[2]-=.1*d*k;b.lean+=.86*d;b.nod-=.1*d;b.look*=1-.4*d;const sh=shoulders(b);[0,1].forEach(i=>pull(i,[sh[i][0]+(i?-1:1)*.06*k,sh[i][1]-.42*k*(1-.3*d),sh[i][2]+.16*k],ease(d*1.4)*.8));}
   // Slipping by: the near shoulder goes back, the arms come in, and the hips follow a little.
@@ -148,7 +165,9 @@ export function handled(b,p,H,shoulders){
   const gone=idle*ease((p.puff-.4)/.25)*(p.fix||p.seat||p.idle?0:1);
   if(gone>0&&free===2){const heave=Math.sin(p.sway*3.4)*.02;b.hip[1]-=.1*gone*k;b.hip[2]-=.13*gone*k;b.lean+=(.8+heave)*gone;b.nod+=.12*gone+heave*2*gone;b.look*=1-gone;b.twist*=1-gone;b.tilt*=1-gone;
     [0,1].forEach(i=>{const f=b.feet[i], s=i?-1:1;pull(i,[mix(f.x,b.hip[0]+s*.09*k,.5)+s*.012,mix(f.y+.09,b.hip[1],.56)+.03*k,mix(f.z,b.hip[2],.4)+.17*k],gone);});}
-  if(p.idle&&IDLES[p.idle]){const o=IDLES[p.idle], u=p.idleT, one=free===2?1:free>0?0:1;o.do(b,u,(i,at,w)=>{const sh=shoulders(b), mid=sh[0].map((v,j)=>(v+sh[1][j])/2), s=i?-1:1, cy=Math.cos(b.twist), sy=Math.sin(b.twist), x=at[0]*s*H, z=at[2]*H+at[1]*H*Math.sin(b.lean);pull(i,[mid[0]+x*cy+z*sy,mid[1]+at[1]*H*Math.cos(b.lean),mid[2]+z*cy-x*sy],w);},one,H);}
+  const habit=IDLES[Math.abs(p.idle)]?.habit;
+  if(habit)habitOnFoot(habit,b,p,p.idleT,p.idle<0?0:1,H,{pull,can,mid:b=>{const sh=shoulders(b);return sh[0].map((v,j)=>(v+sh[1][j])/2);}});
+  else if(p.idle&&IDLES[p.idle]){const o=IDLES[p.idle], u=p.idleT, one=free===2?1:free>0?0:1;o.do(b,u,(i,at,w)=>{const sh=shoulders(b), mid=sh[0].map((v,j)=>(v+sh[1][j])/2), s=i?-1:1, cy=Math.cos(b.twist), sy=Math.sin(b.twist), x=at[0]*s*H, z=at[2]*H+at[1]*H*Math.sin(b.lean);pull(i,[mid[0]+x*cy+z*sy,mid[1]+at[1]*H*Math.cos(b.lean),mid[2]+z*cy-x*sy],w);},one,H);}
   // The rail beside you takes your hand, and you lean on it a little when you stand.
   if(p.palm){const i=p.palm>0?0:1, w=ease(Math.abs(p.palm))*(p.act?0:1);pull(i,[p.palmX,p.palmY,p.palmZ],w);if(can(i))b.tilt-=(i?-1:1)*.07*w*idle;}
   if(p.pocket){const w=ease(p.pocket), c=Math.cos(b.hips), n=Math.sin(b.hips);[0,1].forEach(i=>{const s=i?-1:1, x=s*.083*H, z=.048*H;pull(i,[b.hip[0]+x*c+z*n,b.hip[1]+.028*H,b.hip[2]+z*c-x*n+b.lean*.03*H],w);});b.lean+=.03*w;b.twist*=1-.35*w;}

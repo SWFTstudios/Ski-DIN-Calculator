@@ -4,7 +4,7 @@
 'use strict';
 const PIC=k=>`relief/${k}-card.webp`;
 // A picture for each section: the game itself, photographed by tools/doorshots.mjs. `at` is the part of it a narrow card shows.
-const PICS={story:['door-story','56% 62%'],calls:['door-calls','22% 70%'],mountain:['copper','50% 30%'],contests:['contest','50% 40%'],friends:['door-friends','52% 72%'],film:['door-film','44% 48%'],
+const PICS={demo:['laps','50% 50%'],story:['door-story','56% 62%'],calls:['door-calls','22% 70%'],mountain:['copper','50% 30%'],contests:['contest','50% 40%'],friends:['door-friends','52% 72%'],film:['door-film','44% 48%'],
   rider:['door-rider','70% 34%'],learn:['academy','50% 60%'],controls:['door-controls','40% 90%'],settings:['superpipe','50% 45%']};
 // Where the camera goes while a section is lit or open: r metres away, e how high (in radians), front how far round from the rider's face.
 const VIEWS={story:{r:5.6,e:.1,front:2.5},calls:{r:3.1,e:.16,front:-.7},mountain:{r:10,e:.3,front:2.7},contests:{r:4.8,e:.02,front:.6},friends:{r:6.4,e:.14,front:1.1},film:{r:4.6,e:.03,front:-1.5},rider:{r:3,e:.1,front:.45},learn:{r:4.6,e:.3,front:-2.4},controls:{r:3,e:.3,front:-1.1}};
@@ -14,12 +14,13 @@ const COURSE_PICS={laps:'laps',superpipe:'superpipe',superstar:'superstar',payda
 
 /* What stands on the front of the menu, the most important first. Few enough to read at a glance, for a child or for somebody who never plays: whatever is wanted less often
    is in MORE, one press away. A name is a section (DOORS in hub.js), `page:` a page of its own, `go:` another part of the app. Whatever is not there right now is left out. */
-const FRONT={solo:['page:map','mountain','story','contests','rider','learn','settings','more'],multi:['page:online','page:party','page:map','mountain','contests','rider','settings','more']};
+const FRONT={solo:['page:map','mountain','story','contests','rider','learn','settings','more'],multi:['page:online','page:party','page:map','mountain','contests','rider','settings','more'],demo:['page:demo','story','page:weather','rider','film','learn','page:full','more']};
 const RIDER_LINKS=['go:gear','go:me'];
-const MORE={solo:['film','calls','go:tricks','page:share','page:saves','controls'],multi:['page:share','page:ghosts','page:match','film','go:tricks','learn','controls']};
+const MORE={solo:['film','calls','go:tricks','page:pals','page:share','page:saves','controls'],multi:['page:pals','page:share','page:ghosts','page:match','film','go:tricks','learn','controls'],demo:['page:map','calls','go:tricks','page:saves','settings','controls']};
 /* One line about every page, for its tile: what you do there, in a rider's words, but clear to somebody who has never been on snow. Say what it is before being funny, and keep it under
    55 characters. A new page needs a line here, and the line needs its words in the four languages (docs/languages.md). `more`, `gear`, `tricks` and `me` are no pages of the menu but have tiles too. */
-const SAY={share:'Bring a friend, rate the game, test new stuff first', saves:'Save your spot, go back, or start fresh', skills:'Land tricks, stack XP, level up', crew:'The homies who ride with you',
+const SAY={pals:'Your homies’ newest clips. Drop them a cheer', demo:'Tick off everything there is to try',full:'Every mountain, all seven acts, and your friends',
+  share:'Bring a friend, rate the game, test new stuff first', saves:'Save your spot, go back, or start fresh', skills:'Land tricks, stack XP, level up', crew:'The homies who ride with you',
   map:'Tap your next spot and signs lead the way', online:'Up to eight homies, one mountain', party:'Everybody on one screen. Couch session!',
   ghosts:'Chase a friend’s best line', match:'Call a trick, pass the phone. Can they match it?', story:'See what’s next and get after it',
   texts:'See what the crew is up to', kit:'Give your phone some steez: colors, cases, ringtones', dares:'Pull off a dare, get paid',
@@ -33,7 +34,7 @@ const SAY={share:'Bring a friend, rate the game, test new stuff first', saves:'S
   controls:'Set up the thumb pads your way', controller:'Plug in, then set the buttons your way', phone:'Turn your phone into the controller',
   rumble:'Feel the snow in your hands', sound:'Crunchy snow, wind, and the DJ at the lodge', camera:'Follow close, or look through the goggles',
   graphics:'Extra pretty or extra smooth', speed:'Pick km/h or mph, and how signs look', language:'Play in the language you shred in',
-  screen:'Just you and the mountain', landing:'How your body soaks up a landing', gear:'Skis, boards and fits with steez',
+  privacy:'What we count, and your say in it', screen:'Just you and the mountain', landing:'How your body soaks up a landing', gear:'Skis, boards and fits with steez',
   tricks:'How to do every trick, step by step', me:'Your tricks, your clips, your style', more:'All the other good stuff',
   contests:'Slopestyle, pipe and races. Go get that podium'};
 /* How they fill the grid: one big tile with two beside it, a row of up to four, and a bar for the last one, which is More. */
@@ -41,7 +42,7 @@ function bento(list){const l=[...list], last=l.length>3?[l.pop()]:[], big=l.shif
 const picOf=(d,hill)=>d==='mountain'&&hill?hill:PICS[d]?.[0]||'copper';
 /* A drawing on every tile, so you can find your way without reading. 24 by 24, lines only. A page without one gets its section's. */
 const gear='<circle cx="12" cy="12" r="3.4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2"/>', people='<circle cx="8.5" cy="8.5" r="3.2"/><path d="M2.5 19.5c.5-4 2.7-5.8 6-5.8s5.5 1.8 6 5.8M15 5.6a3.2 3.2 0 0 1 0 5.9M17.3 14.2c2.4.6 3.8 2.4 4.2 5.3"/>', phone='<rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18.4h2"/>', pad='<path d="M7.5 7h9c3 0 4.5 3.5 5 8 .3 3-2.6 3.6-4.2 1.200L15.8 14H8.200l-1.5 2.200C5.1 18.6 2.2 18 2.5 15 3 10.5 4.5 7 7.5 7zM8 9v3M6.5 10.500h3M16 10.500h.01"/>', peaks='<path d="M2 19.5 9 6l4.5 8L16 10l6 9.500zM7 10l2 1.5 2-1.5"/>', person='<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.6-4.6 3.2-6.6 7-6.600s6.4 2 7 6.6"/>', flag='<path d="M5 21.500V3.500M5 4.500c5-2.5 8 2.5 14 0v9c-6 2.5-9-2.5-14 0"/>';
-const ICONS={flag,share:'<path d="M12 15V3M7.5 7.500 12 3l4.5 4.500M6 11H4v10h16V11h-2"/>',map:'<path d="M12 21.500s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9.5" r="2.5"/>',mountain:peaks,story:'<path d="M12 6.500C9.5 4.5 6 4.2 3 4.800v13.700c3-.6 6.5-.3 9 1.7 2.5-2 6-2.3 9-1.700V4.800c-3-.6-6.5-.3-9 1.700zM12 6.500v13.7"/>',
+const ICONS={flag,pals:'<path d="M12 20.500S3.500 15.500 3.500 9.300A4.600 4.600 0 0 1 12 6.700a4.600 4.600 0 0 1 8.500 2.600c0 6.200-8.500 11.200-8.500 11.200z"/>',demo:'<path d="M4 6.5l1.8 1.8L9 5M4 13l1.8 1.8L9 11.500M4 19.500l1.8 1.8L9 18M12.5 7H20M12.5 13.500H20M12.5 20H20"/>',full:peaks,share:'<path d="M12 15V3M7.5 7.500 12 3l4.5 4.500M6 11H4v10h16V11h-2"/>',map:'<path d="M12 21.500s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9.5" r="2.5"/>',mountain:peaks,story:'<path d="M12 6.500C9.5 4.5 6 4.2 3 4.800v13.700c3-.6 6.5-.3 9 1.7 2.5-2 6-2.3 9-1.700V4.800c-3-.6-6.5-.3-9 1.700zM12 6.500v13.7"/>',
   contests:'<path d="M7 3.500h10V9a5 5 0 0 1-10 0zM7 5H3.500c0 3.5 1.5 5 3.8 5.300M17 5h3.500c0 3.5-1.5 5-3.8 5.300M12 14v4M8 20.500h8M9.5 18h5"/>',rider:'<path d="M4 14a8 8 0 0 1 16 0v3.500a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4.5 12h15v3.500H13l-1-1.2-1 1.200H4.500z"/>',learn:'<path d="M1.5 9.5 12 5l10.5 4.500L12 14zM6 11.500V17c3.5 2.7 8.5 2.7 12 0v-5.500M22.5 9.500V15"/>',settings:gear,
   more:'<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>',film:'<rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="m15.5 11 6-3.500v9l-6-3.5"/>',calls:phone,friends:people,controls:pad,gear:'<path d="M7 21.500V6c0-2 .5-3 1.5-3.500M12 21.500V6c0-2 .5-3 1.5-3.500M5.5 13h3M10.5 13h3M19 3v18.500M17 18h4"/>',tricks:'<path d="M20 12a8 8 0 1 1-2.5-5.800M20 2.500v4.500h-4.5"/><path d="m9.5 12 2 2 3.5-4"/>',me:person,
   saves:'<path d="M4 4h13l3 3v13H4zM8 4v5h7V4M8 20v-6h8v6"/>',online:'<circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.200M12 3.400c5 5.2 5 12 0 17.200M12 3.400c-5 5.2-5 12 0 17.2"/>',party:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/>',match:people,riders:people,crew:people,people:people,ghosts:'<path d="M5 20.500V11a7 7 0 0 1 14 0v9.500l-2.4-2-2.3 2-2.3-2-2.3 2-2.3-2zM9.5 10.500v1M14.5 10.500v1"/>',

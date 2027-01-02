@@ -1,5 +1,6 @@
 // Reports, blocks and takedowns.
 import { out } from './entry.js';
+import { palClip, unpal } from './pals.js';
 const HEAD = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const json = (b, status = 200) => Response.json(b, { status, headers: HEAD }), fail = (error, status = 400) => json({ error }, status);
 const id = () => crypto.randomUUID(), UUID = /^[0-9a-f-]{36}$/;
@@ -10,14 +11,21 @@ export const HIDE_AFTER = 3; // different signed-in people reporting one clip or
 export const SEEN = (viewer, owner) => `NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker = ${viewer} AND b.blocked = ${owner}) OR (b.blocker = ${owner} AND b.blocked = ${viewer}))`;
 
 export async function report(env, viewer, b, now, origin) {
-  const db = env.DB, note = typeof b.note === 'string' ? b.note.trim().slice(0, 300) : ''; if (!REASONS.includes(b.reason)) return fail('reason');
+  const db = env.DB; if (!REASONS.includes(b.reason)) return fail('reason');
+  if (b.pal === true) { // a clip in the friends' feed: go by the clip, since the profile may be private
+    const c = viewer && UUID.test(b.clip) && await palClip(env, viewer.id, b.clip); if (!c) return fail('missing', 404);
+    await fileReport(env, viewer, c.user_id, c.id, b, now); await notify(env, now, origin); return json({ ok: true });
+  }
   const u = await db.prepare(`SELECT id FROM users WHERE handle = ?1 AND public = 1 AND held = 0 AND ${SEEN('?2', 'users.id')}`).bind(String(b.handle || '').toLowerCase(), viewer?.id || '').first(); if (!u) return fail('missing', 404);
   if (viewer?.id === u.id) return fail('self');
-  let clip = null; if (b.clip) { if (!UUID.test(b.clip)) return fail('missing', 404); clip = await db.prepare('SELECT id, cleared FROM clips WHERE id = ? AND user_id = ? AND shown = 1 AND ready = 1 AND removed = 0').bind(b.clip, u.id).first(); if (!clip) return fail('missing', 404); }
-  // one open report per person, and a ceiling so nobody can flood the queue
-  await db.prepare(`INSERT INTO reports (id, user_id, clip_id, reporter, reason, note, at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE (SELECT COUNT(*) FROM reports WHERE open = 1 AND user_id = ?2) < 50 ON CONFLICT DO NOTHING`).bind(id(), u.id, clip?.id || null, viewer?.id || null, b.reason, note, now).run();
-  if (clip) await db.prepare(`UPDATE clips SET removed = 2 WHERE id = ?1 AND removed = 0 AND cleared = 0 AND (SELECT COUNT(DISTINCT reporter) FROM reports WHERE open = 1 AND clip_id = ?1 AND reason != 'appeal') >= ${HIDE_AFTER}`).bind(clip.id).run();
-  await notify(env, now, origin); return json({ ok: true });
+  let clip = null; if (b.clip) { if (!UUID.test(b.clip)) return fail('missing', 404); clip = await db.prepare('SELECT id FROM clips WHERE id = ? AND user_id = ? AND shown = 1 AND ready = 1 AND removed = 0').bind(b.clip, u.id).first(); if (!clip) return fail('missing', 404); }
+  await fileReport(env, viewer, u.id, clip?.id, b, now); await notify(env, now, origin); return json({ ok: true });
+}
+// one open report per person, and a ceiling so nobody can flood the queue. Enough of them hide a clip until the owner looks
+export async function fileReport(env, viewer, uid, clip, b, now) {
+  const db = env.DB, note = typeof b.note === 'string' ? b.note.trim().slice(0, 300) : '';
+  await db.prepare(`INSERT INTO reports (id, user_id, clip_id, reporter, reason, note, at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE (SELECT COUNT(*) FROM reports WHERE open = 1 AND user_id = ?2) < 50 ON CONFLICT DO NOTHING`).bind(id(), uid, clip || null, viewer?.id || null, b.reason, note, now).run();
+  if (clip) await db.prepare(`UPDATE clips SET removed = 2 WHERE id = ?1 AND removed = 0 AND cleared = 0 AND (SELECT COUNT(DISTINCT reporter) FROM reports WHERE open = 1 AND clip_id = ?1 AND reason != 'appeal') >= ${HIDE_AFTER}`).bind(clip).run();
 }
 
 export async function notify(env, now, origin, world) { // at most one email an hour about reports and one every 12 hours about new worlds, with no details in it
@@ -51,9 +59,9 @@ export async function flag(env, uid, reason, note, now, origin) { await env.DB.p
 
 export async function blocks(env, method, path, user, b, now) {
   const db = env.DB;
-  if (method === 'GET') return json({ blocks: (await db.prepare("SELECT b.id, u.handle, json_extract(u.data, '$.p.name') AS name FROM blocks b JOIN users u ON u.id = b.blocked WHERE b.blocker = ? ORDER BY b.at DESC").bind(user.id).all()).results.map(x => x.id.startsWith('shared-') ? { id: x.id, handle: null, name: 'Someone from the shared mountain' } : { id: x.id, handle: x.handle, name: String(x.name || '').slice(0, 24) }) });
+  if (method === 'GET') return json({ blocks: (await db.prepare("SELECT b.id, u.handle, json_extract(u.data, '$.p.name') AS name FROM blocks b JOIN users u ON u.id = b.blocked WHERE b.blocker = ? ORDER BY b.at DESC").bind(user.id).all()).results.map(x => x.id.startsWith('shared-') ? { id: x.id, handle: null, name: 'Someone from the shared mountain' } : { id: x.id, handle: x.id.startsWith('pal-') ? null : x.handle, name: String(x.name || '').slice(0, 24) }) });
   if (method === 'POST') { const u = await db.prepare('SELECT id FROM users WHERE handle = ? AND public = 1').bind(String(b.handle || '').toLowerCase()).first(); if (!u) return fail('missing', 404); if (u.id === user.id) return fail('self');
-    await db.prepare('INSERT INTO blocks SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM blocks WHERE blocker = ?2) < 1000 ON CONFLICT DO NOTHING').bind(id(), user.id, u.id, now).run(); return json({ ok: true }); }
+    await db.prepare('INSERT INTO blocks SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM blocks WHERE blocker = ?2) < 1000 ON CONFLICT DO NOTHING').bind(id(), user.id, u.id, now).run(); await unpal(env, user.id, u.id); return json({ ok: true }); }
   if (method === 'DELETE') { await db.prepare('DELETE FROM blocks WHERE id = ? AND blocker = ?').bind(path.split('/')[1] || '', user.id).run(); return json({ ok: true }); }
   return fail('missing', 404);
 }

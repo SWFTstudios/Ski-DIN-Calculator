@@ -172,8 +172,8 @@ const ABOVE=.75; // metres
 function stand(view,p,course,ground,x,lastAir,look,tall,steady=false,trail=null){
   if(view==='filmer'&&!p.foot)return filmer(p,course,ground,x,lastAir,look,tall,steady,trail);
   const [back0,up,ahead,aimY,k,lens]=SHOT[view]||SHOT.mid, fast=Math.min(1,p.v/24), bend=course.turned(p.s), behind=p.behind||0; // behind: a person's camera comes round after them, not after the trail
-  const close=p.foot?.72:1, flat=(back0*close+(tall?.4:0)+fast*1.5*back0/6+Math.min(3,lastAir*.55)), back=flat*Math.cos(look.e);
-  const way=bend+behind+(p.foot?0:(p.turn-behind)*.4)+look.a, lead=ahead*(p.foot?.3:1)*clamp(1-Math.abs(look.a)/1.1,0,1), sl=course.pitch(p.s+4,p.x);
+  const walks=p.foot&&!(p.sled>0), close=walks?.72:p.sled>0?1.22:1, flat=(back0*close+(tall?.4:0)+fast*1.5*back0/6+Math.min(3,lastAir*.55)), back=flat*Math.cos(look.e);
+  const way=bend+behind+(walks?0:(p.turn-behind)*.4)+look.a, lead=ahead*(walks?.3:1)*clamp(1-Math.abs(look.a)/1.1,0,1), sl=course.pitch(p.s+4,p.x);
   let ez=p.s-Math.cos(way)*back, ex=x-Math.sin(way)*back;
   let ey=p.y-sl*back*Math.cos(look.a)*.75+up*close+lastAir*.12+Math.sin(look.e)*flat;
   /* Whoever films you skis in your track. They are still down on the ramp when you leave the lip, up in the air as you come down, and they swing
@@ -227,6 +227,31 @@ const V=(...a)=>new T.Vector3(...a), X=V(1,0,0), Y=V(0,1,0), Z=V(0,0,1), axis=V(
 const ROOM=.125; // how far the eyes stay from your own legs: the corners of a wide picture start 10 cm out
 export const eyes=()=>({glance:null,tails:null,down:0,air:false,t:0,hit:null});
 const GLIMPSE=.4; // on steep ground you watch the next two turns, not the far end, so the ski tips and the pole plants are in the picture
+/* Your own shoulder, chest and arms belong at the bottom edge of what you see. Two eyes high on a neck look over them, and a head moves the moment
+   something is in the way. So whatever part of the jacket is close to the eyes and above LOW gets looked over: first the head comes up, then an arm
+   right across the face is passed, and what is left the eyes do, by looking higher. Gloves and skis out in front are further off, and stay as they are. */
+const LOW=.56, NEAR=.4;            // 32° below the middle of the picture; how near an arm has to be to get in the way, in metres
+const PARTS=[]; // [from, which, to, which, how far along, half as thick (times height), part of the trunk]
+PARTS.push(['shoulders',0,'shoulders',1,.5,.09,1]);
+for(const i of [0,1])PARTS.push(['shoulders',i,'shoulders',i,0,.07,1],['shoulders',i,'elbows',i,.33,.065,0],['shoulders',i,'elbows',i,.67,.065,0],['elbows',i,'elbows',i,0,.062,0],['elbows',i,'hands',i,.4,.052,0],['hands',i,'hands',i,0,.05,0],['shoulders',i,'hips',i,.3,.085,1],['shoulders',i,'hips',i,.65,.085,1],['hips',i,'hips',i,0,.09,1]);
+const part=new T.Vector3(), along=new T.Vector3(), high=new T.Vector3(), ahead_=new T.Vector3(), view_=new T.Matrix4();
+function unblock(cam,r,mem,dt){
+  const j=r.joints(), H=r.H, hw=Math.atan(Math.tan(cam.fov*Math.PI/360)*cam.aspect), slope=Math.tan(LOW), {smoothstep}=T.MathUtils;
+  cam.updateMatrixWorld();view_.copy(cam.matrixWorld).invert().multiply(r.body.matrixWorld);
+  const seen=PARTS.map(([a,i,b,k,t,thick,trunk])=>{part.copy(j[a][i]).lerp(along.copy(j[b][k]),t).applyMatrix4(view_);return {x:part.x,y:part.y,f:-part.z,thick:thick*H,trunk};});
+  // How much a part counts: nothing beside or behind you, nothing once it is an arm's length away.
+  const counts=(o,up,on)=>{const f=o.f-on, y=o.y-up, d=Math.hypot(o.x,y,f), wide=Math.asin(Math.min(1,o.thick/Math.max(d,1e-3)));
+    return smoothstep(f,-.02,.1)*(1-smoothstep(Math.abs(Math.atan2(o.x,Math.max(f,.01)))-wide,hw*.8,hw*1.1))*(o.trunk?1:1-smoothstep(d,NEAR*.24*H+.17,NEAR*.24*H+.4));};
+  let up=0;for(const o of seen)up=Math.max(up,(o.y+o.thick+slope*Math.max(0,o.f))*counts(o,0,0));
+  up=Math.min(up,.13*H);
+  const over=(o,on)=>(o.y-up+o.thick+slope*Math.max(0,o.f-on))*counts(o,up,on);
+  let on=0;for(const o of seen)if(!o.trunk){const d=Math.hypot(o.x,o.y-up,o.f)-o.thick;on=Math.max(on,(o.f+o.thick+.09)*Math.max(smoothstep(over(o,0),.1,.25)*(1-smoothstep(o.f,.24,.36)),1-smoothstep(d,.05,.13)));}
+  let tip=0;for(const o of seen){const f=o.f-on, d=Math.hypot(o.y-up,f);tip=Math.max(tip,(Math.atan2(o.y-up,Math.max(f,.02))+Math.asin(Math.min(1,o.thick/Math.max(d,1e-3)))+LOW)*counts(o,up,on));}
+  tip=Math.min(tip,.75);
+  mem.up=ease(mem.up??up,up,12,dt);mem.on=ease(mem.on??on,on,on>(mem.on||0)?30:9,dt);mem.tip=ease(mem.tip??tip,tip,10,dt);
+  cam.position.addScaledVector(high.set(0,1,0).applyQuaternion(cam.quaternion),mem.up).addScaledVector(ahead_.set(0,0,-1).applyQuaternion(cam.quaternion),mem.on);
+  cam.rotateX(mem.tip);
+}
 export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?0:1){
   dt=Math.max(0,dt);
   const air=p.surface==='air'&&!p.slip, bend=course.turned(p.s);
@@ -246,13 +271,13 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
   // A landscape lens needs more downward pitch to catch the tails while riding switch.
   const tails=!r.board&&!air?.245*behind*T.MathUtils.smoothstep(cam.aspect,.62,1.4):0;
   mem.tails=ease(mem.tails??tails,tails,8,dt);
-  mem.wall=ease(mem.wall??0,p.wall||0,12,dt);const up=Math.abs(mem.wall)>.01, tilt=p.foot?0:Math.atan(course.pitch(p.s+3,p.x))*Math.cos(mem.wall), over=Math.abs(p.pitch);
-  mem.down=ease(mem.down,(air?-.34:p.foot?p.act?p.act===2?p.actT<.8?-.85:-.3:p.actT<.5?-.66:-.3:p.fly>0?-.34:-.14-.12*Math.abs(p.stepping||0):-.27-GLIMPSE*(p.chop||0)-(r.board?.18:.1)*inDeep(p))+tilt*(air?.8:1),6,dt);
+  mem.wall=ease(mem.wall??0,p.wall||0,12,dt);const up=Math.abs(mem.wall)>.01, tilt=p.sled>0?p.sledP*.7:p.foot?0:Math.atan(course.pitch(p.s+3,p.x))*Math.cos(mem.wall), over=Math.abs(p.pitch);
+  mem.down=ease(mem.down,(air?-.34:p.foot?p.act?p.act===2?p.actT<.8?-.85:-.3:p.actT<.5?-.66:-.3:p.fly>0?-.34:p.sled>0?-.34:-.14-.12*Math.abs(p.stepping||0):-.27-GLIMPSE*(p.chop||0)-(r.board?.18:.1)*inDeep(p))+tilt*(air?.8:1),6,dt);
   eye.setFromAxisAngle(Y,bend);
   if(up)eye.multiply(q.setFromAxisAngle(Z,mem.wall*.82)); // on the wall of a halfpipe the hill is beside you
   if(air)eye.multiply(q.setFromAxisAngle(axis.set(Math.cos(p.axis),0,Math.sin(p.axis)),p.pitch*T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(over,1.2,2.2))));
   else if(!steady)eye.multiply(q.setFromAxisAngle(Z,(p.rail?-p.tip*.34:-(p.roll??p.edge)*.85)*.32));
-  eye.multiply(q.setFromAxisAngle(Y,(p.foot?0:p.yaw+front(p))+neck)).multiply(AROUND).multiply(q.setFromAxisAngle(X,mem.down-.12*behind-mem.tails+look.e));
+  eye.multiply(q.setFromAxisAngle(Y,(p.sled>0?p.yaw:p.foot?0:p.yaw+front(p))+neck)).multiply(AROUND).multiply(q.setFromAxisAngle(X,mem.down-.12*behind-mem.tails+look.e));
   cam.quaternion.copy(eye);
   r.head.updateWorldMatrix(true,false);
   cam.position.copy(r.head.localToWorld(to.set(0,.005*r.H,.074*r.H)));
@@ -268,6 +293,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
     lift=clamp(lift,0,T.MathUtils.lerp(.12,.07,behind)*r.H);mem.lift=ease(mem.lift??lift,lift,10,dt);cam.position.addScaledVector(to.set(0,1,0).applyQuaternion(eye),mem.lift);cam.rotateX(-.6*mem.lift*behind);}
   // In deep snow you peer over your own chest at your tips.
   mem.peer=ease(mem.peer??0,p.foot||up?0:inDeep(p),4,dt);if(mem.peer>.001)cam.position.addScaledVector(to.set(0,0,-1).applyQuaternion(eye).setY(0).normalize(),(r.board?.15:.11)*r.H*mem.peer);
+  if(!(p.tumble>0||p.seat>0))unblock(cam,r,mem,dt);
   r.clear(cam.position,ROOM);
   r.inside(true); // Keep the same mask through switch, including during replay cuts.
   // Going down, the world tips with you, about half of what it really does so nobody feels sick, and your eyes stay out of the snow.

@@ -9,7 +9,8 @@ const NUMS=['s','x','y','v','turn','rate','yaw','pitch','axis','heading','spin',
   'press','pivotRate','gas','phase','stride','sway','tip','tipV','ripple','neck','settleYaw','points','time',
   'edgeBias','absorb','fold','prepare','balanceArm','slash','plow','sink','airTime','touchAge','touchForce','bone','wall','sitBack','base',
   'tumble','hurt','fallSide','rise','seat','prone','hop','wade','guard','guardSide','glance','soft','giveF','giveS','giveT','giveA','pinL','pinR','lost','pedal','shoulders','steeled','drop','stand','planted','swung','turnK','turnDir','footfall','unweigh','coil','rock','slim','stood','set','unwound','onReady','onSet','onPush','onAir','onK','onBy','onTo','brace','arc','act','actT','actS','actX','actY','actHand','actH','actEnd','actW','fly','soak','stepping','haste','chop','chopT','chopUp','squeeze','tightSide','plunge','bank','puff','duck','past','palm','palmX','palmY','palmZ','pocket','idle','idleT','gripA','gripB','gripT',
-  'hang','hangK','hangH','hangA','hangT','item','itemK','itemIn','sip','gest','gestT','mood','say','save','saveSide','saveHand','astride','trail','skim','hands','handSide','handFront','cork','pike','furl','startYaw','wallHold','cross','crossK','crossD','pair','refoot','decked','stomp','seesaw','stall','treads','treadAt','shiv','judder','shivT','supple','hitK','hitT','hitH','ringK','ringT','ringUp','chill','clasp','sweep','sweepT','sweepSide','sweepWall','sweepFall','bridged','layout','settlePitch','square','heeled','splay','stagger','toes','legA','legB','teeter','cinch','curl','shifty','stum','stumKind','stumSide','stumT','whip','whipK','whipT','whipM','whipX','whipFoot','icy','lurch','spade','spadeK','spadeT','surge','strap','pumpT'];
+  'hang','hangK','hangH','hangA','hangT','item','itemK','itemIn','sip','gest','gestT','mood','say','save','saveSide','saveHand','astride','trail','skim','hands','handSide','handFront','cork','pike','furl','startYaw','wallHold','cross','crossK','crossD','pair','refoot','decked','stomp','seesaw','stall','treads','treadAt','shiv','judder','shivT','supple','hitK','hitT','hitH','ringK','ringT','ringUp','chill','clasp','sweep','sweepT','sweepSide','sweepWall','sweepFall','bridged','layout','settlePitch','square','heeled','splay','stagger','toes','legA','legB','teeter','cinch','curl','shifty','stum','stumKind','stumSide','stumT','whip','whipK','whipT','whipM','whipX','whipFoot','icy','lurch','spade','spadeK','spadeT','surge','strap','pumpT','tips','plant','plantS','plantX','plantY','iced',
+  'impact','sled','sledV','sledGas','sledSteer','sledP','sledR','sledAir','sledLean','sledS','sledX','sledW','flung','skins'];
 const FLAGS=['foot','loose','run','done','slip','held','going'];
 const STEEL=7;                               // which ski the rail is under: two more bits after the flags
 const HEAD=3, HOLDS=4;                       // clock, bits, rail
@@ -37,13 +38,15 @@ export function pack(p,course,clock,away=false){
 // From someone you don't know, only a wave, a high five or a cheer. The rest of the body language (a wink, "come here") is for friends, whatever their phone sends.
 const PLAIN=3;
 export function plain(buffer){if(buffer.byteLength!==BYTES)return;const a=new Float32Array(buffer);if(!(a[AT.gest]<=PLAIN))a[AT.gest]=a[AT.gestT]=0;a[AT.mood]=a[AT.say]=0;}
+// Is a spot off the end of this mountain? In free roam that is a long way out.
+export const beyond=(course,s,x)=>course.land?s<course.ends[0]||s>course.ends[1]||x<course.ends[2]||x>course.ends[3]:s<-50||s>course.finish+400||Math.abs(x)>(course.wide||200);
 // Strangers' numbers: anything that isn't a finite number, or is off the mountain, is thrown away.
 export function open(buffer,course){
   if(!(buffer instanceof ArrayBuffer)||buffer.byteLength!==BYTES)return null;
   const a=new Float32Array(buffer);
   for(const v of a)if(!Number.isFinite(v)||Math.abs(v)>1e7)return null;
   const s=a[AT.s], y=a[AT.y];
-  if(s<-50||s>course.finish+400||Math.abs(a[AT.x])>(course.wide||200)||Math.abs(y-course.height(s,a[AT.x]))>80||a[AT.v]>80)return null;
+  if(beyond(course,s,a[AT.x])||Math.abs(y-course.height(s,a[AT.x]))>80||a[AT.v]>80)return null;
   return a;
 }
 const surface=a=>a[1]&SNOW?1:0;
@@ -51,7 +54,7 @@ export function blend(p,a,b,u,course){
   // Landing sets the angles back in one step. Never turn someone round through that.
   const gap=Math.max(.01,b[0]-a[0]), snap=surface(a)!==surface(b)||a[2]!==b[2]||Math.abs(b[AT.yaw]-a[AT.yaw])>1+14*gap||Math.abs(b[AT.pitch]-a[AT.pitch])>1+14*gap;
   const near=u<.5?a:b;
-  const other=k=>NAMED[k]&&a[AT[NAMED[k]]]!==b[AT[NAMED[k]]]; // which move over a rail it is, is a name: nothing lies between two of them
+  const other=k=>(k==='sledX'||k==='sledS'||k==='sledW')&&a[AT.sledS]!==b[AT.sledS]/* where a snowmobile stands: it never slides from one spot to the next */||NAMED[k]&&a[AT[NAMED[k]]]!==b[AT[NAMED[k]]]; // which move over a rail it is, is a name: nothing lies between two of them
   NUMS.forEach((k,i)=>{const c=HEAD+i, place=c<HEAD+3;p[k]=snap&&!place||other(k)?near[c]:a[c]+(b[c]-a[c])*u;});
   if(b[AT.gestT]<a[AT.gestT])p.gestT=near[AT.gestT]; // a second greeting starts again
   FLAGS.forEach((k,i)=>{p[k]=!!(near[1]&1<<i);});

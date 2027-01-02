@@ -7,14 +7,16 @@ import {makeDoll,stepDoll,standing,still,write,read,trunk,unclip,speedOf,HL,HR,K
 import {postsOf} from './course.js';
 import {LOUNGE,chair} from './lounge.js';
 import {SPADE} from './dig.js';
+import {SLED} from './sled.js';
 import {strain,letGo,throwSki,yardSale,YARD,POST,HOLD} from './yard.js';
 import {FOOT,leap} from './onfoot.js';
+import {sideOf} from './handling.js';
 import {bodies} from './urban.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 const wrap=a=>a-Math.round(a/(2*pi))*2*pi, follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
-const frontOf=p=>p.board&&!p.foot?(p.goofy?1:-1)*pi/2:0;
+const frontOf=p=>p.board&&!p.foot&&!p.flung?(p.goofy?1:-1)*pi/2:0;
 
-export const MOVES={...FOOT,...LOUNGE,...SPADE,tumble:0,hurt:0,fallSide:1,rise:0,seat:0,seated:false,prone:0,crawling:false,hop:0,wade:0,guard:0,guardSide:0,glance:0,seen:0,sim:null,doll:null,thuds:0,thud:0,far:1,sale:false,sold:false,lost:0,off0:null,off1:null,yard:null,din:6,dinFit:6,toGlance:0,toGuard:0,toSide:0};
+export const MOVES={...FOOT,...LOUNGE,...SPADE,...SLED,tumble:0,hurt:0,fallSide:1,rise:0,seat:0,seated:false,prone:0,crawling:false,hop:0,wade:0,guard:0,guardSide:0,glance:0,seen:0,sim:null,doll:null,thuds:0,thud:0,far:1,sale:false,sold:false,lost:0,off0:null,off1:null,yard:null,din:6,dinFit:6,toGlance:0,toGuard:0,toSide:0};
 
 /* ---------- falling and getting up ---------- */
 const HARD=5; // m/s of trouble: below this you stumble and ride on, above it you go down
@@ -31,10 +33,11 @@ export function fall(p,v,hit=0,side=0,course=null,how=null){
      there is: none when steel is in the way, for then the steel does it, and less than none when your feet shot out in front of you. */
   const spin=[turn[0]+trip*tripped*c+lean*s*.5*Math.abs(tripped),turn[1],turn[2]-trip*tripped*s+lean*c*.5*Math.abs(tripped)], z=centre(p,course);
   const at=p.joints?.()||standing().map(([x,y,q])=>{const f=p.yaw+frontOf(p)+(course?.turned?.(p.s)||0);return [x*Math.cos(f)+q*Math.sin(f),y,q*Math.cos(f)-x*Math.sin(f)];});
-  p.sim=makeDoll(at.map(q=>[q[0]+z,q[1]+p.y,q[2]+p.s]),vel,spin,{board:p.board});
+  p.sim=makeDoll(at.map(q=>[q[0]+z,q[1]+p.y,q[2]+p.s]),vel,spin,{board:p.board&&!p.flung});
+  if(p.flung)for(const i of [0,1])unclip(p.sim,i); // off a snowmobile: nothing on your feet
   // Legs that went down on either side of a rail.
   if(pushed.some(Boolean))for(const [i,k] of [[KL,1],[KL+1,-1],[FL,1.4],[FL+1,-1.4]])for(let n=0;n<3;n++)p.sim.v[i][n]+=pushed[n]*k;
-  for(const i of [0,1])if(p.lost>>(p.mono?0:i)&1)unclip(p.sim,i);
+  for(const i of [0,1])if(!p.flung&&p.lost>>(p.mono?0:i)&1)unclip(p.sim,i);
   p.sale=false;p.pinL=p.pinR=-9;show(p,course);return true;
 }
 const centre=(p,course)=>(course?.centre?.(p.s)||0)+p.x;
@@ -84,9 +87,9 @@ export function tumbling(p,course,dt){
     p.s=h[2];p.x=h[0]-course.centre(h[2]);p.v=Math.hypot(v[0],v[2]);p.vy=v[1];p.down=.95;
     const post=d.t-d.post<.3, came=Math.hypot(...(d.fast||v));if(post&&came<POST)d.hit=Math.min(d.hit,YARD); // a slow walk into a tree is no yard sale
     if(post&&came<HOLD)d.wrench.fill(0);
-    const free=letGo(p,d.wrench.map(k=>strain.wrench(k)));
+    const free=p.flung?0:letGo(p,d.wrench.map(k=>strain.wrench(k)));
     for(const i of [0,1])if(free>>(p.mono?0:i)&1){throwSki(p,i,d.x[FL+i],d.v[TL+i]);unclip(d,i);}
-    if(d.hit>YARD&&!p.sale&&!p.keeps){p.sale=true;const fast=d.fast||v;
+    if(d.hit>YARD&&!p.sale&&!p.keeps&&!p.flung){p.sale=true;const fast=d.fast||v;
       if(!p.board)for(const i of [0,1])if(!(p.lost>>i&1)&&p.din<(p.dinFit||p.din)*1.9){throwSki(p,i,d.x[FL+i],fast);unclip(d,i);}
       p.sold=yardSale(p,d.x[POINTS.indexOf('head')],fast,{poles:!p.board&&p.poles});}
     return true;
@@ -117,10 +120,10 @@ const breath=p=>.1+.5*p.hurt, UP=[1.55,1.75];
    stand up without sliding off. With a ski gone you get up in your boots, whichever way you lie. */
 function settle(p,course){
   const t=trunk(p.sim.x), bend=course.turned(p.s), flat=v=>Math.atan2(v[0],v[2])-bend, turned=(a,b)=>Math.abs(wrap(a-b));
-  if(!p.board&&p.lost&3){ // one ski is no use to walk on, so the other comes off too
-    for(const i of [0,1])if(!(p.lost>>i&1))throwSki(p,i,p.sim.x[FL+i],[0,0,0]);
+  if(p.flung||!p.board&&p.lost&3){ // one ski is no use to walk on, so the other comes off too
+    if(!p.flung)for(const i of [0,1])if(!(p.lost>>i&1))throwSki(p,i,p.sim.x[FL+i],[0,0,0]);
     const back=t.front[1]>-.25;p.fallSide=back?1:-1;p.yaw=p.yaw+wrap(flat(back?t.up.map(n=>-n):t.up)-p.yaw);
-    p.foot=true;p.haul=p.jog=p.run=p.crawling=false;p.prone=0;p.surface='foot';p.kit={s:p.s,x:p.x,turn:clamp(p.turn,-1.3,1.3),heading:0};p.rate=p.edge=p.brake=p.press=0;p.far=1;
+    p.foot=true;p.haul=p.jog=p.run=p.crawling=false;p.prone=0;p.surface='foot';p.kit={s:p.s,x:p.x,turn:clamp(p.turn,-1.3,1.3),heading:0};p.rate=p.edge=p.brake=p.press=0;p.far=1;p.flung=0;
   }else{
     if(p.board)p.fallSide=t.front[1]>0?1:-1;else{const f=flat(t.front)-p.turn;p.fallSide=Math.sin(f)>=0?1:-1;}
     const yaw=p.turn+(p.board?(p.fallSide>0?0:pi)-frontOf(p):p.fallSide*1.42), lies=flat(p.board?t.up.map(n=>-n*p.fallSide):t.front);
@@ -131,13 +134,13 @@ function settle(p,course){
 
 /* ---------- sitting, crawling, hopping ---------- */
 export function sit(p){
-  if(p.tumble||p.fix||p.hop||p.pipe)return;
+  if(p.sled>0||p.tumble||p.fix||p.hop||p.pipe)return;
   if(!p.foot&&!(p.surface==='snow'&&p.v<1.2)||p.foot&&p.seat>0&&p.seat<1)return; // one thing at a time: up goes another way than down
   p.crawling=false;p.seated=!p.seated;if(p.seated){p.v=0;p.going=false;p.windup=null;p.seatAt=p.yaw;}
 }
-export function crawl(p){if(!p.foot||p.fix||p.hop||p.haul||p.seat>0)return;p.seated=false;p.crawling=!p.crawling;p.jog=p.run=false;}
+export function crawl(p){if(p.sled>0||!p.foot||p.fix||p.hop||p.haul||p.seat>0)return;p.seated=false;p.crawling=!p.crawling;p.jog=p.run=false;}
 const DIP=.13, LEAP=2.5, FLY=2*LEAP/9.81, SOFT=.28;
-export function hop(p){if(!p.foot||p.fix||p.hop||p.seat>.05||p.prone>.05||leap(p))return;p.hop=1e-4;}
+export function hop(p){if(p.sled>0||!p.foot||p.fix||p.hop||p.seat>.05||p.prone>.05||leap(p))return;p.hop=1e-4;}
 // How high a hop has you, and how far the knees are bent for it.
 export function hopping(p){const t=p.hop-DIP;return !p.hop?[0,0]:t<0?[0,Math.sin(pi/2*p.hop/DIP)]:t<FLY?[LEAP*t-4.905*t*t,mix(1,.35,clamp(t*9))*(1-.6*clamp(t*6))+.4*Math.sin(pi*t/FLY)]:[0,Math.sin(pi*clamp((t-FLY)/SOFT))*.8];}
 // Steering stands you up from sitting. Everything here only moves the body, never the ride.
@@ -177,6 +180,7 @@ export function notice(p,course,dt,way){
       }
       for(const o of p.others||[])if(o!==p)see(o.s,o.x,.3);
     }
+    if(p.foot&&p.haul&&p.v>.5&&p.grade>.1&&!arm&&p.sway%23<4.2)look=-1.3*sideOf(p.gripB||p.grip||0); // walking back up you look back down the line you just rode, away from what you carry
     p.toGlance=look;p.toGuard=arm*clamp((v-.6)/2);if(arm)p.toSide=side;
   }
   p.glance=follow(p.glance,p.toGlance,5,dt);p.guard=follow(p.guard,p.toGuard,p.toGuard>p.guard?11:4,dt);p.guardSide=follow(p.guardSide,p.toSide,10,dt);
@@ -240,7 +244,7 @@ export const over=p=>p.tumble>0&&p.doll?Math.acos(clamp(trunk(read(p.doll)).up[1
    `w` is how much of it you see, and `limp` how much of the body physics still has: rider.js draws that part from `p.doll`. */
 export function bodyOf(p){
   if(p.perch)return p.perch; // sitting on a lift (rideup.js)
-  const board=p.board&&!p.foot;
+  const board=p.board&&!p.foot&&!p.flung;
   if(p.tumble>0){
     const k=p.rise/.32;
     if(p.foot&&p.fallSide<0)return {...(k<1?blend(BOOTS.belly,BOOTS.knees,ease(k)):blend(BOOTS.knees,BOOTS.squat,ease((p.rise-.32)/.34))),w:k<1?1:ease((1-p.rise)/.34),limp:1-ease(k)};

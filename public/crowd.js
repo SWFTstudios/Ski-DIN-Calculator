@@ -7,6 +7,8 @@ import {fall,sit} from './moves.js';
 import {EASY,cellAt} from './population.js';
 import {levelOf} from './course.js';
 import {flair,flyOwn} from './style.js';
+import {PLACES,KEEP,cuts,laneOf,clearOf,gapOf,onSled,outOfWay,seen,standing,theirs,turnUp} from './convoy.js';
+export {PLACES,turnUp};
 const pi=Math.PI, clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), wrap=a=>a-2*pi*Math.round(a/(2*pi)), any=(a,b)=>a+(b-a)*Math.random();
 
 /* How each kind of rider goes down the hill. pace: metres a second they are happy at. sweep: how far across the hill they point in a turn.
@@ -59,8 +61,8 @@ const clear=(course,s,x)=>!course.block?.(s,x)&&!course.features.some(f=>course.
 export function rejoin(b,i,course,P,hidden){
   if(course.city||course.street)return null;const w=(P.base||0)+P.turn, room=(s,x)=>!course.block?.(s,x)&&(course.open||Math.abs(x)<course.half(Math.max(0,s))-1&&s<course.finish+30)&&clear(course,s,x);
   const at=(u,v)=>({s:P.s+u*Math.cos(w)-v*Math.sin(w),x:P.x+u*Math.sin(w)+v*Math.cos(w),base:P.base||0});
-  if(b.first&&P.v<1&&!P.foot){const [u,v]=[[3.2,2.4],[.4,-2.8],[6.5,-2.2],[-.4,4.6]][i%4];for(const [a,c] of [[u,v],[u,-v*1.9],[u-3,v*1.9],[u+2,v*2.6]]){const o=at(a,c);if(!course.block?.(o.s,o.x)&&(course.open||Math.abs(o.x)<course.half(Math.max(0,o.s))-.8))return {...o,v:0};}}
-  for(let n=0;n<10;n++){const o=at(-any(P.v<1?9:15,34),any(-1,1)*7);if(room(o.s,o.x)&&hidden(o.s,o.x))return {...o,v:P.v<1||P.foot?0:P.v+2};}
+  if(b.first&&P.v<1&&!P.foot){const [u,v]=[[1.2,3.4],[.3,-3.2],[2.4,-5.4],[-1,5.8]][i%4];for(const [a,c] of [[u,v],[u,-v*1.9],[u-3,v*1.9],[u+2,v*2.6]]){const o=at(a,c);if(!course.block?.(o.s,o.x)&&(course.open||Math.abs(o.x)<course.half(Math.max(0,o.s))-.8))return {...o,v:0};}}
+  for(let n=0;n<10;n++){const o=at(-any(P.v<1?9:15,34),any(-1,1)*7);if(room(o.s,o.x)&&hidden(o.s,o.x))return {...o,v:P.v<1||P.foot&&!(P.sled>0)?0:P.v+2};}
   return null;
 }
 /* Somewhere for this rider to come from: up the hill behind you, or a good way down it. `hidden(s,x)` says whether you could see them appear.
@@ -97,7 +99,7 @@ export function begin(b,course,at,first=false){
   p.grade=course.pitch(p.s);p.vy=p.v*p.grade/Math.hypot(1,p.grade);
   if(b.own&&Math.random()<b.style.back)p.heading=p.yaw=pi; // switch, as often as they do
   Object.assign(b,{butter:null,flying:false});
-  Object.assign(b,{p,side:Math.random()<.5?-1:1,want:0,line:any(-.45,.45),restIn:any(...k.rest),resting:0,stood:0,over:0,goal:null,onto:null,plan:null,trick:null,swing:any(0,6),into:0});
+  Object.assign(b,{p,side:Math.random()<.5?-1:1,want:0,line:any(-.45,.45),restIn:any(...k.rest),resting:0,stood:0,over:0,goal:null,onto:null,plan:null,trick:null,swing:any(0,6),into:0,way:undefined,wing:undefined,sway:0,band:0,u:0,w:0,step_:null,wait_:undefined,aim:null,stuck:0,back:0,turns:0});
   // Some are standing about when you get there, and set off when they are ready.
   if(first&&!k.park&&Math.random()<.4){b.resting=any(3,14);p.v=0;p.vy=0;}
   return p;
@@ -158,19 +160,19 @@ function plan(b,course,at,dt){
 }
 /* Your story crew (squad.js) ride with you. `lead` is whom they are with: {p, gap, lane}, a few metres ahead of you or behind, each in a place of their own.
    They go as fast as it takes to stay there, stop when you stop, and wait below if you are slow. You are never slowed down or steered by them. */
-export const PLACES=[{gap:7,lane:3},{gap:-6,lane:-4},{gap:15,lane:-2},{gap:-12,lane:3.5}];
 function keepUp(b,course,dt,k){
-  const p=b.p, q=b.lead.p, a=p.s-q.s, e=p.x-q.x, far=Math.hypot(a,e), way=q.base+q.turn, still=q.v<1||q.done||q.foot||q.tumble>0||b.care>0&&q.v<3, below=p.y<q.y-.4;
+  const p=b.p, q=b.lead.p, a=p.s-q.s, e=p.x-q.x, far=Math.hypot(a,e), way=q.base+q.turn, still=standing(q)||b.care>0&&q.v<3, below=p.y<q.y-.4, gap=gapOf(b), ontop=!clearOf(b)&&b.u>-1;
   b.care=q.tumble>0?4:Math.max(0,(b.care||0)-dt); // you went down: nobody rides on until you do
   const rel=course.open?a*Math.cos(way)+e*Math.sin(way):a;b.rel=b.rel===undefined||still?rel:b.rel+(rel-b.rel)*(1-Math.exp(-2*dt));
-  b.hold=still&&(far<9||below)||!still&&b.rel>b.lead.gap+45;
-  b.pace=b.hold?0:still?clamp(far*.3,2.5,9):clamp(q.v+clamp((b.lead.gap-b.rel)*.28,-6,7),2.5,Math.max(k.pace,q.v)+7);b.restIn=99;b.held=b.hold?(b.held||0)+dt:0;
+  b.hold=still&&(far<9||below)&&!(ontop&&b.u<8&&p.v>1)||!still&&b.rel>b.lead.gap+45;
+  b.pace=b.hold?0:still?ontop&&b.u<8?3:clamp(far*.3,2.5,9):clamp(q.v+clamp((gap-b.rel)*.28,-6,7),2.5,Math.max(k.pace,q.v)+7);if(ontop&&!still&&!b.hold&&b.u<40)b.pace=Math.max(b.pace,q.v+1.5); // on your line they get off it, and never slow down in front of you
+  b.restIn=99;b.held=b.hold?(b.held||0)+dt:0;
   // Off the marked trails they come your way instead of keeping to theirs.
-  if(course.open&&(b.look2=(b.look2||0)-dt)<0){b.look2=.4;const n=course.near(q.s,q.x), m=course.near(p.s,p.x);b.yours=n?n.off:0;b.astray=!n||!m||n.edge>12||m.edge>12||n.t!==m.t||far>45;}
+  if(course.open&&(b.look2=(b.look2||0)-dt)<0){b.look2=.4;const n=course.near(q.s,q.x), m=course.near(p.s,p.x);b.yours=n?n.off:0;b.strip=n&&n.edge<0?{half:n.half,off:n.off}:null;b.astray=!n||!m||n.edge>12||m.edge>12||n.t!==m.t||far>45;}
 }
 // The way to a point on your line a little further on than they are, with a few turns on the way.
 function astray(b,dt){
-  const p=b.p, q=b.lead.p, way=q.base+q.turn, on=(q.v<1?0:Math.max(b.rel,b.lead.gap)+12), s=q.s+on*Math.cos(way)-b.lead.lane*Math.sin(way), x=q.x+on*Math.sin(way)+b.lead.lane*Math.cos(way);
+  const p=b.p, q=b.lead.p, way=b.way, lane=laneOf(b), on=(q.v<1?0:Math.max(b.rel,gapOf(b))+12), s=q.s+on*Math.cos(way)-lane*Math.sin(way), x=q.x+on*Math.sin(way)+lane*Math.cos(way);
   b.swing=(b.swing||0)+dt*1.7;const dir=Math.atan2(x-p.x,s-p.s);return {off:0,half:30,dir,rel:wrap(heading(p)-dir),free:q.v>4?.38*Math.sin(b.swing):0};
 }
 function drive(b,course,dt,people){
@@ -213,8 +215,8 @@ function drive(b,course,dt,people){
   }
   else{
     if(k.woods&&course.open){b.into-=dt;if(b.into<-any(8,20)){b.into=any(6,12);b.line=(Math.random()<.5?-1:1);}}
-    const deep=b.into>0, room=Math.max(1,at.half-2.2), line=plan(b,course,at,dt), wide=Math.min(line.wide(room),b.lead?7:99,room*1.8), lane=b.lead?clamp((course.open?b.yours||0:b.lead.p.x)+b.lead.lane,-room,room):deep?b.line*(at.half+9):pair?clamp(at.off,-room,room)*.5:clamp(line.lane(room),-(room-wide/2)-line.over,room-wide/2+line.over), x=at.off-lane;
-    if(!deep&&!pair)sweep=line.sweep||sweep;
+    const deep=b.into>0, room=Math.max(1,at.half-2.2), line=plan(b,course,at,dt), wide=Math.min(line.wide(room),b.lead?2*(Math.abs(b.lead.lane)-KEEP):99,room*1.8), lane=b.lead?clamp((course.open?b.yours||0:b.lead.p.x)+(Math.cos(b.way-at.dir)<0?-1:1)*laneOf(b),-room,room):deep?b.line*(at.half+9):pair?clamp(at.off,-room,room)*.5:clamp(line.lane(room),-(room-wide/2)-line.over,room-wide/2+line.over), x=at.off-lane;
+    if(!deep&&!pair)sweep=line.sweep||sweep;if(b.lead)sweep*=clamp(1+(b.u+15)/35,.25,1); // left behind, they point it down the hill
     if(x*b.side>wide/2){
       b.side=-b.side;
       // At the bank along the edge, a park rider pops off it before coming back across.
@@ -237,6 +239,9 @@ function drive(b,course,dt,people){
     for(const f of course.jibsAt(p.s,p.x)){const u=along(f,p), w=beside(f,p);if(u<f.end&&u>-26&&Math.abs(w)<f.w/2+1.4){want=clamp(wrap(f.way+(w<0?-.5:.5)-at.dir),-1.2,1.2);tight=true;}}
     let near=9+p.v*.9;for(const o of course.around(p.s,p.x,near)){const a=o.s-p.s, e=o.x-p.x, u=a*C+e*N, w=e*C-a*N;if(u>0&&u<near&&Math.abs(w)<1.6+o.r){near=u;want=at.rel+(w>0?-1:1)*clamp(7/(u+2),.35,1.1);tight=true;if(p.v>9)slow=Math.max(slow,.35);}}
   }
+  // Your line is yours: with a tree on the other side they slow down and go round it there.
+  if(b.lead){const d=outOfWay(b,at.dir+want), by=wrap(d-at.dir-want);if(Math.abs(by)>.01){const tree=tight&&course.open&&slow>0;want=tree?at.rel+Math.sign(by)*.8:want+by;if(tree)slow=.8;else if(Math.abs(by)>.15)tight=true;}
+    if(cuts(b,at.dir+want)){want=clamp(wrap(b.lead.p.base+b.lead.p.turn-at.dir),-1.2,1.2);tight=true;}if(cuts(b,heading(p)))slow=1;}
   b.want+=(want-b.want)*(1-Math.exp(-(tight?9:quick)*dt));
   const off=b.want-at.rel;p.move=course.open?clamp(off*2.1,-1,1):clamp(b.want/1.05,-1,1);
   p.gas=slow&&p.v>4?-slow:b.lead?p.v>pace+3?-.45:p.v<pace-.6?.7:0:b.skill==='first'?p.v>pace+.4?-.6:p.v>pace*.6?-.25:p.v<2?.4:0:p.v>pace+4?-.4:p.v<Math.min(4,pace*.6)?.45:b.racing&&p.v<pace?1:b.skill==='racer'&&p.v<pace?.7:0;
@@ -250,7 +255,8 @@ function throwDown(b,course,dt){
     if(m.hop&&!m.air_&&p.airTime>.05){m.air_=true;m.trick={half:m.hop,side:Math.random()<.5?1:-1};m.hop=0;}
     fly(p,m,course);return;
   }
-  m.air_=false;if(p.held)release(p);p.level='beginner';b.pick||=row=>{
+  m.air_=false;if(p.held)release(p);p.level='beginner';b.pick||=all=>{
+    const row=all.filter(f=>theirs(b,f));if(!row.length)return null;
     const rails=row.filter(f=>f.kind==='rail'), jumps=row.filter(f=>f.kind!=='rail').sort((a,c)=>(c.table||0)-(a.table||0)), some=rails.length&&(!jumps.length||Math.random()<m.rails)?rails:jumps;
     return some===jumps&&Math.random()<m.able*1.3?some[0]:some[Math.floor(Math.random()*some.length)];
   };
@@ -259,7 +265,11 @@ function throwDown(b,course,dt){
 }
 /* One rider, one moment. `people` is everyone they should keep clear of. */
 export function step(b,course,dt,people){
-  const p=b.p, k=skillOf(b), onSnow=p.surface==='snow'&&!p.rail&&!p.pipe;if(b.lead)keepUp(b,course,dt,k);
+  const p=b.p, k=skillOf(b), onSnow=p.surface==='snow'&&!p.rail&&!p.pipe;
+  if(b.lead){
+    seen(b,course,dt);const sled=onSled(b,course,dt,people);if(sled){advance(p,course,dt,b.sport==='board',!!b.poles);return;}
+    keepUp(b,course,dt,k);
+  }
   // On a run with a park, those who came for it pick their own jumps and rails (freeride.js), until it is time for a rest.
   const park=onSnow&&!course.open&&k.park&&course.features.some(f=>f.s>p.s-4&&f.s<p.s+95&&!PLAIN.includes(f.kind)&&!f.jib)&&!(b.resting>0)&&!(b.lead&&(b.hold||b.pace<4))&&b.restIn>0&&!(p.tumble>0||p.seated||p.seat>0)&&p.s<course.finish-8;
   const mine=b.mind&&!b.own&&b.lead;if(mine){if(p.surface!=='air'){if(park||!onSnow)b.bag=[null];}throwDown(b,course,dt);}
@@ -267,7 +277,9 @@ export function step(b,course,dt,people){
   else if(mine&&p.surface==='air');
   else if(!onSnow||park){
     b.bag||=mine?[null]:b.air||[{}];b.pace||=k.pace;if(park){b.restIn-=dt;b.stood=p.v<.6?b.stood+dt:0;}
-    pilot(p,course,b,dt,people);
+    if(b.lead&&b.goal&&b.goal.s-p.s>p.v*.8&&!theirs(b,b.goal))b.goal=null;
+    b.keepTo=b.lead&&clamp(b.lead.p.x+laneOf(b),1.5-course.half(p.s),course.half(p.s)-1.5);pilot(p,course,b,dt,people);
+    if(b.lead&&p.surface==='snow'&&!p.rail&&!p.pipe){p.move=clamp(wrap(outOfWay(b,p.base+p.move*1.05)-p.base)/1.05,-1,1);if(cuts(b,heading(p))){p.move=clamp((b.lead.p.base+b.lead.p.turn-p.base)/1.05,-1,1);p.gas=-1;}}
   }else{drive(b,course,dt,people);if(b.own)flair(b,course,dt);}
   advance(p,course,dt,b.sport==='board',!!b.poles);
 }

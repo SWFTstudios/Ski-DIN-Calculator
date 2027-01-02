@@ -39,3 +39,5 @@ body.story #finish #onto{display:none}
 .saves img{width:96px;height:64px;object-fit:cover;border-radius:8px}.saves b{display:block;font-size:17px;line-height:1.2;overflow-wrap:anywhere}.saves small{display:block;font-size:14px;line-height:1.4}.saves li>p,.saves li>.two{grid-column:1/-1;margin:0}
 #saves{display:grid;gap:18px}#saves>*{margin:0}#saves label{display:grid;gap:4px;font-size:14px}#saves input{font-size:16px;min-height:44px;width:100%;box-sizing:border-box}
 #savedPill{position:absolute;z-index:7;left:50%;bottom:16px;translate:-50% 0;padding:5px 12px;border-radius:14px;background:rgb(12 18 30/.72);color:#fff;font:600 14px/1.3 Archivo,system-ui;pointer-events:none}#savedPill[hidden]{display:none}
+
+.demoTry,.demoFull{display:grid;gap:16px;justify-items:start}.demoTry>*,.demoFull>*{margin:0}.demoTry .goals{width:100%}.demoTry .goals .btn{min-height:44px;padding:4px 12px;font-size:14px;background:var(--card)}.demoTry .goals :is(button,.btn){white-space:nowrap}.demoFull dl{gap:12px 20px}

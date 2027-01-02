@@ -2,7 +2,7 @@
    you drop on one moment. It takes the drawn frame and the words on it and gives back one picture, so any camera can have any look, and
    the preview is the same as the saved video. Everything depends only on the time in the video, never on what was drawn before. */
 const LOOKS={
-  LIST:[['none','Clean'],['vhs','VHS'],['fisheye','Fisheye'],['super8','Super 8'],['night','Night vision'],['pixel','8-bit'],['sun','Bluebird'],['shade','In the shade'],['storm','Storm day'],['city','City'],['flood','Floodlit'],['red','Red light'],['deep','Deep blue'],['sodium','Street lamps'],['sunset','Last light']],
+  LIST:[['none','Clean'],['vhs','VHS'],['fisheye','Fisheye'],['super8','Super 8'],['night','Night vision'],['pixel','8-bit'],['sun','Bluebird'],['shade','In the shade'],['storm','Storm day'],['city','City'],['flood','Floodlit'],['red','Red light'],['deep','Deep blue'],['sodium','Street lamps'],['sunset','Last light'],['pop','Crisp'],['cine','Blockbuster'],['faded','Faded']],
   // `secs` is how long it lasts on screen.
   HITS:{jolt:{name:'Jolt',secs:.5},punch:{name:'Zoom punch',secs:.7},flash:{name:'Flash',secs:.4},glitch:{name:'Glitch',secs:.55},whip:{name:'Whip',secs:.4},rumble:{name:'Rumble',secs:1.1},snow:{name:'Snow on the lens',secs:1}},
   // The look at a moment: a clip can have one of its own, for one red shot in a grey film.
@@ -14,10 +14,27 @@ const LOOKS={
     for(const c of e.clips)if(c.hits){c.hits=c.hits.filter(h=>LOOKS.HITS[h.kind]&&Number.isFinite(h.t)).sort((a,b)=>a.t-b.t);if(!c.hits.length)delete c.hits;}
     return e;
   },
-  /* How the hits push the picture around, given [kind, seconds since it started]. */
+  // Colour you set by hand, on top of any look. Each from -1 to 1.
+  TUNE:{light:'Light',contrast:'Contrast',warm:'Warmth',color:'Color'},
+  tuned:e=>!!e.tune&&Object.keys(LOOKS.TUNE).some(k=>Math.abs(e.tune[k]||0)>.004),
+  // Words stay crisp and still over these. In the looks that are a whole camera, they are part of its picture.
+  above:(look,p)=>look==='pop'||look==='cine'||look==='faded'||!!p?.cut,
+  /* How the hits push the picture around, given [kind, seconds since it started]. procut.js adds the cuts between shots as
+     ['cut:whip', -1 … 0 before the cut and 0 … 1 after it], and the beat as ['beat', 0 … 1, how much]. */
   push(list){
-    const o={x:0,y:0,zoom:1,roll:0,flash:0,tear:0,whip:0,snow:0};
-    for(const [kind,a] of list){
+    const o={x:0,y:0,zoom:1,roll:0,flash:0,tear:0,whip:0,snow:0,rush:0,dark:0,burn:0}, more={x:0,zoom:1,roll:0};
+    for(const [kind,a,k=1] of list){
+      if(kind==='beat'){more.zoom*=1+.035*k*Math.exp(-a*5.5)*(1-a);continue;}
+      if(kind.startsWith('cut:')){
+        if(!(a>=-1&&a<1))continue;const after=a>=0, s=after?(1-a)**2.4:(1+a)**2, way=after?-1:1;o.cut=true;
+        if(kind==='cut:whip'){o.whip=Math.max(o.whip,s);more.x+=way*.42*s;}
+        else if(kind==='cut:zoom'){o.rush=Math.max(o.rush,s);more.zoom*=after?1+.35*s:1+.8*s;}
+        else if(kind==='cut:spin'){o.rush=Math.max(o.rush,s*.6);more.roll+=way*.95*s;more.zoom*=1+.55*s;}
+        else if(kind==='cut:flash')o.flash=Math.max(o.flash,after?s:s*.55);
+        else if(kind==='cut:dark')o.dark=Math.max(o.dark,after?(1-a):(1+a));
+        else if(kind==='cut:burn')o.burn=Math.max(o.burn,after?1-a*a:(1+a)**1.5);
+        continue;
+      }
       const h=LOOKS.HITS[kind];if(!h||a<0||a>=h.secs)continue;const u=a/h.secs, end=(1-u)**2, out=1-u*u;
       if(kind==='jolt'){const k=Math.exp(-5*u)*out;o.x+=.055*k*Math.sin(a*41+.6);o.y+=.07*k*Math.cos(a*34);o.roll+=.05*k*Math.sin(a*27+1);}
       else if(kind==='rumble'){o.x+=.014*end*Math.sin(a*83);o.y+=.022*end*Math.sin(a*97+1);o.roll+=.008*end*Math.sin(a*61);}
@@ -29,7 +46,8 @@ const LOOKS={
     }
     // Come in just far enough that a shove never shows the edge of the picture.
     o.zoom*=1+2.1*Math.max(Math.abs(o.x)*(1-o.whip*.6),Math.abs(o.y))+Math.abs(o.roll)*1.8;
-    o.on=Math.abs(o.x)+Math.abs(o.y)+Math.abs(o.roll)+o.flash+o.tear+o.whip+o.snow>1e-4||o.zoom>1.0001;
+    o.x+=more.x;o.zoom*=more.zoom;o.roll+=more.roll; // past the edge the picture is mirrored, and far too blurred to tell
+    o.on=Math.abs(o.x)+Math.abs(o.y)+Math.abs(o.roll)+o.flash+o.tear+o.whip+o.snow+o.rush+o.dark+o.burn>1e-4||o.zoom>1.0001;
     return o;
   },
   /* What the camera itself writes on the picture. */
@@ -51,12 +69,13 @@ const LOOKS={
   }
 };
 const LOOKGLSL=`precision highp float;varying vec2 v;uniform sampler2D image,words;uniform vec2 kick;
-uniform float aspect,time,amount,zoom,roll,flash,tear,whip,lettered,snow,age;uniform int look;
+uniform float aspect,time,amount,zoom,roll,flash,tear,whip,lettered,above,snow,age,rush,dark,burn;uniform vec4 tune;uniform int look;
 float rnd(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*41.3);}
 float wave(float x){float i=floor(x),f=fract(x);f*=f*(3.-2.*f);return mix(rnd(vec2(i,7.)),rnd(vec2(i+1.,7.)),f)*2.-1.;}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rnd(i),rnd(i+vec2(1.,0.)),f.x),mix(rnd(i+vec2(0.,1.)),rnd(i+1.),f.x),f.y);}
-vec3 pic(vec2 u){u=1.-abs(1.-abs(u));vec3 c=texture2D(image,u).rgb;if(lettered>0.){vec4 w=texture2D(words,u);c=c*(1.-w.a)+w.rgb;}return c;}
+vec3 pic(vec2 u){u=1.-abs(1.-abs(u));vec3 c=texture2D(image,u).rgb;if(lettered>0.&&above<.5){vec4 w=texture2D(words,u);c=c*(1.-w.a)+w.rgb;}return c;}
 vec3 seen(vec2 u){
+  if(rush>.01){vec3 r=vec3(0.);for(int i=0;i<12;i++)r+=pic(.5+(u-.5)*(1.-float(i)/11.*.34*rush));return r/12.;}
   if(whip<.01)return pic(u);
   vec3 c=vec3(0.);for(int i=0;i<12;i++)c+=pic(u+vec2((float(i)/11.-.5)*.3*whip,0.));return c/12.;
 }
@@ -114,6 +133,17 @@ void main(){
     c=(pic(f+o)+pic(f-o)+pic(f+vec2(o.x,-o.y))+pic(f-vec2(o.x,-o.y)))*.25;
     vec2 m=mod(floor(v*k),2.);float d=(m.x+m.y*2.==0.?-.375:m.x+m.y*2.==3.?-.125:m.x>.5?.125:.375);
     c=mix(vec3(luma(c)),c,1.4);c=floor(c*6.+.5+d*.45)/6.;
+  }else if(look>=15){
+    vec3 q=seen(u),f;float l=luma(q),far=length((v-.5)*vec2(1.,.8));
+    if(look==15){ // what a good phone does by itself, a step further: clean whites, full colour, a little more bite
+      float near=0.;for(int i=0;i<6;i++){float t=float(i)*1.047;near+=luma(pic(u+vec2(cos(t)/aspect,sin(t))*.0035));}
+      f=q+(l-near/6.)*.55;f=mix(vec3(luma(f)),f,1.24);f=mix(f,f*f*(3.-2.*f),.38);f*=mix(vec3(.97,.995,1.05),vec3(1.015,1.,.985),smoothstep(.2,.85,l));f*=1.-.16*far*far;
+    }else if(look==16){ // cinema: shadows lean to teal, skin and sun to orange, whites held back
+      f=mix(vec3(l),q,.92);f=mix(f,f*f*(3.-2.*f),.5);f+=mix(vec3(-.035,.012,.045),vec3(.045,.008,-.05),smoothstep(.12,.8,l));f=min(f,.965-.1*(1.-f));f=f*.97+.012;f*=1.-.42*far*far;f+=(rnd(floor(v*vec2(aspect,1.)*520.)+tick*1.3)-.5)*.022;
+    }else{ // a print left in the sun
+      f=mix(vec3(l),q,.78);f=f*.84+.085;f*=mix(vec3(1.02,.985,1.0),vec3(1.05,1.01,.90),smoothstep(.15,.9,l));f+=vec3(.028,.012,.0)*(1.-l);f+=(rnd(floor(v*vec2(aspect,1.)*460.)+tick*1.3)-.5)*.034;f*=1.-.2*far*far;
+    }
+    c=mix(q,clamp(f,0.,1.),min(1.,a));
   }else if(look>=10){
     // One light, one colour. The brightness of the picture is kept and nearly all of its own colour goes.
     vec3 q=seen(u),f;float l=luma(q),g=(rnd(floor(v*vec2(aspect,1.)*430.)+tick*1.3)-.5)*.055*(1.-.6*l),far=length((v-.5)*vec2(1.,.8)),s=mix(l,l*l*(3.-2.*l),.55);
@@ -150,7 +180,16 @@ void main(){
     if(look==11)grain*=vec3(1.,.12,.12);else if(look==12)grain*=vec3(.42,.62,1.);else if(look==13)grain*=vec3(1.,.74,.42);
     c=mix(c,grain,on*.96);
   }
-  gl_FragColor=vec4(mix(c,vec3(1.),flash*.92),1.);
+  if(dot(abs(tune),vec4(1.))>.003){ // light, contrast, warmth, colour
+    c*=exp2(tune.x*.8);c=mix(c,c/(1.+max(c-.8,0.)*.6),step(0.,tune.x));c=(c-.48)*(1.+tune.y*(tune.y>0.?.55:.4))+.48;
+    c*=vec3(1.+tune.z*.13,1.+tune.z*.015,1.-tune.z*.15);c=mix(vec3(luma(c)),c,1.+tune.w*(tune.w>0.?.7:1.));c=clamp(c,0.,1.);
+  }
+  if(burn>0.){ // light getting in at the side of the film
+    vec2 q=v-vec2(1.15-burn*.5,.5+.25*wave(time*1.3));float n=vn(v*3.+time*1.7)*.5+.5,k=burn*(1.25-length(q*vec2(1.,.75)))*n*1.5;k=clamp(k,0.,1.);c=1.-(1.-c)*(1.-clamp(vec3(1.35,.62,.16)*k+vec3(.9,.8,.6)*max(0.,k-.55)*1.8,0.,1.));
+  }
+  c=mix(c,vec3(1.),flash*.92)*(1.-dark);
+  if(lettered>0.&&above>.5){vec4 w=texture2D(words,v);c=c*(1.-w.a)+w.rgb;}
+  gl_FragColor=vec4(c,1.);
 }`;
 /* One small WebGL canvas that finishes pictures. `draw` answers false when this device can't, and the plain picture stays. */
 function makeLooks(canvas){
@@ -162,7 +201,7 @@ function makeLooks(canvas){
     gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS)&&!gl.isContextLost())throw new Error(gl.getProgramInfoLog(p));gl.useProgram(p);
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
     const a=gl.getAttribLocation(p,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
-    at=Object.fromEntries(['image','words','kick','aspect','time','amount','zoom','roll','flash','tear','whip','lettered','look','snow','age'].map(k=>[k,gl.getUniformLocation(p,k)]));
+    at=Object.fromEntries(['image','words','kick','aspect','time','amount','zoom','roll','flash','tear','whip','lettered','look','snow','age','above','rush','dark','burn','tune'].map(k=>[k,gl.getUniformLocation(p,k)]));
     tex=[0,1].map(i=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t;});
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.uniform1i(at.image,0);gl.uniform1i(at.words,1);
   }
@@ -170,7 +209,7 @@ function makeLooks(canvas){
   canvas.addEventListener('webglcontextrestored',()=>{gl=null;});
   return {
     canvas,
-    draw(image,words,w,h,{look='none',amount=1,time=0,push}){
+    draw(image,words,w,h,{look='none',amount=1,time=0,push,tune}){
       if(dead)return false;
       try{
         if(!gl)setup();if(gl.isContextLost())return false;
@@ -179,7 +218,7 @@ function makeLooks(canvas){
         if(words){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tex[1]);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,words);}
         const p=push||LOOKS.push([]), f=(k,n)=>gl.uniform1f(at[k],n);
         gl.uniform2f(at.kick,p.x,p.y);f('zoom',p.zoom);f('roll',p.roll);f('flash',p.flash);f('tear',p.tear);f('whip',p.whip);
-        f('aspect',w/h);f('time',time);f('amount',amount);f('lettered',words?1:0);f('snow',p.snow||0);f('age',p.age||0);gl.uniform1i(at.look,Math.max(0,LOOKS.LIST.findIndex(([k])=>k===look)));
+        f('aspect',w/h);f('time',time);f('amount',amount);f('lettered',words?1:0);f('snow',p.snow||0);f('age',p.age||0);f('above',LOOKS.above(look,p)||tune?1:0);f('rush',p.rush||0);f('dark',p.dark||0);f('burn',p.burn||0);gl.uniform4f(at.tune,...Object.keys(LOOKS.TUNE).map(k=>tune?.[k]||0));gl.uniform1i(at.look,Math.max(0,LOOKS.LIST.findIndex(([k])=>k===look)));
         gl.drawArrays(gl.TRIANGLES,0,3);return true;
       }catch(e){console.warn(e);dead=true;return false;}
     }

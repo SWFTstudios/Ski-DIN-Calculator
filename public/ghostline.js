@@ -2,7 +2,7 @@
    A saved line is made of the same moves friends send each other live (net.js), fifteen a second, squeezed to well under 1 KB a second.
    The file: "STG1", the length of the text part, the text part (JSON), then the numbers one column at a time. src/ghosts.js checks and rewrites the text part. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import {LAYOUT,pack,blend,far} from './net.js';
+import {LAYOUT,beyond,pack,blend,far} from './net.js';
 import {grabIds,makeRider} from './rider.js';
 import {spawn,animateRide} from './freeride.js';
 import {makePlayer} from './replay.js';
@@ -68,7 +68,7 @@ export function layLine(line,course,run){
   let off=0,on=0;
   for(const a of line.frames){
     const s=a[C.s],x=a[C.x];if(s>until)break;
-    if(s<-50||s>course.finish+400||Math.abs(x)>(course.wide||200)||Math.abs(a[C.v])>80||Math.abs(a[C.y]-course.height(s,x))>80)return null;
+    if(beyond(course,s,x)||Math.abs(a[C.v])>80||Math.abs(a[C.y]-course.height(s,x))>80)return null;
     if(a[C.bits]&1<<20&&a[C.rail]<0){on++;if(Math.abs(a[C.y]-course.height(s,x))>.6)off++;}
     const f=a.slice();if(f[C.rail]>=0)f[C.rail]=map.get(f[C.rail])??-1;frames.push(f);
   }
