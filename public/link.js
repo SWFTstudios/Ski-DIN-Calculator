@@ -49,17 +49,21 @@ const LINK=(()=>{
     };
   }
   /* The camera pad. `turn(dx, dy, held)` gets how far the finger slid, in pixels, spread over a few frames so the view glides between packets. */
-  function swipes(turn){
-    let last=null, x=0, y=0, held=false, told=false, age=0;
+  // A finger put down and kept still is a look back, for as long as it stays: `back(on)`.
+  const STILL=.3, MOVED=8;
+  function swipes(turn,back=()=>{}){
+    let last=null, x=0, y=0, held=false, told=false, age=0, down=0, slid=0, looking=false;const look=on=>{if(on!==looking)back(looking=on);};
     return {
       hear(s){
         if(!s)return;
-        if(last){const ahead=s.n-last.n&65535;if(!ahead||ahead>32767)return;const dx=wrap(s.tx-last.tx), dy=wrap(s.ty-last.ty);if(Math.abs(dx)<3000&&Math.abs(dy)<3000){x+=dx;y+=dy;}}
+        if(last){const ahead=s.n-last.n&65535;if(!ahead||ahead>32767)return;const dx=wrap(s.tx-last.tx), dy=wrap(s.ty-last.ty);if(Math.abs(dx)<3000&&Math.abs(dy)<3000&&!looking){x+=dx;y+=dy;slid+=Math.hypot(dx,dy);}}
+        if(s.turn&&!held)down=slid=0;
         last=s;held=s.turn;age=0;
       },
-      forget(){last=null;x=y=0;held=false;if(told){told=false;turn(0,0,false);}},
+      forget(){last=null;x=y=0;held=false;look(false);if(told){told=false;turn(0,0,false);}},
       step(dt){
         if(held&&(age+=dt)>QUIET)held=false;
+        if(!held)look(false);else if((down+=dt)>STILL&&slid<MOVED)look(true);
         if(!x&&!y&&held===told)return;
         const k=Math.abs(x)+Math.abs(y)<.5?1:1-Math.exp(-dt*35), dx=x*k, dy=y*k;x-=dx;y-=dy;told=held;turn(dx,dy,held);
       }

@@ -415,7 +415,7 @@ function chooseStop(p,dt,course){
 function swish(p){p.check=SWISH;p.slashSide=sideways(p);}
 // Steer to pick the side. Carry on round if you are already turning. Otherwise it is the other side from last time.
 // Riding backwards on skis, you swing them round to the side you are already looking over, so your eyes never leave the hill.
-const sideways=p=>!p.board&&Math.cos(p.heading)<0&&p.neck?Math.sign(p.neck):Math.abs(p.move)>.2?Math.sign(p.move):Math.abs(p.turn)>.15?Math.sign(p.turn):-p.slashSide;
+const sideways=p=>!p.board&&Math.cos(p.heading)<0&&p.neck&&!p.peek?Math.sign(p.neck):Math.abs(p.move)>.2?Math.sign(p.move):Math.abs(p.turn)>.15?Math.sign(p.turn):-p.slashSide;
 // In the air, on steel or on foot there is nothing to brake against.
 function endStop(p,dt){p.stopping='';p.check=p.pullTime=p.pullMost=0;p.slash=follow(p.slash,0,12,dt);p.plow=follow(p.plow,0,12,dt);p.sink=follow(p.sink,0,9,dt);p.sinkV=0;p.soft=follow(p.soft,0,4,dt);calm(p,dt);}
 // Which way the equipment points, measured from where it would be if you let it run. Boards always stop on the heels, facing down the hill.
