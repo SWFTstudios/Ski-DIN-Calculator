@@ -6,7 +6,7 @@ import * as STILL from './stills.js';
 import {along} from './headcam.js';
 import {pieceAt,throwFor,throwSki,yardSale,tickThrows,guessDin} from './yard.js';
 import {closed,stepping} from './fitted.js';
-import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,thumbPad,doubleTap,pilot,buckle,bindings,haul,regrip,sit,crawl,hop,NEARBY,stopAngle,wield,depthOf,catchEdge} from './freeride.js';
+import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,thumbPad,doubleTap,pilot,buckle,bindings,haul,regrip,sit,crawl,hop,skin,NEARBY,stopAngle,wield,depthOf,catchEdge} from './freeride.js';
 import {sighted,bent} from './sight.js';
 import {makeRest,VIEWS,makeLook,makeFollower,makeHand,strength,carried,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
 import {aim as aimAction,aimSelf,aimCell,memory,inside as fromInside,makeActionLens} from './actionview.js';
@@ -55,6 +55,8 @@ import {makeStudy,guestOf,cleanStyle,inWords} from './style.js';
 import {pack,open as unpack,makeInbox,plain} from './net.js';
 import {makeGhosts,makeLine,openLine} from './ghostline.js';
 import {makeMarker,rewind} from './marker.js';
+import {AIR} from './wildview.js';
+import {NEAR,NEXT,across} from './wilds.js';
 import {SUN,makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
 import {makeWet,makeBreath} from './wet.js';
 import {icing,makeShards,SAYS as SNOWED} from './snowman.js';
@@ -83,7 +85,7 @@ import { makeRider, restAs, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, g
 const CLEAR = { time: 'own', sky: 'blue' }, SLOPE = .2, LOOP = 144, mod = (a, n) => ((a % n) + n) % n;
 const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned, graphics = 'auto', weather: weatherNow, hour = () => null, helmetLamp, arriving, cheer, each }) {
+export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned, crossed, graphics = 'auto', weather: weatherNow, hour = () => null, helmetLamp, arriving, cheer, each }) {
   const device = { phone: /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, memory: navigator.deviceMemory, cores: navigator.hardwareConcurrency };
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: device.phone ? 'low-power' : 'high-performance' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .15, 900);
   const ACTIONCAM=globalThis.ACTIONCAM, actionLens=makeActionLens(gl), actionMem=memory(), selfMem={}, cellMem={};
@@ -141,7 +143,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // As it looks right now, for a recording: the light can be a little behind the clock (litHour).
   const airNow = () => { const { hour: h, ...a } = sked(); return a.time !== 'go' ? a : mountain.dark ? { ...a, time: 'night' } : { ...a, hour: Math.min(litHour(h, false), 18.99) }; };
   const darkness = (a, c) => { const dark = a.time === 'own' ? !!c.decor.night : a.time === 'go' ? isDark(a.hour) : a.time === 'night'; return dark && skyFor(a.sky, true) === 'mist' && !c.city && !c.open ? 'mist' : dark; };
-  const scenery = c => { RICH.leafless = shareOf(mountainOf(where) || ALSO[rootOf(where)]); const dark = darkness(sked(), c), m = c.open ? makeRoam(c, dark) : makeMountain(c, dark); m.dark = dark; return m; }; let mountain = scenery(course); scene.add(mountain.group); cam.far = Math.max(900, mountain.see); // a made-up giant shows from further away
+  const scenery = (c, name = where) => { RICH.leafless = shareOf(mountainOf(name) || ALSO[rootOf(name)]); const dark = darkness(sked(), c), m = c.open ? makeRoam(c, dark) : makeMountain(c, dark); m.dark = dark; return m; }; let mountain = scenery(course); scene.add(mountain.group); cam.far = Math.max(900, mountain.see); // a made-up giant shows from further away
 
   /* snow spray and soft shadows */
   const PN = 1600, pp = new Float32Array(PN * 3).fill(-99), pv = Array.from({ length: PN }, () => [0, 0, 0, 0]), pgm = new THREE.BufferGeometry(); pgm.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const puff = new THREE.Points(pgm, new THREE.PointsMaterial({ map: flake(), color: '#ffffff', size: .3, transparent: true, opacity: .62, depthWrite: false }));
@@ -235,23 +237,26 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   far.easy = () => mode === 'ride' && !reel && !forced && !split.on;
   far.fresh = () => { aired = ''; }; // the real mountains have arrived: light them
   // The light that belongs to this place: its lamps, shade and long shadows (lighting.js).
-  const ambience = makePlace(); let lampsOf = null, lit_ = null;
+  const ambience = makePlace(); let gentle = false /* the light round you comes in a piece at a time */, lampsOf = null, lit_ = null;
   function lay(c) {
     lit_ = c && mountain;
-    const p = c && litBy(c, mountain); if (p || ambience.on) ambience.set(p, night ? null : SUN.toArray());
+    const p = c && litBy(c, mountain); if (p || ambience.on) ambience.set(p, night ? null : SUN.toArray(), gentle); gentle = false;
     if (p?.lamps.length && lampsOf !== mountain) { lampsOf = mountain; mountain.lamps = drawLamps(c, p); mountain.group.add(mountain.lamps); }
   }
   let room_ = 1;
   const shine = () => { const l = ambience.level(cam.position.z, cam.position.x); room_ += (l - room_) * .1; if (Math.abs(l - room_) < .003) room_ = l; far.dim(room_); light.dim(room_); if (lit_ && lit_ !== mountain) lay(course); if (!ambience.on) return; const t = light.sun.target.position; ambience.follow(P.s, course.centre(P.s) + P.x); ambience.shade(t.x, t.z, STEPS[step].shade ? STEPS[step].reach : 0, STEPS[step].rich); if (lampsOf === mountain) { mountain.lamps.follow(P.s); mountain.lamps.beam.visible = STEPS[step].rich > 0; } };
+  // Where the land goes on to the horizon, clear air has no end. Haze that the weather brings closes it in as it always did.
+  function outlook(o) { const open = o.see >= mountain.see * .98; course.land && mountain.air(...open ? [1e6, 2e6] : [o.see * .5, o.see]); if (open) { scene.fog.near = 0; scene.fog.far = AIR; } }
+  let skew = 0; const UP_ = new THREE.Vector3(0, 1, 0); // how far round north has gone since you dropped in, from crossing onto maps that lie another way
   function sky() {
     const ride = mode === 'ride', a = ride ? sked() : CLEAR, hall = ride && !!mountain.hall, on = ride && mountain.night, key = [a.time, a.sky, on, hall, ride, mountain.see, where].join();
     const goes = a.time === 'go' && !on, h = goes ? litHour(a.hour, false) : 0, creep = Math.floor(h * 120); far.creep();
     if (key === aired && a.sky !== 'change' && creep === crept) return; crept = creep; const fresh = key !== aired; aired = key; night = on;
     // Daylight on a floodlit trail that nobody has asked to be anything else is still its own night.
     const see = ride ? mountain.see : 620, o = now_ = goes ? airAtHour(h, skyFor(a.sky, mountain.mist), wallClock(), see) : airAt({ time: on ? 'night' : a.time === 'own' || a.time === 'night' ? ride && course.decor.time || 'day' : a.time, sky: hall ? 'blue' : skyFor(a.sky, mountain.mist) }, wallClock(), see);
-    if (fresh || goes) SUN.set(...o.sun).normalize();
+    if (fresh || goes) SUN.set(...o.sun).normalize().applyAxisAngle(UP_, skew);
     if (fresh) { lay(ride ? course : null); laid.copy(SUN); } else if (goes && laid.distanceTo(SUN) > .06 && ambience.turn(SUN.toArray())) laid.copy(SUN);
-    scene.userData.night = !!on || o.cover > .5; light.air(o, hall, o.see); if (ride) far.look(hall ? null : vistaOf(rootOf(where), mountainOf(where))); far.air(o, on, ride && mountain.north, ride && !on, ride && course.decor.newyork, hall || !ride || course.decor.street); far.visible = !hall;
+    scene.userData.night = !!on || o.cover > .5; light.air(o, hall, o.see); far.wide(ride && mountain.wide); if (ride && mountain.wide) outlook(o); if (ride) far.look(hall ? null : vistaOf(rootOf(where), mountainOf(where))); far.air(o, on, ride && mountain.north, ride && !on, ride && course.decor.newyork, hall || !ride || course.decor.street); far.visible = !hall;
     // Powder, spray and tracks are not lit by the lamps, so they get the light of the hour here.
     const k = o.dust, put = (c, v) => c.setRGB(...v, THREE.SRGBColorSpace);
     put(puff.material.color, k); put(track.material.color, on ? [.667, .706, .792] : k); holes.material.color.set(on ? '#3c465e' : '#7688a8'); clouds.colour(on ? '#aeb8cc' : put(hue, k));
@@ -361,8 +366,38 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
      name, and the hill ahead becomes that trail. Everything up to there is the same, so your speed, points and recording go on. */
   const ASK=170;
   let race=null; // the gates that stand on the hill
-  function goMountain(name,made){
-    race?.dispose();race=null;arrivals.stop();where=name;turn=null;turns=turnsOf(name);const shown=mountain.group.visible;mountain.dispose();course=made||makeCourse(wayOf(name));mountain=scenery(course);mountain.group.visible=shown;scene.add(mountain.group);aired='';cam.far=Math.max(900,mountain.see);cam.updateProjectionMatrix();
+  const reach=()=>{cam.far=mountain.wide?60000:Math.max(900,mountain.see);cam.updateProjectionMatrix();};
+  reach();
+  function goMountain(name,made,built){
+    race?.dispose();race=null;arrivals.stop();where=name;skew=0;far.face(0);turn=null;turns=turnsOf(name);const shown=mountain.group.visible;mountain.dispose();course=made||makeCourse(wayOf(name));mountain=built||scenery(course);mountain.group.visible=shown;scene.add(mountain.group);aired='';reach();
+  }
+  /* Over the top and down the other side. Resorts that are neighbours share the land between them (wilds.js). Well before you reach the next one its
+     map is made ready, and as you come to the edge of it you are on it: the same snow, speed and direction, in its numbers. */
+  let over=null;const ridden=new Map(); // maps you have been on since you dropped in, so the way back is quick
+  const forget=()=>{over?.hill?.dispose();over=null;};
+  function beyond(){
+    const land=course.land;if(!land||reel||match||solo||split.on||gate||mode!=='ride'||arrivals.holds()){forget();return;}
+    const n=land.coming(P.s,P.x);if(!n||n.far>NEAR||n.far>land.gone(P.s,P.x)){forget();return;}
+    if(over?.run!==n.run){
+      forget();const o=over={run:n.run,made:null,hill:null,ready:false};
+      loadRun(n.run).then(()=>{if(over===o)o.made=ridden.get(n.run)||makeCourse(wayOf(n.run));}).catch(e=>{console.warn(e);o.made=false;});return;
+    }
+    if(!over.made)return;
+    // Its snow and trees are laid out round where you will be, a piece a frame, so nothing stops when you get there.
+    if(!over.hill){over.hill=scenery(over.made,n.run);return;}
+    const at=across(land,over.made.land).spot(P.s,P.x);over.ready=!over.hill.ready(...at)||over.ready;
+    if(!over.ready&&n.far>40||n.far>NEXT||n.far+40>land.gone(P.s,P.x)||P.surface==='air'&&n.far>40||P.rail||P.tumble||P.down||P.fix)return;
+    const {made,hill}=over;over=null;cross(n.run,made,hill);
+  }
+  function cross(to,made,built){
+    const from=course, k=across(from.land,made.land), q=new THREE.Quaternion().setFromAxisAngle(UP_,k.turn), turned_=skew+k.turn, tilt=follower.tilt;
+    ridden.set(where,course);ridden.set(to,made);endTape();goMountain(to,made,built);gentle=true;skew=turned_;far.face(skew);stood=null;
+    k.move(P);if(P.kit)[P.kit.s,P.kit.x]=k.spot(P.kit.s,P.kit.x);if('sledY' in P)P.sledY=null;
+    P.nextRail=P.missed=P.approach=P.takeoff=null;if(P.surface!=='air')P.y=course.height(P.s,P.x);course.at(P);
+    for(const v of [cam.position,look]){[v.z,v.x]=k.spot(v.z,v.x);v.y+=k.up;}
+    cam.quaternion.premultiply(q);for(const m of [mem,actionMem,cellMem]){m.q?.premultiply(q);if(m.way!==undefined)m.way+=k.turn;}selfMem.dir?.applyQuaternion(q);selfMem.spin?.applyQuaternion(q);
+    follower.reset();follower.tilt=tilt;gaze.track=null;
+    scatter();wipe();mine.stand={};mountain.build();crossed?.(from,course);
   }
   /* In free roam the lifts run. Stop where one loads and you can ride it up: it asks the same way a turn-off does. */
   /* The marker, and the little flag that shows where it stands. It is planted beside your line, so you don't ride through it. */
@@ -1017,7 +1052,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         const own=solo?airSlow:me.o.slow>1&&!match&&!friends.size?me.o.slow:1, slow=Math.max(own,view==='action'?action.slow:1), to=slow>1&&P.surface==='air'&&!P.float&&!P.slip&&P.airTime>.12&&P.left>.12||solo&&airSlow>1&&P.rail&&!P.slip?1/slow:1;rate=running?rate+(to-rate)*(1-Math.exp(-real*(to<1?9:16))):1;if(rate>.98)rate=1;dt*=rate;
         const go=still||!running||gate?0:dt;
         const film=still||!running?0:dt;if(arrivals.step(film)){fit(P,me);kit();arrivals.aboard(film);me.shadow.visible=false;}
-        else{player(go);if(gate&&running&&!still&&!match)snowIn(P,me,dt);if(running&&!still){atTurn(dt);nightfall(dt);}}
+        else{if(running&&!still)beyond();player(go);if(gate&&running&&!still&&!match)snowIn(P,me,dt);if(running&&!still){atTurn(dt);nightfall(dt);}}
         if(running&&!still)each?.(dt,P);
         company(still || !running ? 0 : dt);if(!solo)haunts.step(still||!running||gate?0:dt,device.phone||step<PLAIN?2:4);
         if (running && !still && !arrivals.holds()) { if (match) contest_(dt); else if (solo||race||haunts.here||crowded==='off'&&!bots.some(b=>b.lead&&!b.gone)) empty(); else others_(dt); living(dt); if (tape) { tape.add(dt, P, bots, course); if (tape.full) endTape(); } }
@@ -1413,6 +1448,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     },
     wait(o){waitFor(o);}, patrol:patrolling, stats(){return P;},trip(){return catchEdge(P,course);},hunt, // The ride as the small map wants it, and where a spot on the hill is in the picture.
     atlas(){return {course,p:P,run:where,turns:match||solo||split.on||friends.size||P.foot?[]:turns,mates:split.on?[]:[...[...friends.values()].filter(f=>f.here).map(f=>mate(f,'friend',f.el?.style.getPropertyValue('--c'))),...others.filter(b=>match||b.lead||b.guest).map(b=>mate(b,match?'rival':b.lead?'crew':'guest'))]};},
+    // Climbing skins: there wherever the land is open and you are off the trails, and as long as they are on.
+    get skinny(){return !!course.land&&!P.board&&!P.foot&&(!!P.skins||!(P.on>=0));}, skins(){if(mode==='ride')return skin(P);},
     spot(s,x,up=0){
       v3.set(course.centre(s)+x,course.height(s,x)+up,s).applyMatrix4(cam.matrixWorldInverse);const front=v3.z<-1, right=v3.x>0;v3.applyMatrix4(cam.projectionMatrix);
       return {front,right,x:(v3.x+1)/2*canvas.clientWidth,y:(1-v3.y)/2*canvas.clientHeight};

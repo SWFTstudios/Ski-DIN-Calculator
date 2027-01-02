@@ -102,9 +102,9 @@ export function makePlace() {
   }
   return {
     // A new place, or null for none. `towards` is the way to the sun.
-    set(next, towards) { place = next; sun = towards; have.clear(); tiles = []; mid.i = 1e9; fresh = !!next; slow = false; U.lieOf.x = next ? 1 : 0; if (!next) return; U.lieOf.y = next.slope; U.mean.set(...next.mean, next.open ?? .9); U.extra.y = next.bounce ?? 1; U.extra.w = next.soft ?? 1; gloss = next.gloss ?? 1;
+    set(next, towards, gentle) { place = next; sun = towards; have.clear(); tiles = []; mid.i = 1e9; fresh = !!next && !gentle; slow = false; U.lieOf.x = next ? 1 : 0; if (!next) return; U.lieOf.y = next.slope; U.mean.set(...next.mean, next.open ?? .9); U.extra.y = next.bounce ?? 1; U.extra.w = next.soft ?? 1; gloss = next.gloss ?? 1;
       // Until a spot is worked out it is open, and too far down to matter.
-      for (let i = 0; i < N * N * 4; i += 4) { for (let n = 0; n < 3; n++) { maps.lamp.image.data[i + n] = half(next.mean[n]); maps.floor.image.data[i + n] = 240; } maps.lamp.image.data[i + 3] = half(next.open ?? .9); maps.lie.image.data.set([half(-6e4), 0, 0, half(20)], i); maps.floor.image.data[i + 3] = 255; } },
+      for (let i = 0; i < N * N * 4; i += 4) { for (let n = 0; n < 3; n++) { maps.lamp.image.data[i + n] = half(next.mean[n]); maps.floor.image.data[i + n] = 240; } maps.lamp.image.data[i + 3] = half(next.open ?? .9); maps.lie.image.data.set([half(-6e4), 0, 0, half(20)], i); maps.floor.image.data[i + 3] = 255; } if (gentle) for (const t of Object.values(maps)) t.needsUpdate = true; },
     // The sun has moved on a little. Every shadow is worked out again on the side, and the new ones show all at once.
     turn(towards) { if (!place || fresh || slow) return false; sun = towards; have.clear(); tiles = []; mid.i = 1e9; slow = true; return true; },
     get on() { return !!place; },
