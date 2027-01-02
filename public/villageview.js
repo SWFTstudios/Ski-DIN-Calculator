@@ -345,10 +345,10 @@ export function makeVillages(village, { ground, centre = () => 0, dark = false, 
     return { b, all, busy, work: null, done: false }; }); let clock = 0;
   return { group,
     // `ms` is how long it may work on this now. All of what is near is built at once when it is left out.
-    update(s, x, dt = 0, ms = 1e9) {
+    update(s, x, dt = 0, ms = 1e9, eyes = [{ s, x }]) { // `eyes` is everybody who may see it, in split screen
       clock += dt; live.flame.uniforms.time.value = live.wall.uniforms.time.value = clock % 3600; for (const m of live.cones) { const [way, i] = m.spin, b = clock / BEAT * pi / 4; m.rotation.set(-.85 + .3 * Math.sin(b + i * 1.7), way, .5 * Math.sin(b * .5 + i * 2.1), 'YXZ'); }
       const near = list.reduce((a, v) => !a || Math.hypot(v.b.s - s, v.b.x - x) < Math.hypot(a.b.s - s, a.b.x - x) ? v : a, null); if (near) RICH.town.value.copy(near.busy); else RICH.town.value.z = 0;
-      const end = performance.now() + ms; for (const v of list) { const far = Math.hypot(v.b.s - s, v.b.x - x); v.all.visible = far < FAR + 60; if (v.done || far > FAR) continue; v.work ||= build(v.b, { ground, dark, phone }, v.all, live); while (performance.now() < end) if (v.work.next().done) { v.done = true; break; } }
+      const end = performance.now() + ms; for (const v of list) { const far = Math.min(...eyes.map(e => Math.hypot(v.b.s - e.s, v.b.x - e.x))); v.all.visible = far < FAR + 60; if (v.done || far > FAR) continue; v.work ||= build(v.b, { ground, dark, phone }, v.all, live); while (performance.now() < end) if (v.work.next().done) { v.done = true; break; } }
     },
     dispose() { RICH.town.value.z = 0; group.removeFromParent(); group.traverse(o => { o.geometry?.dispose(); o.sign?.dispose(); if (o.sign) o.material.dispose(); if (o.isInstancedMesh) o.dispose(); }); for (const m of [live.flame, live.wall, ...live.beams, live.wire, live.pool]) m.dispose(); } };
 }

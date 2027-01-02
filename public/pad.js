@@ -46,17 +46,30 @@ function drawGame(g){
   $('gamePit').hidden=g.snow===null||big;if(g.snow!==null)$('gamePit').style.setProperty('--in',g.snow);
   fill('gameKeys',g.keys,([t,main],i)=>{const b=make('button',t,{className:main?'main':''});b.onpointerdown=e=>{if(e.button)return;e.preventDefault();navigator.vibrate?.(8);wire?.say({t:'say',d:{do:'game',i,t}});};b.onclick=e=>{if(!e.detail)wire?.say({t:'say',d:{do:'game',i,t}});};return b;});$('gameKeys').dataset.n=g.keys.length;
 }
+// Your own menu, the same rows as in your part of the big screen (seatmenu.js).
+const tidyMenu=m=>m&&typeof m==='object'?{title:word(m.title),say:word(m.say,200),rows:(Array.isArray(m.rows)?m.rows:[]).filter(Array.isArray).slice(0,16).map(r=>[word(r[0]),word(r[1],60),+r[2]||0,!!r[3]])}:null;
+let mineWas='';
+function drawMine(m,q){
+  $('mineWho').textContent=q.name||'';const id=JSON.stringify(m);if(id===mineWas)return;const fresh=$('mineTitle').textContent!==m.title;mineWas=id;$('mineTitle').textContent=m.title;$('mineSay').textContent=m.say;
+  const key=(i,by)=>({do:'menu',what:String(i),...by?{by}:{}}), say=d=>wire?.say({t:'say',d});
+  $('mineRows').replaceChildren(...m.rows.map(([label,value,kind,main],i)=>{
+    const row=make('div','',{className:'mineRow'+(kind===1?' pickOne':'')}), b=make('button','',{className:main?'main':''});b.append(make('b',label));if(value)b.append(make('span',value));if(kind===2)b.append(make('i','›'));b.onclick=()=>{navigator.vibrate?.(8);say(key(i));};
+    if(kind===1){const turn=(t,by,how)=>{const x=make('button',t);x.setAttribute('aria-label',`${label}: ${how}`);x.onclick=()=>say(key(i,by));return x;};row.append(turn('‹',-1,'one back'),b,turn('›',1,'next'));}else row.append(b);return row;
+  }));if(fresh)$('mine').scrollTop=0;
+}
 function show(){
-  const q=status.seat, g=q&&status.game, at=!wire?'code':cal?'cal':q&&byHand&&status.state?'point':g&&(g.at!=='tv'||g.keys.length<3)?'game':q&&status.cursor?'point':q&&status.state==='edit'&&window.PADEDIT?'edit':q&&status.state!=='away'?status.state==='ride'?'play':'lobby':'wait';
+  const q=status.seat, g=q&&status.game, at=!wire?'code':cal?'cal':q&&status.menu?'mine':q&&byHand&&status.state?'point':g&&(g.at!=='tv'||g.keys.length<3)?'game':q&&status.cursor?'point':q&&status.state==='edit'&&window.PADEDIT?'edit':q&&status.state!=='away'?status.state==='ride'?'play':'lobby':'wait';
   if(document.body.dataset.at!==at){document.body.dataset.at=at;lift();}
   document.body.classList.toggle('far',state!=='in'||!lit);
   if(q)document.body.style.setProperty('--c',/^#[0-9a-f]{6}$/i.test(q.colour)?q.colour:'#f2b84b');
   if(at==='edit')PADEDIT.show(status.all,d=>wire?.say({t:'say',d:{...d,do:'edit'}})); // the replay editor's pad, from padedit.js
-  if(at==='point'){const go=status.state==='paused'||status.state==='over';$('pointWho').textContent=q.name||'';$('pointOff').hidden=!byHand;$('pointBack').hidden=!status.solo||status.state==='over'||status.state==='edit';$('pointGo').hidden=!go||!!g;$('pointGo').textContent=status.state==='over'?'Ride again':'Ride on';drawField(status.field);}
+  if(at==='point'){const go=status.state==='paused'||status.state==='over';$('pointWho').textContent=q.name||'';$('pointOff').hidden=!byHand;$('pointBack').hidden=!status.solo||status.state==='over'||status.state==='edit';$('pointGo').hidden=!go||!!g||status.state==='paused'&&!status.solo&&!status.host;$('pointGo').textContent=status.state==='over'?'Ride again':'Ride on';drawField(status.field);}
   if(at==='game')drawGame(g);
+  if(at==='mine')drawMine(status.menu,q);
+  const v=q&&!cal&&at!=='mine'?status.vote:null;if($('vote').hidden===!!v)navigator.vibrate?.(v?[30,60,30]:0);$('vote').hidden=!v;if(v)$('voteText').textContent=v.text;
   $('who').textContent=q?.name||'';$('hello').textContent=!q?'':status.solo?'You’re connected':q.name==='Player '+q.n?`You are player ${q.n}`:`${q.name}, you are player ${q.n}`;$('look').textContent=q?.look||'';$('sport').textContent=q?.sport==='board'?'Riding a snowboard. Swap to skis':'Riding skis. Swap to a snowboard';
   const lobby=status.state==='lobby';for(const el of [$('sport'),$('rename'),$('look').parentElement])el.hidden=!lobby;
-  $('go').textContent=lobby?'Drop in':status.state==='paused'?'Ride on':'Ride again';
+  $('go').hidden=status.state==='paused'&&!status.solo&&!status.host;$('go').textContent=lobby?'Drop in':status.state==='paused'?'Ride on':'Ride again';
   const [title,text]=state!=='in'?['Connecting…','']:!lit?['Waiting for the big screen','Open Split screen on it again.']:status.state?['You’re next','You get a rider on the next run. Four can ride at once.']:['Connecting…',''];
   const solo=lit&&state==='in'&&status.solo&&!q, away=solo?false:q&&status.state==='away';
   $('waitTitle').textContent=solo?'Someone is riding':away?'You’re connected':title;$('waitText').textContent=solo?'Share the screen and ride together.':away?'Open the mountain on the big screen to ride.':text;$('together').hidden=!solo||status.state==='away';
@@ -68,7 +81,7 @@ function show(){
     $('list').replaceChildren(h,...l.list.map(([t,m],i)=>{const b=document.createElement('button');b.dataset.say=i;b.dataset.mood=m||'';b.textContent=t;return b;}));$('list').scrollTop=0;}}
   if(at!=='play')menu(false);
 }
-function leave(why){cal=null;byHand=false;wire?.close();wire=null;direct?.close();direct=null;status={state:'',seat:null};$('why').textContent=why||'';show();}
+function leave(why){cal=null;feelTold='';byHand=false;wire?.close();wire=null;direct?.close();direct=null;status={state:'',seat:null};$('why').textContent=why||'';show();}
 async function line(){ // the quick way, when both are on the same wifi
   direct?.close();direct=null;if(!LINK.can())return;
   try{const d=await LINK.call(m=>wire?.say({t:'say',d:m}),d=>{if(d?.feel)feel(d.feel);});if(wire&&lit)direct=d;else d.close();}catch{}
@@ -80,7 +93,7 @@ function connect(c){
       if(m.t==='you'){met=true;lit=!!m.lit;if(lit)line();}
       else if(m.t==='lit'){lit=true;line();}
       else if(m.t==='dark'){lit=false;}
-      else if(m.t==='say'&&m.d){if(m.d.feel){feel(m.d.feel);return;}if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(typeof m.d.state==='string'){if(m.d.state!==status.state)byHand=false;status={all:m.d,state:m.d.state,cursor:!!m.d.cursor,field:tidyField(m.d.field),game:tidyGame(m.d.game),solo:!!m.d.solo,kit:Array.isArray(m.d.kit)?m.d.kit.slice(0,4):[],view:m.d.view,wipe:!!m.d.wipe,pad:tidyPad(m.d.pad),list:tidyList(m.d.list),views:Array.isArray(m.d.views)?m.d.views.filter(v=>Array.isArray(v)&&v.length===2).slice(0,6):[],seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;}}
+      else if(m.t==='say'&&m.d){if(m.d.feel){feel(m.d.feel);return;}if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(m.d.cal){show();calibrate();return;}else if(typeof m.d.state==='string'){if(m.d.state!==status.state)byHand=false;status={all:m.d,state:m.d.state,cursor:!!m.d.cursor,host:!!m.d.host,menu:tidyMenu(m.d.menu),vote:m.d.vote&&typeof m.d.vote==='object'?{text:word(m.d.vote.text,200)}:null,field:tidyField(m.d.field),game:tidyGame(m.d.game),solo:!!m.d.solo,kit:Array.isArray(m.d.kit)?m.d.kit.slice(0,4):[],view:m.d.view,wipe:!!m.d.wipe,pad:tidyPad(m.d.pad),list:tidyList(m.d.list),views:Array.isArray(m.d.views)?m.d.views.filter(v=>Array.isArray(v)&&v.length===2).slice(0,6):[],seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;setFeel(m.d);}}
       show();
     },
     state:(s,why)=>{state=s;if(s==='over')return leave(WHY[why==='gone'&&!met?'wrong':why]);show();}
@@ -171,9 +184,13 @@ const lifts=[pads($('stick'),0),pads($('hop'),1)], lift=()=>lifts.forEach(f=>f()
 const SIDES=8;
 // The same words as SETUPS.STEERING, which this small page doesn't load.
 const FEELS={soft:'Precise: half a push gives about a quarter of a turn. Best for lining up a rail or holding a straight line.',normal:'Balanced: half a push gives a little over a third of a turn. A good start for everyone.',quick:'Quick: half a push already gives more than half a turn. Best for fast carves, but it wanders more easily.'};
+// How steering feels is worked out on this phone, and the menu on the big screen can change it: each tells the other.
+let feelTold='';
+const tellFeel=()=>{if(status.solo||!status.seat)return;feelTold=tune.feel;wire?.say({t:'say',d:{do:'steer',what:tune.feel}});};
+function setFeel(d){if(status.solo||!status.seat||cal)return;if(d.steer===undefined||!feelTold){if(feelTold!==tune.feel)tellFeel();}else if(['soft','normal','quick'].includes(d.steer)&&d.steer!==tune.feel){feelTold=tune.feel=d.steer;keep(CAL,JSON.stringify(tune));}}
 function calibrate(){
   if(!wire||cal)return;const riding=status.state==='ride'&&document.body.dataset.at==='play';lift();
-  if(riding)wire.say({t:'say',d:{do:'pause'}});
+  if(riding)wire.say({t:'say',d:{do:status.solo?'pause':'hold'}}); // on a shared screen only your own rider waits
   cal={riding,feel:tune.feel};step(tune[grip()]?0:1);
 }
 function step(n){
@@ -185,7 +202,7 @@ function step(n){
 function closeCal(save){
   if(save){tune.feel=cal.feel;tune[cal.grip]=cal.fit||tune[cal.grip];keep(CAL,JSON.stringify(tune));}
   const back=cal.riding;clearTimeout(cal.next);for(const t of cal.touch.values())clearTimeout(t.timer);lift();cal=null;drawCal();show();
-  if(back&&status.state==='paused')wire?.say({t:'say',d:{do:'go'}});
+  if(save)tellFeel();if(back&&!status.solo)wire?.say({t:'say',d:{do:'free'}});else if(back&&status.state==='paused')wire?.say({t:'say',d:{do:'go'}});
 }
 function drawCal(){
   const n=cal?.step, b=(k,t,main)=>`<button data-cal="${k}"${main?' class="main"':''}>${t}</button>`;
