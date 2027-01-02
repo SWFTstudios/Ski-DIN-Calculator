@@ -22,7 +22,7 @@ return {FILES,device,STEPS};
 if(typeof module!=='undefined')module.exports=GETAPP;
 else (()=>{
 const $=id=>document.getElementById(id),{FILES,device,STEPS}=GETAPP,me=device(navigator.userAgent,navigator.maxTouchPoints),file=FILES[me.os]||'',hand=me.os==='ios'||me.os==='android';
-const count=(name,more)=>{try{window.STATS?.hit?.(name,more);}catch{}}; // only after a yes: docs/stats.md
+const count=(name,more)=>{try{window.STATS?.hit?.(name,more);}catch{}}; // who is in these: docs/stats.md
 const add=name=>fetch('/api/tally',{method:'POST',body:JSON.stringify({name,device:me.os}),keepalive:true}).catch(()=>{}); // everybody, as sums a day: src/tally.js
 let ask=null,done=false;
 $('appName').textContent={ios:/iPad|Macintosh/.test(navigator.userAgent)?'On your iPad.':'On your iPhone.',android:'On your phone.',mac:'On your Mac.',windows:'On your PC.'}[me.os]||'On your computer.';

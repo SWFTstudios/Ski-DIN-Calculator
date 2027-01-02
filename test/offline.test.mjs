@@ -33,3 +33,7 @@ test('Dragging the picture declares what it remembers between touches',()=>{
   const world=readFileSync(new URL('../public/world.js',import.meta.url),'utf8');
   for(const name of ['py','finger','rubbing'])assert.match(world,new RegExp(`let px = null[^;]*\\b${name} = `),name);
 });
+// A merge once cut the file off after its first line, and every other test still passed.
+test('The offline copy still installs, tidies up and answers',()=>{
+  const sw=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');for(const on of ['install','activate','fetch'])assert.ok(sw.includes(`addEventListener('${on}'`),on);
+});
