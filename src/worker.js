@@ -251,6 +251,7 @@ import mark from '../public/mark.js';
 import offer from '../public/offer.js';
 import proPage from '../public/pro.html';
 import proJs from '../public/pro.js';
+import dealCss from '../public/deal.css';
 import getPage from '../public/get.html';
 import getJs from '../public/get.js';
 import privacy from '../public/privacy.html';
@@ -282,6 +283,8 @@ import newsRoam from '../public/art/news-roam.webp';
 import photoEditorArt from '../public/art/photo-editor.webp';
 import loadingJs from '../public/loading.js';
 import loadingCss from '../public/loading.css';
+import startSki from '../public/art/start-ski.webp';
+import startBoard from '../public/art/start-board.webp';
 import loadFilm from '../public/art/load-film.webp';
 import loadHollow from '../public/art/load-hollow.webp';
 import loadNewyork from '../public/art/load-newyork.webp';
@@ -530,7 +533,7 @@ import favicon from '../public/favicon.png';
 
 const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = 'text/javascript; charset=utf-8', CLOTH = 'application/octet-stream';
 const FILES = {
-  '/get.html': [getPage, HTML], '/get.js': [getJs, JS],
+  '/deal.css': [dealCss, CSS], '/get.html': [getPage, HTML], '/get.js': [getJs, JS],
   '/howto.js': [howto, JS],
   '/trickrun.js': [trickrun, JS], '/trickrunui.js': [trickrunui, JS],
   '/lang.js': [langJs, JS],
@@ -545,6 +548,7 @@ const FILES = {
   '/showroom.js': [showroomJs, JS], '/teach.js': [teachJs, JS], '/teach.css': [teachCss, CSS], '/trickmoves.js': [trickMoves, JS], '/trickcoach.js': [trickCoach, JS],
   '/': [home, HTML], '/home.css': [homeCss, CSS], '/home.js': [homeJs, JS], '/homedata.js': [homeData, JS], '/homeapp.js': [homeApp, JS], '/homejump.js': [homeJump, JS], '/homecoach.js': [homeCoach, JS], '/homeflight.js': [homeFlight, JS], '/homedrop.js': [homeDrop, JS], '/homesame.js': [homeSame, JS], '/train.html': [trainPage, HTML], '/train.js': [trainJs, JS], '/play': [index, HTML], '/demo': [index, HTML], '/demo.js': [demoJs, JS], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
   '/story.js': [storyJs, JS], '/storyui.js': [storyUi, JS], '/story.css': [storyCss, CSS], '/ink.js': [inkJs, JS], '/ink.css': [inkCss, CSS],
+  '/art/start-ski.webp': [startSki, 'image/webp'], '/art/start-board.webp': [startBoard, 'image/webp'],
   '/loading.js': [loadingJs, JS], '/loading.css': [loadingCss, CSS], '/art/load-film.webp': [loadFilm, 'image/webp'], '/art/load-hollow.webp': [loadHollow, 'image/webp'], '/art/load-newyork.webp': [loadNewyork, 'image/webp'], '/art/load-rider.webp': [loadRider, 'image/webp'], '/art/load-foundry.webp': [loadFoundry, 'image/webp'], '/art/load-leviathan.webp': [loadLeviathan, 'image/webp'],
   '/calls.js': [callsJs, JS], '/clock.js': [clockJs, JS], '/clockui.js': [clockUi, JS], '/saves.js': [savesJs, JS], '/savesui.js': [savesUi, JS], '/favors.js': [favorsJs, JS], '/favorsui.js': [favorsUi, JS], '/closed.js': [closedJs, JS], '/patrol.js': [patrolJs, JS], '/news.js': [newsJs, JS], '/live.js': [liveJs, JS], '/art/news-patrol.webp': [newsPatrol, 'image/webp'], '/art/news-roam.webp': [newsRoam, 'image/webp'], '/art/photo-editor.webp': [photoEditorArt, 'image/webp'], '/art/news-people.webp': [newsPeople, 'image/webp'], '/art/news-hands.webp': [newsHands, 'image/webp'], '/art/news-live.webp': [newsLive, 'image/webp'], '/patrolui.js': [patrolUi, JS], '/patrolview.js': [patrolView, JS], '/patrol.css': [patrolCss, CSS], '/callsui.js': [callsUi, JS], '/voices.js': [voicesJs, JS], '/air.js': [airJs, JS], '/phonekit.js': [phoneKit, JS], '/phonesound.js': [phoneSound, JS], '/phonekit.css': [phoneKitCss, CSS], '/calls.css': [callsCss, CSS], '/wallet.js': [walletJs, JS], '/finds.js': [findsJs, JS], '/findsview.js': [findsView, JS], '/findsui.js': [findsUi, JS], '/finds.css': [findsCss, CSS], '/chimes.js': [chimesJs, JS],
   '/academy.js': [academy, JS], '/onboard.js': [onboard, JS], '/onboard.css': [onboardCss, CSS], '/look.css': [lookCss, CSS], '/bar.css': [barCss, CSS], '/bar.js': [bar, JS],

@@ -34,16 +34,41 @@ async function stripe(env, method, path, form, once) {
   const j = await r.json().catch(() => ({})); if (!r.ok) { console.error('stripe', r.status, j.error?.code || j.error?.type || ''); throw new Error('stripe'); } return j;
 }
 
+// Somebody paid without signing in: the account is the one with the email they gave Stripe, made now if there is none.
+async function welcome(env, guest, s, now) {
+  const email = String(s.customer_details?.email || '').trim().toLowerCase(), db = env.DB; if (!email) { console.error('a payment without an email'); return null; }
+  await db.prepare('INSERT INTO users (id, email, created, unproven) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING').bind(hex(crypto.getRandomValues(new Uint8Array(12))), email, now, guest).run();
+  const { id } = await db.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
+  await db.prepare('UPDATE buys SET user_id = ? WHERE hash = ?').bind(id, guest).run(); return id;
+}
+// That email already had what was bought, so the money goes back.
+async function twice(env, s, user, item) {
+  const had = await env.DB.prepare("SELECT 1 AS yes FROM purchases WHERE user_id = ? AND session != ? AND item IN (?, 'all') AND state = 'paid' AND live = ? LIMIT 1").bind(user, s.id, item === 'pro' ? 'pro' : 'game', s.livemode ? 1 : 0).first(); if (!had) return;
+  try { await stripe(env, 'POST', 'refunds', { payment_intent: String(s.payment_intent?.id || s.payment_intent) }, 'twice-' + s.id.slice(-40)); await env.DB.prepare("UPDATE purchases SET state = 'refunded' WHERE session = ?").bind(s.id).run(); }
+  catch { console.error('a second payment for the same game needs a refund by hand', s.id); }
+}
+
 // Writes down a paid session, once, however many times Stripe or the buyer's page tells us about it.
 async function settle(env, s, now) {
-  const mode = selling(env), user = s?.metadata?.user;
-  const item = s?.metadata?.sells; if (!Object.hasOwn(ABOUT, item || '') || !user || s.payment_status !== 'paid' || !!s.livemode !== (mode === 'live')) return false;
+  const mode = selling(env), guest = s?.metadata?.guest; let user = s?.metadata?.user;
+  const item = s?.metadata?.sells; if (!Object.hasOwn(ABOUT, item || '') || !(user || guest) || s.payment_status !== 'paid' || !!s.livemode !== (mode === 'live')) return false;
   // The price written on the payment page when we made it, so a price change never loses somebody who was already paying.
   if (s.amount_subtotal !== +(s.metadata.cents || PRO.cents) || s.currency !== PRO.currency) { console.error('a payment with the wrong price'); return false; }
-  await env.DB.prepare('INSERT INTO purchases (session, user_id, payment, amount, currency, live, at, item) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(session) DO NOTHING')
+  if (!user && !(user = await welcome(env, guest, s, now))) return false;
+  const put = await env.DB.prepare('INSERT INTO purchases (session, user_id, payment, amount, currency, live, at, item) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(session) DO NOTHING')
     .bind(s.id, user, typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent?.id || null, s.amount_total, s.currency, s.livemode ? 1 : 0, now, item).run();
+  if (guest && put.meta.changes) await twice(env, s, user, item);
   return true;
 }
+
+// One of Stripe's own payment pages. It comes back to pro.html, which says how it went.
+const checkout = (env, it, origin, token, who, once) => stripe(env, 'POST', 'checkout/sessions', {
+  mode: 'payment', 'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': PRO.currency, 'line_items[0][price_data][unit_amount]': String(it.cents),
+  'line_items[0][price_data][product_data][name]': it.name, 'line_items[0][price_data][product_data][description]': ABOUT[it.item], 'line_items[0][price_data][product_data][images][0]': `${origin}/art/load-film.webp`,
+  'metadata[sells]': it.item, 'metadata[cents]': String(it.cents), integration_identifier: TAG,
+  // The Stripe account has its own business name, so the page and the card statement say SWFT SNOW too. Banks allow 22 letters in all.
+  'branding_settings[display_name]': 'SWFT SNOW', 'payment_intent_data[statement_descriptor_suffix]': 'SWFT SNOW',
+  success_url: `${origin}/pro.html?paid=1#${token}`, ...who }, once);
 
 /* ---------- messages from Stripe ---------- */
 export async function signed(secret, header, body, now) {
@@ -70,16 +95,24 @@ export async function hook(req, env, now) {
 
 /* ---------- the player and the person paying ---------- */
 const hidden = email => email.replace(/^(.)[^@]*/, '$1•••');
-export async function pay(req, env, path, user, body, now, origin) {
+export async function pay(req, env, path, user, body, now, origin, enter) {
   const mode = selling(env), db = env.DB; if (!mode || req.method !== 'POST') return fail('missing', 404);
-  if (path === 'pay/ask') {
+  if (path === 'pay/buy' && body.adult !== true) return fail('adult');
+  if (path === 'pay/buy' && !user) { // no account yet: pay first, and the email given to Stripe makes the account
+    const it = sold(env, body.item === 'game' ? 'game' : 'pro'); if (!it) return fail('missing', 404);
+    const token = hex(crypto.getRandomValues(new Uint8Array(32))), hash = await sha(token), s = await checkout(env, it, origin, token, { 'metadata[guest]': hash, cancel_url: `${origin}/get.html` }, hash.slice(0, 40));
+    await db.batch([db.prepare('DELETE FROM buys WHERE expires < ?').bind(now), db.prepare('INSERT INTO buys (hash, session, expires) VALUES (?, ?, ?)').bind(hash, s.id, now + ASK_LIFE)]);
+    return json({ url: s.url });
+  }
+  if (path === 'pay/ask' || path === 'pay/buy') {
     if (!user) return fail('signed_out', 401); const it = sold(env, body.item === 'game' ? 'game' : 'pro'); if (!it) return fail('missing', 404); if (await has(env, user.id, it.item === 'pro' ? 'pro' : 'game')) return fail('have', 409);
     const token = hex(crypto.getRandomValues(new Uint8Array(32)));
     await db.prepare('DELETE FROM asks WHERE expires < ?').bind(now).run();
     await db.prepare('INSERT INTO asks (hash, user_id, expires, item) VALUES (?, ?, ?, ?)').bind(await sha(token), user.id, now + ASK_LIFE, it.item).run();
-    return json({ token });
+    if (path === 'pay/ask') return json({ token }); body.token = token; path = 'pay/start';
   }
-  const hash = await sha(String(body.token || '')), ask = await db.prepare('SELECT a.*, u.email, u.handle FROM asks a JOIN users u ON u.id = a.user_id WHERE a.hash = ? AND a.expires > ?').bind(hash, now).first();
+  const hash = await sha(String(body.token || '')); if (path === 'pay/look') { const b = await db.prepare('SELECT * FROM buys WHERE hash = ? AND expires > ?').bind(hash, now).first(); if (b) return bought(env, b, user, now, enter); }
+  const ask = await db.prepare('SELECT a.*, u.email, u.handle FROM asks a JOIN users u ON u.id = a.user_id WHERE a.hash = ? AND a.expires > ?').bind(hash, now).first();
   if (!ask) return fail('expired', 404);
   const it = sold(env, ask.item === 'pro' ? 'pro' : 'game'); if (!it) return fail('expired', 404);
   const have = () => has(env, ask.user_id, it.item === 'pro' ? 'pro' : 'game'), session = async id => id ? stripe(env, 'GET', 'checkout/sessions/' + encodeURIComponent(id)).catch(() => null) : null;
@@ -97,17 +130,21 @@ export async function pay(req, env, path, user, body, now, origin) {
     }
     // Only one payment page per player stays open, so two people can't both pay for the same thing.
     for (const o of (await db.prepare('SELECT session FROM asks WHERE user_id = ? AND session IS NOT NULL AND hash != ?').bind(ask.user_id, hash).all()).results) await stripe(env, 'POST', `checkout/sessions/${encodeURIComponent(o.session)}/expire`, {}).catch(() => {});
-    const back = `${origin}/pro.html`, s = await stripe(env, 'POST', 'checkout/sessions', {
-      mode: 'payment', 'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': PRO.currency, 'line_items[0][price_data][unit_amount]': String(it.cents),
-      'line_items[0][price_data][product_data][name]': it.name, 'line_items[0][price_data][product_data][description]': ABOUT[it.item],
-      'metadata[sells]': it.item, 'metadata[cents]': String(it.cents), 'metadata[user]': ask.user_id, client_reference_id: ask.user_id, integration_identifier: TAG,
-      // The Stripe account has its own business name, so the page and the card statement say SWFT SNOW too. Banks allow 22 letters in all.
-      'branding_settings[display_name]': 'SWFT SNOW', 'payment_intent_data[statement_descriptor_suffix]': 'SWFT SNOW',
-      success_url: `${back}?paid=1#${body.token}`, cancel_url: `${back}#${body.token}` }, `${hash.slice(0, 40)}-${was ? was.id.slice(-20) : 'first'}`);
+    const s = await checkout(env, it, origin, body.token, { 'metadata[user]': ask.user_id, client_reference_id: ask.user_id, cancel_url: `${origin}/pro.html#${body.token}` }, `${hash.slice(0, 40)}-${was ? was.id.slice(-20) : 'first'}`);
     await db.prepare('UPDATE asks SET session = ? WHERE hash = ?').bind(s.id, hash).run();
     return json({ url: s.url });
   }
   return fail('missing', 404);
+}
+
+// How a payment without an account went. `signed` says the browser that paid is now signed in. Otherwise the email had an account already, and only its owner gets in.
+async function bought(env, b, user, now, enter) {
+  const db = env.DB, row = () => db.prepare('SELECT p.item, p.amount, p.state, u.id, u.email, u.unproven FROM purchases p JOIN users u ON u.id = p.user_id WHERE p.session = ?').bind(b.session).first();
+  let p = await row(); if (!p) { await settle(env, await stripe(env, 'GET', 'checkout/sessions/' + encodeURIComponent(b.session)).catch(() => null), now); p = await row(); }
+  const test = selling(env) === 'test'; if (!p) return json({ guest: true, paid: false, test, item: 'game', cents: 0, who: '' });
+  let signed = user?.id === p.id, head;
+  if (!signed && p.unproven === b.hash && (await db.prepare('UPDATE buys SET entered = 1 WHERE hash = ? AND entered = 0').bind(b.hash).run()).meta.changes) { head = await enter(p.id); signed = true; }
+  const r = json({ guest: true, paid: true, again: p.state === 'refunded' && await has(env, p.id, p.item === 'pro' ? 'pro' : 'game'), signed, test, item: p.item, cents: p.amount, who: signed ? p.email : hidden(p.email) }); for (const [k, v] of Object.entries(head || {})) r.headers.set(k, v); return r;
 }
 
 /* ---------- the computer downloads ---------- */
