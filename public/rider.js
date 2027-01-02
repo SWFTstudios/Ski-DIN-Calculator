@@ -18,7 +18,7 @@ import { dangle, twoFaced } from './dangle.js';
 import { makeProd, makePartner, clearOfSnow, boombox, makeSwing, makePerch, BOX, DROP } from './carry.js';
 import { cutBody, bodyOf, limbsOf, SLEEVE } from './anatomy.js';
 import { restOn } from './drape.js';
-import { skinOf, furOf, eyesOf, bristleOf, ownHair } from './face.js';
+import { skinOf, napeShade, furOf, eyesOf, bristleOf, ownHair } from './face.js';
 import { feel as feeling } from './feelings.js';
 import { print, side as sideways, sideOn } from './scanned.js';
 import { boot, binding, shaft } from './boots.js';
@@ -426,13 +426,13 @@ export function makeRider(o) {
   }
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
-  const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + SKULL * H * own_.head; head.scale.setScalar(.80 * own_.head);
+  const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + SKULL * H * own_.head; head.scale.setScalar(.80 * own_.head); head.updateMatrix(); const upright_ = head.matrix.clone(), neckBend = { value: new THREE.Matrix4() };
   const made = makeHead(H, { ...C, draped }, soft(C), o.lite), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } else if (C.hat === 'none') { made.lid.dispose(); made.lid = new THREE.BufferGeometry(); } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
   const face = solid(made.face, head), photo = print(C.scan?.hat), lid = solid(made.lid, head, photo ? (sideways(made.lid, C.helmet), mats.lid = gear({ key: 'shot', more: sideOn(photo) })) : painted), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
   // Everything of the head itself: skin, brows and lashes, hair, beard and eyes. There is one for each way of losing a hat or goggles, made when it happens.
   const hatted = C.hat === 'none' ? 0 : soft(C) ? 1 : 2, locks = (bare_, only) => hairdo(H, C, { hatted: bare_ ? 0 : hatted, covered: !bare_ && (COVERS.includes(C.hat) || COVERS.includes(C.face)), lite: !!o.lite, only });
-  const wearFace = (who, bare_ = false) => { const parts = [], put = (geo, m, flat) => { if (!geo) return; const x = solid(geo, head, m()); parts.push(x); if (flat) x.castShadow = false; };
-    put(who.skin, () => mats.skin ||= skinOf(C, soft(C))); put(who.hairs, () => mats.fine ||= bristleOf(), true); put(who.hair, () => mats.hair ||= furOf(C.hair || '#2a1d16', .12)); put(who.beard, () => mats.beard ||= furOf(ownHair(C.hair) || '#3a261a', .55)); put(who.eyes, () => mats.eyes ||= eyesOf(C, H), true); put(locks(bare_).still, () => painted); return { who, parts }; };
+  const wearFace = (who, bare_ = false) => { const parts = [], put = (geo, m, flat) => { if (!geo) return; const x = solid(geo, head, m()); parts.push(x); if (geo.attributes.nape) x.customDepthMaterial = mats.nape ||= napeShade(neckBend); if (flat) x.castShadow = false; };
+    put(who.skin, () => mats.skin ||= skinOf(C, soft(C), neckBend, o.lite)); put(who.hairs, () => mats.fine ||= bristleOf(), true); put(who.hair, () => mats.hair ||= furOf(C.hair || '#2a1d16', .12, neckBend)); put(who.beard, () => mats.beard ||= furOf(ownHair(C.hair) || '#3a261a', .55, neckBend)); put(who.eyes, () => mats.eyes ||= eyesOf(C, H), true); put(locks(bare_).still, () => painted); return { who, parts }; };
   const heads = [wearFace(made.who)], bare = heads[0].parts, flies = !!over && soft(C); // a helmet stays on, whatever is stretched over it
   const ink = made.ink ? solid(made.ink, head, mats.ink = decal()) : null; if (ink) ink.castShadow = false;
   if (C.eyes === 'none') { gog.visible = lens.visible = false; made.ink?.userData.show(true, false); }
@@ -827,6 +827,7 @@ export function makeRider(o) {
     });
     torso.rotation.copy(bent); torso.position.copy(stem).sub(swingD.set(0, SPINE[3] * L.torso, 0).applyQuaternion(torso.quaternion)); bones[1].position.copy(torso.position);
     head.rotation.set(clamp(-lean * .96, -1.05, .8) + mix(p.nod || 0, put ? put.nod : 0, W) - o.nod, look + o.look, -tip * .8 + 2 * (p.level || 0) * (1 - K) + (put ? (put.cock || 0) * W : 0));
+    head.updateMatrix(); neckBend.value.copy(head.matrix).invert().multiply(upright_);
     { const b = bones[12]; b.quaternion.copy(torso.quaternion).multiply(head.quaternion); b.position.copy(head.position).applyQuaternion(torso.quaternion).add(torso.position).sub(swingD.set(0, head.position.y - L.torso, 0).applyQuaternion(b.quaternion)); }
     torso.updateMatrix(); chestTurn.copy(torso.quaternion).invert();
     const at = (x, y, z) => V(x, y, z).applyMatrix4(trunk), arm = L.up + L.fore - .004;
@@ -1268,7 +1269,7 @@ export function makeRider(o) {
   let moved_ = false;
   function emote(o) {
     const now = o || feeling(0, 0), u = mats.eyes?.userData.u; if (!o && !moved_) return; moved_ = !!o;
-    if (u) { u.gaze.value.set(now.gaze[0], now.gaze[1]); u.squint_.value = now.cross; u.jaw.value = Math.max(0, now.face.open || 0) + .38 * (now.face.part || 0); }
+    if (u) { u.gaze.value.set(now.gaze[0], now.gaze[1]); u.squint_.value = now.cross; u.jaw.value = Math.max(0, now.face.open || 0) + .38 * (now.face.part || 0); const f = now.face; u.lips.value = clamp(((f.open || 0) + .8 * (f.part || 0) + .5 * Math.max(f.smile || 0, f.grin || 0, f.teeth || 0, f.bare || 0) - .06) / .3); } // teeth only catch the light once the lips are apart
     for (const { who: w } of heads.filter(Boolean)) if (w.move) w.move(now.face, now.gaze);
   }
   // Skis or board on or off, and the cuffs done up or hanging open. `leave` gives copies to lie in the snow where you stepped out.
