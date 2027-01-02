@@ -2,7 +2,7 @@
    you drop on one moment. It takes the drawn frame and the words on it and gives back one picture, so any camera can have any look, and
    the preview is the same as the saved video. Everything depends only on the time in the video, never on what was drawn before. */
 const LOOKS={
-  LIST:[['none','Clean'],['vhs','VHS'],['fisheye','Fisheye'],['super8','Super 8'],['night','Night vision'],['pixel','8-bit'],['sun','Bluebird'],['shade','In the shade'],['storm','Storm day'],['city','City'],['flood','Floodlit'],['red','Red light'],['deep','Deep blue'],['sodium','Street lamps'],['sunset','Last light'],['pop','Crisp'],['cine','Blockbuster'],['faded','Faded']],
+  LIST:[['none','Clean'],['vhs','VHS'],['fisheye','Fisheye'],['super8','Super 8'],['night','Night vision'],['pixel','8-bit'],['sun','Bluebird'],['shade','In the shade'],['storm','Storm day'],['city','City'],['flood','Floodlit'],['red','Red light'],['deep','Deep blue'],['sodium','Street lamps'],['sunset','Last light'],['pop','Crisp'],['cine','Blockbuster'],['faded','Faded'],['lap','Park lap']],
   // `secs` is how long it lasts on screen.
   HITS:{jolt:{name:'Jolt',secs:.5},punch:{name:'Zoom punch',secs:.7},flash:{name:'Flash',secs:.4},glitch:{name:'Glitch',secs:.55},whip:{name:'Whip',secs:.4},rumble:{name:'Rumble',secs:1.1},snow:{name:'Snow on the lens',secs:1}},
   // The look at a moment: a clip can have one of its own, for one red shot in a grey film.
@@ -88,6 +88,7 @@ void main(){
     float R=.5*sqrt(aspect*aspect+1.)*mix(1.1,.9,a), r=length(p)/R;
     p*=mix(1.,(.5+.62*r*r),a);edge=mix(1.,1.-smoothstep(.965,1.,r),min(1.,a*3.));
   }
+  if(look==18){float r=length(p)/(.5*sqrt(aspect*aspect+1.));p*=mix(1.,.76+.24*r*r,a);} // a superwide lens: you are bigger in the middle and straight lines bow at the edges
   float s=sin(roll),c0=cos(roll);p=mat2(c0,-s,s,c0)*p/zoom;u=p/vec2(aspect,1.)+.5+kick;
   if(look==3)u+=a*vec2(wave(time*7.),wave(time*9.+40.))*vec2(.0022,.0034);
   if(tear>0.){ // blocks of tape slipping sideways
@@ -140,6 +141,10 @@ void main(){
       f=q+(l-near/6.)*.55;f=mix(vec3(luma(f)),f,1.24);f=mix(f,f*f*(3.-2.*f),.38);f*=mix(vec3(.97,.995,1.05),vec3(1.015,1.,.985),smoothstep(.2,.85,l));f*=1.-.16*far*far;
     }else if(look==16){ // cinema: shadows lean to teal, skin and sun to orange, whites held back
       f=mix(vec3(l),q,.92);f=mix(f,f*f*(3.-2.*f),.5);f+=mix(vec3(-.035,.012,.045),vec3(.045,.008,-.05),smoothstep(.12,.8,l));f=min(f,.965-.1*(1.-f));f=f*.97+.012;f*=1.-.42*far*far;f+=(rnd(floor(v*vec2(aspect,1.)*520.)+tick*1.3)-.5)*.022;
+    }else if(look==18){ // filmed by a friend right behind you, sun in front: a deep violet sky, lilac snow and dark corners
+      float leaf=clamp((q.g-max(q.r,q.b))*7.,0.,1.);q=mix(q,vec3(.55,1.25,.10)*(q.g*1.25+.04),leaf);l=luma(q);
+      float sky=clamp((q.b-max(q.r,q.g*.92))*3.,0.,1.);f=mix(q,mix(vec3(l),q,.56)*vec3(.55,.54,.80),sky);float sun=0.,o=rnd(gl_FragCoord.xy)*6.283;for(int i=0;i<24;i++){float t=o+float(i)*2.4,w=.03*sqrt(float(i)+.5);sun+=smoothstep(.86,.99,luma(pic(u+vec2(cos(t)/aspect,sin(t))*w)))*(1.-float(i)/26.);}
+      l=luma(f);f=mix(f,f*f*(3.-2.*f),.45)+.012;f*=mix(vec3(.82,.78,1.16),vec3(.915,.94,1.03),smoothstep(.12,.85,l));f*=1.-.62*pow(far*1.35,2.6);f=1.-(1.-clamp(f,0.,1.))*(1.-min(.75,sun*.075)*clamp(sky*2.+.9*smoothstep(.96,1.,luma(q)),0.,1.)*vec3(1.,.96,.9));f+=(rnd(floor(v*vec2(aspect,1.)*520.)+tick*1.3)-.5)*.018;f.b=dot(f,vec3(.11,.11,.78));f=f*.982+vec3(.018,.024,.016);
     }else{ // a print left in the sun
       f=mix(vec3(l),q,.78);f=f*.84+.085;f*=mix(vec3(1.02,.985,1.0),vec3(1.05,1.01,.90),smoothstep(.15,.9,l));f+=vec3(.028,.012,.0)*(1.-l);f+=(rnd(floor(v*vec2(aspect,1.)*460.)+tick*1.3)-.5)*.034;f*=1.-.2*far*far;
     }

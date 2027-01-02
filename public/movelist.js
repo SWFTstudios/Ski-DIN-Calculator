@@ -144,6 +144,8 @@ const hit=(group,sport,name,note,{size='big',v=size==='mid'?12:15,lead=.9,tail=.
   from:p=>p.surface==='air'||p.lipIn!==null&&p.lipIn<lead,to:(p,t,mem)=>mem.landed!==undefined,tail,...more});
 /* Onto a rail. `side` comes at it from beside, in metres (+ is from the left). `on`, `swap` and `out` have the stick while you are in the air on
    the way onto it, for a hop along it, and coming off the end. `slide(p, t, c, mem, end)` rides it once you are on: leave it out and the rider just balances. */
+// Turns this many degrees in the air on the way to steel or off it, only as fast as the flight asks for.
+const toward=turn=>p=>clamp((turn*rad-(p.yaw-p.startYaw))*2.6-p.spin*.2,-1,1);
 const balance=p=>clamp(-p.tip*1.4-p.tipV*.46,-1,1);
 const steel=(sport,name,note,{kind='rail',v=8.5,side=0,on=0,swaps=[],out,slide,ready=.3,hold=.25,tail=.8,start,...more})=>make('rails',sport,name,note,{hill:()=>railHill(kind),
   start:()=>({s:84,x:sport==='board'&&side?Math.sign(side)*2.25:side,v,...start}),
@@ -170,12 +172,12 @@ const steel=(sport,name,note,{kind='rail',v=8.5,side=0,on=0,swaps=[],out,slide,r
 const offBox=()=>steel(BOARD,'Off a box onto the tail','Half a turn off the end, one arm up over the head, and the tail touches first. The nose stays high, then comes down slowly.',{key:'box-off-tail',kind:'box',v:10,out:.62,tail:2});
 // Off a small kicker and across a gap onto the rail: room to turn more than a quarter, or to grab, before the steel. `spin` is in degrees, + to the left.
 const gapRail=()=>keep('ontogap',()=>plainSlope(9,[{kind:'jump',name:'Kicker',size:'S',s:94,x:0,h:1.1,angle:25,table:.1,land:1,deck:0,width:3,kick:0},{kind:'rail',name:'Rail',s:106.5,x:0,colour:'#e2492f',path:[[0,.8],[20,.8]],bare:true,gap:true}]));
-const onto=(sport,name,note,{spin=0,grab,...more})=>make('rails',sport,name,note,{hill:gapRail,start:()=>({s:78,v:10.5}),
+const onto=(sport,name,note,{spin=0,grab,swap,...more})=>make('rails',sport,name,note,{hill:gapRail,start:()=>({s:78,v:10.5}),
   act(p,c,t,mem){
     const f=c.rails[0], end=(f.s+f.off-p.s)/Math.max(1,p.v);p.move=p.gas=0;
-    if(p.rail){mem.sat??=t;p.level='intermediate';p.move=balance(p);if(end<.3&&!mem.out){mem.out=true;pop(p,c);}return;}
+    if(p.rail){mem.sat??=t;p.level='intermediate';p.move=balance(p);if(swap&&!mem.swap&&t-mem.sat>.18&&end>.5){p.move=mem.swap=swap(p);pop(p,c);}else if(end<.3&&!mem.out){mem.out=true;pop(p,c);}return;}
     if(p.surface==='air'){
-      mem.flew=true;if(mem.sat)return;p.level='advanced';p.move=clamp((spin*rad-(p.yaw-p.startYaw))*2.6-p.spin*.2,-1,1);
+      mem.flew=true;if(mem.sat){if(mem.swap&&!mem.out)p.move=mem.swap;return;}p.level='advanced';p.move=clamp((spin*rad-(p.yaw-p.startYaw))*2.6-p.spin*.2,-1,1);
       if(grab!==undefined){if(p.airTime>.12&&p.left>.45&&!mem.let)loadPad(p,.7*Math.sin(grab*pi/4),.7*Math.cos(grab*pi/4),c,false);else if(p.held){release(p,c);mem.let=true;}}
       return;
     }
@@ -305,6 +307,9 @@ export const MOVES=[
   steel(SKI,'Two swaps in a row','Front swap, settle, and swap again.',{key:'double-swap',kind:'long',on:1,hold:.3,swaps:[p=>Math.sin(p.startYaw)>0?-1:1,p=>Math.sin(p.startYaw)>0?-1:1],says:/swap.*swap/i}),
   steel(SKI,'K-Fed','Front swap, then 270 out the other way.',{key:'k-fed',kind:'long',on:1,slide:(p,t,c,mem,end)=>{if(mem.hops>0&&end<.6&&end>.3){p.low=true;p.move=p.swap?.dir>0?-.5:.5;}},swaps:[p=>Math.sin(p.startYaw)>0?-1:1],out:p=>p.swap?.dir>0?-1:1,says:/K-Fed/}),
   steel(SKI,'270 out','Sideways on the rail, then three quarters of a turn off the end.',{key:'270-out',kind:'long',on:1,out:p=>Math.sin(p.startYaw)>0?1:-1,says:/270|450/}),
+  steel(SKI,'Pretzel 270 out','Sideways on the rail, then three quarters of a turn back against the way you came on.',{key:'pretzel-270',kind:'long',on:1,out:toward(-270),says:/Pretzel 270/}),
+  steel(SKI,'One ski up, then a swap','The front ski kicked up high while the other one slides, and then a hop half way round.',{key:'one-ski-swap',kind:'long',on:1,hold:.62,slide:(p,t,c,mem)=>{if(!(mem.hops>0)&&t<.5)p.move=clamp((.55-p.tip)*2.2-p.tipV*.6,-1,1);},swaps:[p=>Math.sin(p.startYaw)>0?-1:1],start:{level:'beginner'},says:/swap/i}),
+  steel(SKI,'360 off the end with a tail grab','Both skis straight down the rail, then all the way round off the end with a hand behind on the tail.',{key:'rail-360-tail',kind:'long',slide:p=>{p.level='advanced';},out:p=>{if(p.fromRail&&p.surface==='air'&&p.left>.24){const {grab,second}=held(SKI,'tail').how;loadPad(p,.7*Math.sin(grab*pi/4),.7*Math.cos(grab*pi/4),null,second);};return toward(360)(p);},says:/360/}),
   steel(SKI,'Nose press on a rail','Up over the tips until the tails lift.',{key:'rail-nose-press',kind:'long',slide:(p,t)=>{p.gas=t>.15?1:0;},says:/Nose press/}),
   steel(SKI,'Tail press on a rail','Sat back until the tips lift.',{key:'rail-tail-press',kind:'long',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
   steel(SKI,'Nose press on a barrel','Up over the tips until the tails lift.',{key:'tube-nose-press',kind:'barrel',slide:(p,t)=>{p.gas=t>.15?1:0;},says:/Nose press/}),
@@ -342,6 +347,9 @@ export const MOVES=[
   steel(BOARD,'Tailslide','Tail over first and stood on, the nose left behind.',{key:'tailslide',kind:'long',side:-1.1,on:-1,start:{level:'beginner'},slide:(p,t)=>{p.gas=t>.1?-1:0;},says:/Tailslide/}),
   steel(BOARD,'Noseblunt slide','Tail over first and all the way across, down on just the nose with the tail bent up behind.',{key:'noseblunt',kind:'long',side:-1.1,on:-1,start:{level:'beginner'},slide:(p,t)=>{p.gas=t>.1?1:0;},says:/Noseblunt slide/}),
   steel(BOARD,'Swap','Across the rail, then a hop half way round.',{key:'swap',kind:'long',on:1,swaps:[p=>Math.sin(p.startYaw)>0?-1:1],says:/swap/i}),
+  onto(SKI,'270 on over a gap','Off the kicker, three quarters of a turn, eyes over the shoulder until the rail comes back into view, and down with it between the boots.',{key:'gap-270-on',spin:270,says:/270/}),
+  onto(SKI,'270 on over a gap, and a swap','Three quarters of a turn on, settle, then a hop half way round.',{key:'gap-270-swap',spin:270,swap:p=>Math.sin(p.yaw)>0?-1:1,says:/270.*swap/i}),
+  onto(SKI,'270 on over a gap, to the right','The same turn the other way round.',{key:'gap-270-on-right',spin:-270,says:/270/}),
   onto(BOARD,'270 on, to the left','Three quarters of a turn, eyes over the shoulder until the rail comes back into view, and down with it between the boots.',{key:'270-on',spin:270,says:/270/}),
   onto(BOARD,'270 on, to the right','The same turn the other way round.',{key:'270-on-right',spin:-270,says:/270/}),
   onto(BOARD,'180 on','Half a turn over the gap and onto the rail riding switch.',{key:'180-on',spin:180,says:/180/}),
@@ -434,6 +442,9 @@ export const MOVES=[
   hit('air',BOARD,'Wildcat with a nose grab','Round over the tail with the front hand on the nose and the other arm thrown long past the head. The grab stays on until the snow comes into view.',{key:'nose-backflip',...flip(-1),
     air:(p,t,mem)=>{const c=jumpHill('big');flip(-1).air(p);if(t>.3&&p.left>.55&&!mem.off)loadPad(p,0,.7,c);else if(p.held){release(p,c);mem.off=true;}},says:/Wildcat.*Nose|Nose.*Wildcat/i}),
   hit('air',SKI,'Cork 540 with a mute','One and a half turns off axis with the skis crossed and the free arm high. The feet come back under you late, and you land backwards.',{key:'cork-540-mute',turn:540,grab:7,far:.7,air:p=>{if(p.move)p.gas=-.7*Math.abs(p.move);},says:/540°/}),
+  // The long corks of a jump line: laid over as they leave the lip, the hand on early and held, and the feet back under late.
+  ...[['Cork 900 with a mute','mute',900,-.55],['Cork 900 with a safety','safety',900,-.55],['Cork 1080 with a mute','mute',1080,-.5],['Cork 720 with a tail grab','tail',720,-.6],['Cork 720 with a japan','japan',720,-.6],['Misty 540 with a safety','safety',540,.7],['Rodeo 540 with a mute','mute',-540,-.8]].map(([name,id,turn,lay])=>hit('air',SKI,name,'Off axis from the lip, the hand on the whole way, and the feet come back under you late.',
+    {key:word(name.replace(/ with an? | grab/g,' ')),turn,...held(SKI,id).how,far:.7,air:p=>{if(p.move)p.gas=lay*Math.abs(p.move);},says:new RegExp(Math.abs(turn)+'°')})),
   hit('air',BOARD,'Cork 540 with an indy','One and a half turns off axis, slow, with the hand on nearly the whole way. It opens up late, lands backwards and sinks.',{key:'cork-540-indy',hold:.4,turn:540,grab:2,far:.7,air:p=>{if(p.move)p.gas=-.7*Math.abs(p.move);},says:/540°/}),
   hit('air',SKI,'Backscratcher 180','A slow half turn with both heels kicked up behind you, one arm high. The feet come back under you just before you land backwards.',{key:'scratch-180',size:'mid',v:13,turn:180,
     air:(p,t)=>{const c=jumpHill('mid');if(t>.12&&p.left>.4)loadPad(p,0,0,c,2);else if(p.held)release(p,c);},says:/180°.*Backscratcher|Backscratcher.*180°/i,tail:1.6}),

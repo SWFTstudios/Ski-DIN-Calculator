@@ -125,7 +125,7 @@ export function makeFar(gl) {
     fragmentShader: `precision highp float;varying vec3 d;uniform vec3 sun;uniform sampler2D pano,dawnMap;uniform float dawn,night,time,fells,cover,gone,veil,odd,room,sea,wide;uniform vec3 low,mid,high,glow,lit,shade,grey,haze,soil;${NOISE}
       // Cloud: soft grey folds, darker underneath, that thicken into plain haze as the weather closes in.
       vec3 closed(vec3 c,vec3 q){float y=max(q.y,0.);vec2 p=q.xz/(y+.22);float w=n(p*.9+time*.02)*.5+n(p*2.1-time*.015)*.3+n(p*4.7)*.2;
-        c=mix(c,grey*mix(.86,1.1,w),clamp(cover*1.25-.25*w,0.,1.)*mix(1.,.96,y));return mix(c,haze,max(veil,gone*exp(-y*9.)));}
+        float b=max(0.,1.-abs(cover-.5)*3.);c=mix(c,mix(grey*mix(.86,1.1,w),mix(vec3(1.02,1.01,1.),grey*.74,smoothstep(.5,.8,w)),b),mix(clamp(cover*1.25-.25*w,0.,1.),smoothstep(.34,.72,w+b*(.16*n(p*10.)+.1*n(p*23.)-.13))*.94,b)*mix(1.,.96,y));return mix(c,haze,max(veil,gone*exp(-y*9.)));}
       // A clear winter night in the north: stars, a slow green aurora down the hill, low dark fells and the lights of a few villages.
       vec3 dark(vec3 q){float y=max(q.y,0.);
         vec3 c=mix(vec3(.13,.18,.31),vec3(.025,.045,.12),smoothstep(0.,.45,y));c+=vec3(.20,.12,.06)*exp(-y*11.)*smoothstep(-.3,1.,q.z);
