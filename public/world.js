@@ -993,7 +993,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
      a second are plenty for that, and after two minutes with nobody there it stops, to spare the battery. */
   const LINGER=.12, AWAY=120;let rest=null, resting=0;
   const alive=()=>rest&&!running&&!still&&!(calm??reduced.matches)&&rest.idle<AWAY;
-  const linger=()=>{if(!resting&&alive())resting=requestAnimationFrame(now=>{resting=0;if(!alive())return;const real=(now-last)/1000;if(real>.03){last=now;draw(Math.min(.05,Math.max(0,real)));}linger();});};
+  const linger=()=>{if(!resting&&alive())resting=requestAnimationFrame(now=>{resting=0;if(!alive())return;const real=(now-last)/1000;if(real>.03&&!document.body.classList.contains('inDarkroom')){last=now;draw(Math.min(.05,Math.max(0,real)));}linger();});};
   arrivals = makeArrivals({ scene, P, me: () => me, course: () => course, ground: snowAt, spray, dust: clouds.blow,
     // Riding up: who sits beside you, the ground around the lift, and letting everyone go at the top.
     rebuild() { mountain.build(); }, cut() { snap = true; }, friends(n) { scatter(); others = []; crowd.hide(bots); const crewed = bots.some(b => b.lead && !b.gone); if (crowded === 'off' && !crewed || solo || friends.size || haunts.here || !clothed) return []; const list = bots.filter(b => crewed ? b.lead && !b.gone : !b.gone).slice(0, Math.min(n, device.phone ? 2 : 3)); list.forEach(b => { if (!b.r) crowd.ready([b]); }); return list.filter(b => b.r); },
@@ -1254,6 +1254,15 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => canvas.addEventListener(n, e => { if (e.pointerId !== finger) return; letGo(); finger = px = null; orbit.drag = gaze.drag = false; const t = tap; tap = null;
     if (n === 'pointerup' && t && e.timeStamp - t.t < 400 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12) { const r = canvas.getBoundingClientRect(); tapOn(e.clientX - r.left, e.clientY - r.top); } }));
 
+  // How far away everything in the picture is, and which of it is the rider: the picture is drawn with you and without you, and the two distances compared.
+  function sceneMap(w, h, sheet) {
+    const k = Math.min(1, 1400 / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k), like = renderLens.target(), to = new THREE.WebGLRenderTarget(W, H, { type: like?.texture.type || THREE.UnsignedByteType, colorSpace: like?.texture.colorSpace || THREE.SRGBColorSpace, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) });
+    const out = new THREE.WebGLRenderTarget(W, H), eye = new THREE.Camera(), flat = new THREE.Scene(), mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { depth: { value: to.depthTexture }, near: { value: cam.near }, far: { value: cam.far } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 v;uniform sampler2D depth;uniform float near,far;void main(){float d=texture2D(depth,v).r,m=near*far/(far-d*(far-near)),k=d>.99999?1.:min(.95,log(max(1.,m))/7.49);float s=floor(k*65280.);gl_FragColor=vec4(floor(s/256.)/255.,mod(s,256.)/255.,0.,1.);}' });
+    flat.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat)); const read = () => { gl.setRenderTarget(to); gl.render(scene, cam); gl.setRenderTarget(out); gl.render(flat, eye); const px = new Uint8Array(W * H * 4); gl.readRenderTargetPixels(out, 0, 0, W, H, px); return px; }, shown = me.root.visible;
+    try { const all = read(); me.root.visible = false; const bare = read(), at = (p, i) => p[i] * 256 + p[i + 1]; return sheet(W, H, (t, to, i) => { const a = at(all, i); t[to] = Math.min(255, a / 256); t[to + 1] = at(bare, i) - a > 12 ? 255 : 0; t[to + 2] = 0; }); }
+    finally { me.root.visible = shown; gl.setRenderTarget(null); to.depthTexture.dispose(); to.dispose(); out.dispose(); mat.dispose(); flat.children[0].geometry.dispose(); }
+  }
+
   const api = {
     view(v) { if (lent && VIEWS.includes(v)) { if (v !== lent) lent = ''; else return lent; } if (rest) { if (VIEWS.includes(v)) rest.was = v; return rest.was; } if (VIEWS.includes(v) && v !== view) { view = v; gaze.a = gaze.e = 0; snap = true; lens(); if (!running && me) once(); } return view; },
     // The whole camera choice as one plain object, to save with a clip or put back.
@@ -1308,7 +1317,20 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     orbit(dx, dy, zoom = 0) { if (!rest) return; if (zoom) rest.zoom(zoom); else rest.turn(dx, dy); if (alive()) linger(); else once(); },
     // The picture on the stage right now, as a file.
     photo() { once(); return new Promise(done => canvas.toBlob(done, 'image/jpeg', .93)); },
-    shoot(seconds) { draw(seconds); return cut; }, size(w, h) { forced = w ? [w, h] : null; size(); },
+    shoot(seconds) { draw(seconds); return cut; },
+    // What is on the stage right now as {photo, scene} for the photo editor, in the shape of the screen.
+    moment(long) { const a = canvas.clientWidth, b = canvas.clientHeight, k = long / Math.max(a, b); try { this.size(Math.round(a * k), Math.round(b * k)); draw(0); return this.expose(undefined, true); } finally { this.size(0, 0); once(); } },
+    /* A photo of this very moment, drawn many times with the picture moved by less than a dot each time and then averaged, the way light adds up on film:
+       no stair steps on the rider's edges, no flicker in the branches. Needs size(w, h) and one shoot() first. `map` also gives how far away everything is (red, see
+       develop.js), and where the rider is (green), for the photo editor. */
+    expose(n = device.phone ? 8 : 16, map = false) {
+      const was = step, fine = device.phone ? was : Math.max(was, 5); if (fine !== was) { goStep(fine); draw(0); } const [w, h] = forced, c = gl.getContext(), row = new Uint8Array(w * h * 4), sum = new Uint16Array(w * h * 4), halton = (i, b) => { let f = 1, r = 0; while (i) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+      const began = performance.now(); /* a slow device gets fewer, rather than a long wait */ try { for (let i = 1; i <= n; i++) { if (i > 4 && performance.now() - began > 4000) { n = i - 1; break; } cam.setViewOffset(w, h, (halton(i, 2) - .5) * 1.25, (halton(i, 3) - .5) * 1.25, w, h); draw(0); c.bindFramebuffer(c.FRAMEBUFFER, null); c.readPixels(0, 0, w, h, c.RGBA, c.UNSIGNED_BYTE, row); for (let k = 0; k < sum.length; k++) sum[k] += row[k]; } }
+      finally { cam.clearViewOffset(); gl.resetState(); }
+      const sheet = (w, h, px) => { const o = document.createElement('canvas'), g = o.getContext('2d', { alpha: false }); o.width = w; o.height = h; const d = g.createImageData(w, h), t = d.data; for (let y = 0; y < h; y++) for (let x = 0, to = y * w * 4, from = (h - 1 - y) * w * 4; x < w * 4; x += 4) { px(t, to + x, from + x); t[to + x + 3] = 255; } g.putImageData(d, 0, 0); return o; };
+      const photo = sheet(w, h, (t, to, at) => { for (let k = 0; k < 3; k++) t[to + k] = sum[at + k] / n + .5; });
+      const chart = map ? sceneMap(w, h, sheet) : null; if (step !== was) { goStep(was); gate_.sure(scene, 't'); gate_.sure(scene, 'c'); } return { photo, scene: chart };
+    }, size(w, h) { forced = w ? [w, h] : null; size(); },
     look(x, y) { gaze.x = x; gaze.y = y; },
     // The camera pad on a phone: a small pad for a big picture, so a slide goes further than on the picture itself.
     turn(dx, dy, held) { if (mode !== 'ride') return; gaze.drag = !!held || finger !== null && gaze.drag; if (dx || dy) gaze.swipe(dx, dy, eyeish(), afoot(), 2.2); },

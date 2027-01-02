@@ -1086,12 +1086,12 @@ function makeStudio(app){
   /* ---------- photos ---------- */
   /* Takes one picture. The half second before it is played first, so the snow in the air and the swing of the clothes are right.
      The last frame has no time in it, so nothing is smeared. */
-  function expose(p,w,h){
+  function expose(p,w,h,fine=false,raw=false){
     const world=W(), lead=Math.min(.5,p.src);pose={...p,t:p.src-lead};
     try{
       world.size(Math.round(w/4),Math.round(h/4));pose.on=false;pose.t=p.src-lead;
       for(let i=0;i<=15;i++)world.shoot(i?lead/15:0);
-      pose.t=p.src;world.size(w,h);world.shoot(0);
+      pose.t=p.src;world.size(w,h);world.shoot(0);if(fine){const {photo,scene}=world.expose(undefined,true);if(raw)return {photo,scene};const g=photo.getContext('2d'), done=finished(photo,null,w,h,true);if(done)g.drawImage(done,0,0,w,h);return photo;}
       const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{alpha:false});g.drawImage($('canvas'),0,0,w,h);const done=finished(c,null,w,h,true);if(done)g.drawImage(done,0,0,w,h);return c;
     }finally{pose=null;}
   }
@@ -1104,15 +1104,21 @@ function makeStudio(app){
       await breath();
       for(const k of [1.5,1]){ // smaller if the device can't draw the big one
         [,w,h]=EDIT.SHAPES[edit.shape].map(n=>typeof n==='number'?Math.round(n*k):n);
-        try{const c=expose(p,w,h), blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.94));if(blob?.size>9000){file=new File([blob],'my-trick.jpg',{type:'image/jpeg'});break;}}catch(e){console.warn(e);}
+        try{const c=expose(p,w,h,true), blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.94));if(blob?.size>9000){file=new File([blob],'my-trick.jpg',{type:'image/jpeg'});break;}}catch(e){console.warn(e);}
       }
     }finally{after();}
     if(!file){app.sheet('<h2>The photo wasn’t taken</h2><p>This device ran out of room for it. Close other apps and try again.</p><div class="row"><button data-shut class="main">Close</button></div>');return;}
     if(link)URL.revokeObjectURL(link);link=URL.createObjectURL(file);
     const share=navigator.canShare?.({files:[file]});
     app.sheet(`<img class="shotBig" src="${link}" alt="Your photo"><p class="soft">${w} × ${h}</p>
-      <div class="row">${share?'<button id="stShare" class="main">Share</button>':''}<a class="btn ${share?'':'main'}" href="${link}" download="${file.name}">Download</a><button id="stKeep">Add to my clips</button>${back?'<button id="stMore">More angles</button>':''}<button data-shut>Done</button></div><p class="msg" id="stMsg" role="status"></p>`);
+      <div class="row">${app.edit?'<button id="stEdit" class="main">Edit photo</button>':''}${share?'<button id="stShare">Share</button>':''}<a class="btn" href="${link}" download="${file.name}">Download</a><button id="stKeep">Add to my clips</button>${back?'<button id="stMore">More angles</button>':''}<button data-shut>Done</button></div><p class="msg" id="stMsg" role="status"></p>`);
     given(file,share);if(back)$('stMore').onclick=back;
+    // The editor starts from the plain picture, before any film look, and with the map of distances, so it can find the rider and the sky by itself.
+    if($('stEdit'))$('stEdit').onclick=async e=>{
+      const b=e.target;if(busy)return;b.disabled=true;$('stMsg').textContent='Opening the photo editor…';busy={stop(){}};let got=null;
+      try{await breath();got=expose({...p,film:{...p.film,grade:'natural',soft:false}},w,h,true,true);}catch(x){console.warn(x);}finally{after();b.disabled=false;}
+      $('stMsg').textContent='';if(got)app.edit.photo(got);else app.edit.file(file);
+    };
   }
   function given(file,share){
     if(share)$('stShare').onclick=()=>navigator.share({files:[file]}).catch(()=>{});
@@ -1197,8 +1203,8 @@ function makeStudio(app){
     // A TV has no camera roll and no TikTok. The way to a phone goes through the account.
     const far=tv&&app.cloud, main=far?'':'main';
     app.sheet(`<video src="${link}" controls playsinline autoplay loop muted></video><h2>Your video is ready</h2><p class="soft">${w} × ${h}, ${fps} frames a second, ${(file.size/1e6).toFixed(0)} MB.</p>
-      <div class="row">${far?'<button id="stCloud" class="main">Send to my phone</button>':''}${share?`<button id="stShare" class="${main}">Share</button>`:''}<a class="btn ${share?'':main}" href="${link}" download="${file.name}">Download</a>${app.cloud&&!far?'<button id="stCloud">Save to my account</button>':''}<button id="stKeep">Add to my clips</button><button data-shut>Done</button></div>${far?'<p class="soft">It goes to your account. On your phone, open the game, sign in, and look on the Me tab under Clips. Share it to any app from there.</p>':''}${marked?'<div class="row"><button data-pro>Save it without the watermark</button></div>':''}<p class="msg" id="stMsg" role="status"></p>`);
-    given(file,share);
+      <div class="row">${far?'<button id="stCloud" class="main">Send to my phone</button>':''}${share?`<button id="stShare" class="${main}">Share</button>`:''}<a class="btn ${share?'':main}" href="${link}" download="${file.name}">Download</a>${app.cloud&&!far?'<button id="stCloud">Save to my account</button>':''}<button id="stKeep">Add to my clips</button>${app.edit?'<button id="stEdit">Edit colors and more</button>':''}<button data-shut>Done</button></div>${far?'<p class="soft">It goes to your account. On your phone, open the game, sign in, and look on the Me tab under Clips. Share it to any app from there.</p>':''}${marked?'<div class="row"><button data-pro>Save it without the watermark</button></div>':''}<p class="msg" id="stMsg" role="status"></p>`);
+    given(file,share);if($('stEdit'))$('stEdit').onclick=()=>{document.querySelector('#sheet video')?.pause();app.edit.file(file);};
     if(app.cloud)$('stCloud').onclick=async e=>{
       const b=e.target, tell=m=>{if(b.isConnected)$('stMsg').textContent=m;};
       if(!app.cloud.room())return tell(far?'Sign in on the Me tab first. Tap Add to my clips now, so the video is still here when you come back.':'Sign in on the Me tab to save to your account. Download this one first, so you don’t lose it.');
