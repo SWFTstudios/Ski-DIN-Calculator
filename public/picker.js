@@ -3,6 +3,7 @@
 import {shelves,onLine,inside,peaksOf,SHELVES,SPOTS} from './places.js';
 import {loadMap,along,COLOURS} from './trailmap.js';
 import {relief} from './relief.js';
+import {sledMark} from './waypoint.js';
 import {CLOSED_INK,closedWhy} from './closed.js';
 import {PAINTED} from './painted.js';
 import {scoreOf,sheetHtml} from './scoresheet.js';
@@ -75,8 +76,11 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
     const dot=(p,s,c,o)=>{g.beginPath();g.arc(...p,s*dpr,0,7);g.fillStyle=c;g.fill();g.strokeStyle=o;g.lineWidth=2*dpr;g.stroke();};
     if(map.marks)for(const m of map.marks)dot(box(r.spot(...m.at)),3.5,m.kind==='rail'?'#e07a12':'#1f63e0','#fff');
     const to=goal(), a=box(me);if(to?.hill===now.id){const q=box(r.spot(...to.at));q[0]=clamp(q[0],14*dpr,w-14*dpr);q[1]=clamp(q[1],14*dpr,h-14*dpr);g.setLineDash([5*dpr,5*dpr]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(q[0],q[1]);g.strokeStyle='#0b0e0f';g.lineWidth=2.5*dpr;g.stroke();g.setLineDash([]);dot(q,7,getComputedStyle(cv).getPropertyValue('--acc').trim()||'#ceff29','#0b0e0f');}
+    const sled=sledAt(now);if(sled){const q=box(r.spot(...sled));sledMark(g,clamp(q[0],12*dpr,w-12*dpr),clamp(q[1],12*dpr,h-12*dpr),8.5*dpr);}
     const b=box(r.spot(now.at[0]+Math.sin(now.way)*50,now.at[1]-Math.cos(now.way)*50));arrow(g,a,b,dpr*1.15);return true;
   }
+  // Where your snowmobile is, if you have one on this mountain.
+  const sledAt=now=>{const o=now?.course.open&&W().atlas();return o?.sled&&o.course===now.course?o.course.onMap(o.sled.s,o.sled.x):null;};
   const arrow=(g,p,q,u=1)=>{g.save();g.translate(p[0],p[1]);g.rotate(Math.atan2(q[1]-p[1],q[0]-p[0])+Math.PI/2);g.scale(u,u);g.beginPath();g.moveTo(0,-12);g.lineTo(9,9);g.lineTo(0,4);g.lineTo(-9,9);g.closePath();g.fillStyle='#e4002b';g.strokeStyle='#fff';g.lineWidth=2.5;g.lineJoin='round';g.stroke();g.fill();g.restore();};
   const more_=run=>run.startsWith('own')?'<button data-go="gallery" data-about>Races and times</button>':'';
   const head=(title,sub,more='')=>`<div class="placeHead"><button data-up aria-label="Back to all places">‹</button><div><h3>${esc(title)}</h3><small>${esc(sub)}</small></div>${more}</div>`;
@@ -144,6 +148,7 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
   function drawHill(el,id,go,say,redraw,page,big=null){
     const now=where(), mine=now?.id===id; // a waypoint only makes sense where you are riding
     const cv=el.querySelector('canvas'), g=cv.getContext('2d'), drop=el.querySelector('.drop'), roam=!party()&&(now?.course.open&&mine?here():COURSE().roamOf(id));
+    const sled=()=>mine?sledAt(now):null;
     const corners=[drop,el.querySelector('.hillKey'),el.querySelector('.hillZoom')]; // names keep clear of these
     let on=true, d=null, lines=[], view={x:0,y:0,z:1}, least=1, w=0, h=0, dpr=1, only='', raf=0, glide=null, you=null, t0=performance.now();
     drop.innerHTML='<p><small>Loading the map…</small></p>';
@@ -192,6 +197,7 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
         // A little snow running down the trail shows which way it goes.
         g.strokeStyle='#fff';g.lineWidth=px(2.4);g.setLineDash([px(3),px(17)]);g.lineDashOffset=calm()?0:-px((now-t0)/28%20);g.stroke(mine.path);g.setLineDash([]);}
       g.setTransform(dpr,0,0,dpr,0,0);const taken=corners.map(e=>[e.offsetLeft-4,e.offsetTop-4,e.offsetLeft+e.offsetWidth+4,e.offsetTop+e.offsetHeight+4]);
+      d.sled=sled();if(d.sled){const p=toBox(spotOf(d.sled));taken.push([p[0]-15,p[1]-15,p[0]+15,p[1]+15]);}
       const clear=(x,y,a,b)=>!taken.some(t=>x-a<t[2]&&x+a>t[0]&&y-b<t[3]&&y+b>t[1]);
       const dot=(p,r,fill,ring='#fff',wide=2)=>{g.beginPath();g.arc(p[0],p[1],r,0,7);g.fillStyle=fill;g.fill();g.lineWidth=wide;g.strokeStyle=ring;g.stroke();};
       if(near>1.7)for(const l of d.lifts){const p=toBox(l.top);if(p[0]<0||p[0]>w||p[1]<0||p[1]>h)continue;g.fillStyle='#26323f';g.strokeStyle='#fff';g.lineWidth=1.5;g.beginPath();g.rect(p[0]-5,p[1]-5,10,10);g.fill();g.stroke();}
@@ -217,6 +223,7 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
       for(const f of d.flags){const p=toBox(f.at);g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(p[0],p[1]-24);g.lineTo(p[0]+17,p[1]-18);g.lineTo(p[0],p[1]-12);g.lineWidth=5;g.strokeStyle='#0b0e0f';g.stroke();g.fillStyle=g.strokeStyle='#c8ff2e';g.lineWidth=2;g.fill();g.stroke();}
       const to=now&&goal();if(to?.hill===id){const p=toBox(spotOf(to.at));if(you){const a=toBox(you.at);g.setLineDash([7,7]);g.lineWidth=3;g.strokeStyle='#0b0e0f';g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(p[0],p[1]);g.stroke();g.setLineDash([]);}
         const c=getComputedStyle(el).getPropertyValue('--acc').trim()||'#ceff29';g.beginPath();g.moveTo(p[0],p[1]);g.bezierCurveTo(p[0]-5,p[1]-10,p[0]-13,p[1]-14,p[0]-13,p[1]-24);g.arc(p[0],p[1]-24,13,Math.PI,0);g.bezierCurveTo(p[0]+13,p[1]-14,p[0]+5,p[1]-10,p[0],p[1]);g.fillStyle=c;g.fill();g.lineWidth=2.5;g.strokeStyle='#0b0e0f';g.stroke();dot([p[0],p[1]-24],4.5,'#0b0e0f','#0b0e0f',0);}
+      if(d.sled){const p=toBox(spotOf(d.sled));sledMark(g,p[0],p[1],12);}
       if(you)arrow(g,toBox(you.at),toBox(you.to));
       if(chosen){const p=toBox(chosen.pic), beat=calm()?.4:((now-t0)/1400)%1;g.globalAlpha=1-beat;g.beginPath();g.arc(p[0],p[1],10+22*beat,0,7);g.lineWidth=3;g.strokeStyle='#fff';g.stroke();g.globalAlpha=1;dot(p,9,getComputedStyle(el).getPropertyValue('--acct').trim()||'#c8ff2e','#0b0e0f',3);dot(p,2.6,'#0b0e0f','#0b0e0f',0);}
       if(glide||chosen&&!calm()&&!document.hidden)draw();
@@ -231,7 +238,7 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
         const off=drop.querySelector('[data-off]');if(off)off.onclick=()=>{aim(null);tell();draw();cv.focus({preventScroll:true});};return;
       }
       if(!c||c.event||party())return;
-      const l=c.peak?c.peak.line:c.line?.l, spot={hill:id,at:c.peak?l.at[0]:c.at,name:c.mark||c.peak?.name||l?.title||c.lift||'Your spot',line:l?.id||'',k:c.peak?0:c.k||0}, row=drop.querySelector('div');
+      const l=c.peak?c.peak.line:c.line?.l, spot={hill:id,at:c.peak?l.at[0]:c.at,name:c.mark||c.peak?.name||l?.title||c.lift||(c.sled?'Your snowmobile':'Your spot'),line:l?.id||'',k:c.peak?0:c.k||0}, row=drop.querySelector('div');
       drop.querySelector('.main')?.classList.remove('main');row.insertAdjacentHTML('afterbegin','<button class="main" data-aim>Set waypoint</button>');
       row.firstElementChild.onclick=()=>{aim(spot);chosen=null;tell();draw();drop.querySelector('.main')?.focus({preventScroll:true});};
     }
@@ -245,8 +252,8 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
         drop.querySelector('[data-go]').onclick=e=>go(e.currentTarget,roam?{run:roam,map:k.line.at[0],name:k.name}:{run:k.line.id,s:0,top:true,name:k.name});drop.querySelector('[data-see]').onclick=()=>showList();return;}
       if(d.map.flat){const s=Math.max(4,c.at[1]-(c.mark?c.kind==='rail'?26:42:0));drop.innerHTML=`<p><strong>${esc(c.mark||'Your own spot')}</strong><small>${km(c.at[1])} down the run</small></p><div><button data-go>Drop in here</button></div>`;drop.querySelector('[data-go]').onclick=e=>go(e.currentTarget,c.spot?{run:id,spot:c.mark}:{run:id,s,x:c.x||0,name:c.mark||'Your spot'});return;}
       const park=l&&levelOf(l)==='park', run=l&&COURSE().RUNS[l.id], left=run?Math.max(0,run.finish-c.k*l.length):0;
-      const shut=l&&closedWhy(l.id), facts=shut?['Closed: '+shut,'ski patrol is watching it']:l?[park?SIZE[l.size]||'Park':[LEVEL[l.level],KIND[l.kind]].filter(Boolean).join(', '),c.k<.03?'from the top':Math.round(c.k*100)+'% of the way down',run?km(left)+' to the bottom':km(l.length)]:c.lift?['The top of the lift']:c.camp?['Cabins in the woods','ski in, ski out']:['Off the trails, wherever you like'];
-      drop.innerHTML=`<p><strong>${l?`<i style="--c:${shut?CLOSED_INK:ink(l)}"></i>`:''}${esc(l?(l.no?l.no+' · ':'')+l.title:c.lift||c.camp||'Your own spot')}</strong><small>${facts.map(esc).join(' · ')}</small></p>
+      const shut=l&&closedWhy(l.id), facts=shut?['Closed: '+shut,'ski patrol is watching it']:l?[park?SIZE[l.size]||'Park':[LEVEL[l.level],KIND[l.kind]].filter(Boolean).join(', '),c.k<.03?'from the top':Math.round(c.k*100)+'% of the way down',run?km(left)+' to the bottom':km(l.length)]:c.lift?['The top of the lift']:c.sled?['Where you left it']:c.camp?['Cabins in the woods','ski in, ski out']:['Off the trails, wherever you like'];
+      drop.innerHTML=`<p><strong>${l?`<i style="--c:${shut?CLOSED_INK:ink(l)}"></i>`:''}${esc(l?(l.no?l.no+' · ':'')+l.title:c.lift||c.camp||(c.sled?'Your snowmobile':'Your own spot'))}</strong><small>${facts.map(esc).join(' · ')}</small></p>
         <div><button class="main" data-go>Drop in here</button>${l&&run&&roam&&!park?'<button data-trail>Just this trail</button>':''}${park&&run?'<button data-strip>Its jumps and rails</button>':''}</div>`;
       const trail={run:l?.id,s:l&&c.k*l.length,top:l&&c.k<.03,name:l?.title}, wild={run:roam,map:c.at,spot:c.lift,name:l?.title||c.lift||c.camp||'Your spot'};
       // Jumps and rails in a park only stand on the trail itself, so a park is ridden as a trail. Anywhere else you are free to leave it.
@@ -262,6 +269,7 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
       const p=toPic(x,y), lift=view.z/least>1.7&&d.lifts.map(l=>[Math.hypot(l.top[0]-p[0],l.top[1]-p[1])*view.z,l]).sort((a,b)=>a[0]-b[0])[0];
       if(roam&&lift&&lift[0]<14){const q=d.map.lifts.find(l=>l[0]===lift[1].name), up=d.r.high(q[2],q[3])>d.r.high(q[4],q[5]);chosen={lift:lift[1].name,at:up?[q[2],q[3]]:[q[4],q[5]],pic:lift[1].top};tell();return draw();}
       const peak=d.peakAt?.find(b=>x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3])?.[4];if(peak)return toPeak(linesBy.peak===peak.name?null:peak);
+      const sb=d.sled&&toBox(spotOf(d.sled));if(sb&&Math.hypot(sb[0]-x,sb[1]-y)<reach){chosen={sled:true,at:d.sled,pic:spotOf(d.sled)};tell();return draw();}
       const camp=d.campAt?.find(b=>x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3])?.[4];if(camp){chosen={camp:camp.name,at:camp.at,pic:camp.pic};tell();return draw();}
       const flag=d.flags.find(f=>{const b=toBox(f.at);return Math.hypot(b[0]+6-x,b[1]-14-y)<reach;});if(flag){chosen={event:flag.e,pic:flag.at};tell();return draw();}
       let best=null;for(const q of lines){if(!shows(q))continue;const o=onLine(q.pic,p), far=o.far*view.z+(q.back?reach*.5:0);if(far<reach&&(!best||far<best.far))best={far,q,at:o.at};}

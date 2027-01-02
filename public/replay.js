@@ -70,7 +70,7 @@ export function makeTape(info,bots=0){
 const MUSCLE=new Set(['sway','flex','arm','reach','absorb','prepare','fold','balanceArm','shoulders','stand','phase']);
 export function makePlayer(tr){
   const {cols,data,time,fixed,words}=tr, n=time.length, w=cols.length;
-  const parsed=new Map(), col=k=>cols.indexOf(k), YAW=col('yaw'), PITCH=col('pitch'), S=col('s'), NAMES=[...new Set(Object.values(NAMED))].map(k=>[k,col(k)]);
+  const parsed=new Map(), col=k=>cols.indexOf(k), YAW=col('yaw'), PITCH=col('pitch'), S=col('s'), SS=col('sledS'), SX=col('sledX'), NAMES=[...new Set(Object.values(NAMED))].map(k=>[k,col(k)]);
   const wordAt=i=>{let lo=0,hi=words.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(words[m][0]<=i)lo=m;else hi=m-1;}return lo;};
   const wordsOf=i=>{if(!parsed.has(i))parsed.set(i,JSON.parse(words[i][1]));return parsed.get(i);};
   const jump=(i,c,most)=>c>=0&&Math.abs(data[(i+1)*w+c]-data[i*w+c])>most;
@@ -86,6 +86,7 @@ export function makePlayer(tr){
     const on=snap&&!jump(i,YAW,1.2)&&!jump(i,PITCH,1.2); // only leaving or touching the snow: the clock and the body carry on through it, or they would stand still for a picture and then leap
     // Which move over a rail or wall it is, is a name and not an amount: never show something between two of them.
     const other=u>0?new Set(NAMES.filter(([,c])=>jump(i,c,.01)).map(([k])=>k)):null; // the same goes for `pin`, where a pole tip stands: it is lifted and set down again, never dragged
+    const away=u>0&&(jump(i,SS,5)||jump(i,SX,5)); // a snowmobile left somewhere else. One that was called drives up
     const holds={}, inner=[], set=(k,v)=>{
       if(k.startsWith('holds.')){if(v>.004)holds[k.slice(6)]=v;}
       else if(k.startsWith('runners.'))p.runners[+k.slice(8)].y=v;
@@ -95,7 +96,7 @@ export function makePlayer(tr){
     for(const k in fixed)set(k,fixed[k]);
     for(let c=0;c<w;c++){
       const k=cols[c], a=data[i*w+c], place=k==='s'||k==='x'||k==='y';
-      set(k,!u||teleport||k==='gestT'&&data[(i+1)*w+c]<a||snap&&!place&&!(on&&MUSCLE.has(k))||other?.has(NAMED[k])||k.startsWith('pin')&&jump(i,c,.3)?a:a+(data[(i+1)*w+c]-a)*u);
+      set(k,!u||teleport||k==='gestT'&&data[(i+1)*w+c]<a||snap&&!place&&!(on&&MUSCLE.has(k))||other?.has(NAMED[k])||away&&(k==='sledS'||k==='sledX'||k==='sledW')||k.startsWith('pin')&&jump(i,c,.3)?a:a+(data[(i+1)*w+c]-a)*u);
     }
     p.rail=null;
     for(const k in state)p[k]=typeof state[k]==='object'?structuredClone(state[k]):state[k]; // copies, because the ride may write in them
