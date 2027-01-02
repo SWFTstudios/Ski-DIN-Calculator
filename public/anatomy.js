@@ -15,7 +15,7 @@ export const SLEEVE = .62; // where a T-shirt ends: this far down the upper arm
 
 /* The body at the size the clothes are cut to: H is the height, g the build. `worn` says what is on over it: { top, sleeve: how far down the arm it goes }.
    Wherever something is worn the body draws in a little, so it never shows through a fold. A bare forearm, neck or wrist keeps its true size. */
-const creases = {}, welds = {}; // the shade in the body's folds, worked out once
+const creases = {}, welds = {}, fields = {}; // the shade in the body's folds, worked out once
 let fine = null;
 /* The figure comes with about five thousand points, too few for a muscle to show as more than a soft swell. Every triangle is cut into four, and each new
    point is set on the curve its two neighbours' skin describes, so limbs stay round. Crowds keep the coarse figure. */
@@ -32,8 +32,13 @@ function finer(a) {
   return { position: [Float32Array.from(p)], normal: [Float32Array.from(nn)], wear: [Float32Array.from(f)], bone: [Uint8Array.from(b)], share: [Uint8Array.from(sh)], index: [Uint16Array.from(idx)] };
 }
 export function cutBody(H, g, worn = {}, lite) {
-  const { a: coarse, scale } = piece('body'), a = lite ? coarse : fine ||= finer(coarse), k = lite && a.lite_position ? 'lite_' : lite ? 'lite' : '', P = a.position[0], N = a.normal[0], F = a.wear[0], n = P.length / 3, w = Math.sqrt(g), fat = mix(1, w, .7), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), wear = new Float32Array(n * 3), pulls = new Float32Array(n * 4), swells = new Float32Array(n * 4), found = [];
+  const { a: coarse, scale } = piece('body'), a = lite ? coarse : fine ||= finer(coarse), k = lite && a.lite_position ? 'lite_' : lite ? 'lite' : '', P = a.position[0], N = a.normal[0], F = a.wear[0], n = P.length / 3, w = Math.sqrt(g), fat = mix(1, w, .7), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), wear = new Float32Array(n * 3);
   const B = a.bone[0], S = a.share[0], I = a.index[0], sl = Math.sin(SPLAY), cl = Math.cos(SPLAY), sa = Math.sin(ARM), ca = Math.cos(ARM);
+  // Which muscles lie under each point never changes, so it is worked out once for the figure.
+  const field = fields[k] ||= (() => { const pull = new Float32Array(n * 4), swell = new Float32Array(n * 4), lift = new Float32Array(n), found = [];
+    for (let i = 0; i < n; i++) { const side = P[i * 3] < 0 ? -1 : 1, under = fieldAt(P[i * 3] * scale * side, P[i * 3 + 1] * scale, P[i * 3 + 2] * scale, N[i * 4] / 127 * side, N[i * 4 + 1] / 127, N[i * 4 + 2] / 127, found);
+      for (let j = 0; j < 4; j++) { const f = under[j]; pull[i * 4 + j] = f ? f[0] + (side < 0 ? COUNT : 0) : 0; swell[i * 4 + j] = f ? f[1] : 0; if (f) lift[i] += f[1] * (j ? .15 : .42); } }
+    return { pull, swell, lift }; })();
   for (let i = 0; i < n; i++) {
     let x = P[i * 3] * scale; const y = P[i * 3 + 1] * scale, z = P[i * 3 + 2] * scale, side = x < 0 ? -1 : 1; x *= side; wear[i * 3] = F[i * 2] / 6000; wear[i * 3 + 1] = F[i * 2 + 1] / 60000 + (worn.sleeve < 1 && wear[i * 3] > -.5 && wear[i * 3] < 1 ? .06 : 0); // under a tee the base layer's own sleeve stops short of its hem
    
@@ -54,8 +59,7 @@ export function cutBody(H, g, worn = {}, lite) {
     // The trunk's own muscle, as far out or in along the skin as each lies: chest and the fold under it, breastbone, the two columns of the stomach and the line between
     // them, collar bones; behind, shoulder blades, the furrow of the spine and the long muscles beside it, the slope from neck to shoulder, the seat and the fold under it.
     // Every muscle that lies under this point lifts the skin by a part of its thickness, and is remembered so the skin can follow it as it swells.
-    const under = fieldAt(x, y, z, N[i * 4] / 127 * side, N[i * 4 + 1] / 127, N[i * 4 + 2] / 127, found); let relief = 0;
-    for (let j = 0; j < 4; j++) { const f = under[j]; pulls[i * 4 + j] = f ? f[0] + (side < 0 ? COUNT : 0) : 0; swells[i * 4 + j] = f ? f[1] : 0; if (f) relief += f[1] * (j ? .15 : .42); }
+    const relief = field.lift[i];
     if (worn.top) wear[i * 3 + 2] = Math.min(1, trunk * (1 - ease(.27, .3, y) * ease(.07, .045, x)) + leg * (1 - ease(1.75, 1.9, low > 1 ? 1 + (low - 1) * CUT.thigh / CUT.shin : low)) + arm * (1 - ease(worn.sleeve - .25, worn.sleeve - .1, far)) * (1 - ease(1.7, 1.9, far)));
     const slim = F[i * 2] < -3000 ? 1 - .25 * ease(.001, .012, F[i * 2 + 1] / 60000) : 1; // the face brings the skin of the neck down to the collar: what is above the collar here stays inside it
     pos[i * 3] = (X * side * slim - nx * (tight - relief)) * H; pos[i * 3 + 1] = (Y - ny * (tight - relief)) * H; pos[i * 3 + 2] = (.005 + (Z - .005) * slim - nz * (tight - relief)) * H; nor[i * 3] = nx; nor[i * 3 + 1] = ny; nor[i * 3 + 2] = nz;
@@ -65,7 +69,7 @@ export function cutBody(H, g, worn = {}, lite) {
     for (let t = 0; t < I.length; t += 3) { const p = I[t] * 3, q = I[t + 1] * 3, r = I[t + 2] * 3, ux = pos[q] - pos[p], uy = pos[q + 1] - pos[p + 1], uz = pos[q + 2] - pos[p + 2], vx = pos[r] - pos[p], vy = pos[r + 1] - pos[p + 1], vz = pos[r + 2] - pos[p + 2], cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
       for (const v of [I[t], I[t + 1], I[t + 2]]) { const o = one[v] * 3; acc[o] += cx; acc[o + 1] += cy; acc[o + 2] += cz; } }
     for (let i = 0; i < n; i++) { const o = one[i] * 3, l = Math.hypot(acc[o], acc[o + 1], acc[o + 2]); if (l > 1e-12 && acc[o] * nor[i * 3] + acc[o + 1] * nor[i * 3 + 1] + acc[o + 2] * nor[i * 3 + 2] > 0) { nor[i * 3] = acc[o] / l; nor[i * 3 + 1] = acc[o + 1] / l; nor[i * 3 + 2] = acc[o + 2] / l; } } }
-  const geo = new THREE.BufferGeometry(), set = (k, arr, m, norm) => geo.setAttribute(k, new THREE.BufferAttribute(arr, m, norm)); set('position', pos, 3); set('normal', nor, 3); set('wear', wear, 3); set('pull', pulls, 4); set('swell', swells, 4); set('cave', creases[k + Math.round(g * 12) + (worn.top ? 't' : '')] ||= hollows(Float32Array.from(pos, v => v / H), I), 2);
+  const geo = new THREE.BufferGeometry(), set = (k, arr, m, norm) => geo.setAttribute(k, new THREE.BufferAttribute(arr, m, norm)); set('position', pos, 3); set('normal', nor, 3); set('wear', wear, 3); set('pull', field.pull, 4); set('swell', field.swell, 4); set('cave', creases[k + Math.round(g * 12) + (worn.top ? 't' : '')] ||= hollows(Float32Array.from(pos, v => v / H), I), 2);
   const bone = Uint8Array.from(B), share = Uint8Array.from(S); for (let i = 0; i < n; i++) { // the neck turns with the head, a little at its root and all the way under the jaw
     const y = P[i * 3 + 1] * scale, o = i * 4, at = bone.subarray(o, o + 4).indexOf(12); if (at < 0 || F[i * 2] > -3000 || y < .28) continue; const was = share[o + at], to = Math.round(255 * nape(y, P[i * 3] * scale, P[i * 3 + 2] * scale)), rest = 255 - was; let sum = 0;
     for (let j = o; j < o + 4; j++) if (j !== o + at) sum += share[j] = rest ? Math.floor(share[j] * (255 - to) / rest) : 0; share[o + at] = 255 - sum; }
