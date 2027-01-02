@@ -1,10 +1,11 @@
 # Play counts
 
-Two kinds, in `public/stats.js` and `src/stats.js`.
+In `public/stats.js` and `src/stats.js`, and plain sums in `src/tally.js`.
 
 | | Who is counted | What it leaves on the device |
 |---|---|---|
 | Cloudflare Web Analytics | Everybody | Nothing |
+| Visits to apps (`/api/tally`): totals a day of front page visits, presses on "Get the app" and first openings as an app. Shown on `/review.html` | Everybody, on the real site only | `steez-kept`, so an app is added once |
 | Google Analytics on the front page | Everybody, unless they said no in the game or send Global Privacy Control | Google's `_ga` cookies |
 | PostHog and Google Analytics in the game and on the other pages | Only someone of 16 or older who said yes | `steez-stats` (a random number), Google's `_ga` cookies |
 
@@ -20,7 +21,7 @@ Asked once, on a later visit, when the ride is ready and nothing else is on scre
 
 ## What is sent
 
-Only the events and fields in `EVENTS` in `src/stats.js`: page, loaded, load_failed, menu, run, lesson, welcome, click. A button or link with `data-count="get-mac"` counts its own clicks, no script needed. To add one, name it there and call `STATS.hit('name', { field })`. Values are numbers or short plain words. Never send anything a player typed.
+Only the events and fields in `EVENTS` in `src/stats.js`: page, loaded, load_failed, menu, run, lesson, welcome, click, get_app, app_added. A button or link with `data-count="get-mac"` counts its own clicks, no script needed. To add one, name it there and call `STATS.hit('name', { field })`. Values are numbers or short plain words. Never send anything a player typed.
 
 The part of an address after the # can hold a sign-in code, a friend's name or a whole built world. So pages are counted by a fixed list of names, a mountain a player built is only "built", and Cloudflare's script isn't loaded at all when the address holds more than a plain page name.
 

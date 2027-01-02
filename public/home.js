@@ -126,7 +126,7 @@ if(!still)for(const b of hears){b.hidden=false;b.onclick=()=>{const on=b.getAttr
   if(upright){let wait=0;$('doors').addEventListener('scroll',()=>{clearTimeout(wait);wait=setTimeout(()=>{const mid=innerWidth/2;show(doors.reduce((a,b,i)=>Math.abs(b.getBoundingClientRect().left+b.offsetWidth/2-mid)<Math.abs(doors[a].getBoundingClientRect().left+doors[a].offsetWidth/2-mid)?i:a,0));},120);},{passive:true});}
 }
 
-{const go=document.querySelector('header .btn'), full=new Set();const io=new IntersectionObserver(es=>{for(const e of es)full[e.isIntersecting?'add':'delete'](e.target);go.classList.toggle('away',full.size>0);});for(const id of ['full','go'])io.observe($(id));}
+{const go=document.querySelector('header .btn'), full=new Set();const io=new IntersectionObserver(es=>{for(const e of es)full[e.isIntersecting?'add':'delete'](e.target);go.classList.toggle('away',full.size>0);});for(const id of ['full','app','go'])io.observe($(id));}
 /* The full game. The server only names a price while it can really be bought (docs/selling.md). Until then everything is open, and the page says so. */
 fetch('/api/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(me=>{
   if(!me?.sale||me.user?.game)return;const at='$'+(me.sale.cents/100).toFixed(2);
