@@ -127,12 +127,12 @@ export function fly(p,course,f,dt,drag){
   p.s+=v[0]*dt;p.x+=v[1]*dt;p.y+=v[2]*dt-G*dt*dt/2;v[2]-=G*dt;keep(p,v);
   const dx=p.x-f.x, floor=course.base(p.s), side=Math.sign(dx)||1;
   p.u=across(dx,f.k);
-  const k=sheet(p,course,p.offLip?side*RIM*f.k:p.u);
+  const k=sheet(p,course,p.offLip===1?side*RIM*f.k:p.u);
   // Lying out flat against the wall at the lip, more upright at the top of the flight.
   if(p.tickN++%4===0)p.left=remaining(p,course,f);else p.left=Math.max(0,p.left-dt);
   steer(p,heading(v,k));
-  const open=p.offLip?.42*ease(p.airTime*2.2)*ease(p.left*2.2):0;
-  p.wall+=(k.tilt*(1-open)-p.wall)*(1-Math.exp(-14*dt));p.lie=k.lie;p.v=Math.hypot(...v);p.vy=v[2];
+  const open=p.offLip===1?.42*ease(p.airTime*2.2)*ease(p.left*2.2):0;
+  p.wall+=(k.tilt*(1-open)-p.wall)*(1-Math.exp(-(p.offLip===.5?5:14)*dt));p.lie=k.lie;p.v=Math.hypot(...v);p.vy=v[2];
   if(Math.abs(dx)>=f.half){ // out over the deck
     if(p.y>floor+f.tall)return null;
     p.y=floor+f.tall;p.u=side*RIM*f.k;leave(p,course);return {deck:true};
@@ -143,6 +143,44 @@ export function fly(p,course,f,dt,drag){
   for(let i=0;i<3;i++)v[i]+=into*q.n[i];
   keep(p,v);face(p,q);steer(p,heading(v,q));
   return {hit:into,along:Math.hypot(...v),side};
+}
+/* ---------- a hand on the lip ---------- */
+/* On a board, come up to the lip slowly with the hold still pressed and the back hand goes down on the coping instead: the arm straightens, the
+   body swings over it until the board is overhead, turns round the palm, and lets go before the board drops back in. The palm is a place on the lip
+   and never moves while it carries you, so the whole body is placed from it: `a` is how far the palm is up the board's own line from the board, `b`
+   how far off the deck of the board, in metres, and `tilt` how far the board has tipped past the wall. `plant` (0 to 1) and the place of the palm are
+   plain numbers, so replays and friends' screens draw the same thing. Too slow and you can't get up there, too fast and the lip is out of reach. */
+export const PLANT={plant:0,plantS:0,plantX:0,plantY:0,plantT:0,planting:false,plantFrom:null};
+const HELD=1.5, SLOW=3.1, QUICK=6.4, ALONG=3.6, deg=pi/180;
+// A value that runs smoothly through [when, what] points.
+const through=(u,pts)=>{if(u<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++)if(u<pts[i][0]){const [a,v]=pts[i-1],[b,w]=pts[i], d=b-a, t=(u-a)/d, g=(p,q)=>p&&q?(q[1]-p[1])/(q[0]-p[0])*d:0, m0=g(pts[i-2],pts[i]), m1=g(pts[i-1],pts[i+1]);return (1-t)*(1-t)*((1+2*t)*v+t*m0)+t*t*((3-2*t)*w-(1-t)*m1);}return pts.at(-1)[1];};
+const TIP=[[0,83],[.12,94],[.34,138],[.5,170],[.62,172],[.82,152],[1,124]], OFF=[[0,.05],[.12,.2],[.32,1],[.46,1.62],[.64,1.66],[.82,1.4],[1,.95]], UPON=[[0,-.1],[.12,-.5],[.32,-.42],[.48,-.1],[.62,-.06],[.82,-.35],[1,-.85]];
+export function plantable(p,f){const v=speed(p);return !!p.board&&p.held&&!p.windup&&f.k>.5&&v[2]>SLOW&&v[2]<QUICK&&Math.abs(v[0])<ALONG;}
+export function plant(p,course,f){
+  const v=speed(p), side=Math.sign(p.u)||1, s=p.s+v[0]*.22;
+  Object.assign(p,{planting:true,plantT:0,plantS:s,plantX:f.x+side*(f.half+.28),plantY:course.base(s)+f.tall+.05,plantFrom:{s:p.s,x:p.x,y:p.y,v:[...v],turn:p.turn,side}});
+}
+// One step with the hand down. True while it holds you.
+export function planted(p,course,f,dt){
+  const o=p.plantFrom, side=o.side;p.plantT+=dt;const t=p.plantT, u=Math.min(1,t/HELD), T=through(u,TIP)*deg, a=through(u,UPON), b=through(u,OFF), c=through(u,[[0,-o.v[0]*.22],[.3,-.12],[.6,.05],[1,.3]]);
+  // Off the last of your own speed first, and onto the arm as it takes the weight.
+  const on=ease(t/.34), to=[p.plantS+c,p.plantX-side*(a*Math.cos(T)-b*Math.sin(T)),p.plantY-a*Math.sin(T)-b*Math.cos(T)], go=[o.s+o.v[0]*t,o.x+o.v[1]*t,o.y+o.v[2]*t-G*t*t/2], was=[p.s,p.x,p.y];
+  [p.s,p.x,p.y]=to.map((q,i)=>go[i]+(q-go[i])*on);
+  if(dt>0)keep(p,[p.s-was[0],p.x-was[1],p.y-was[2]].map(d=>d/dt));
+  p.v=Math.hypot(...speed(p));p.vy=p.goY;p.wall=side*T;p.lie=sheet(p,course,side*RIM*f.k).lie*(1-.5*ease(u*3)*ease((1-u)*3));
+  steer(p,o.turn+(-side*1.15-o.turn)*ease((u-.26)/.56)); // round the palm, by way of straight down the pipe
+  p.plant=ease((t-.05)/.2)*ease((1-u)*HELD/.3);p.u=side*RIM*f.k;p.left=HELD-t+.4;
+  if(u<1)return true;
+  p.planting=false;p.plant=0;p.tickN=0;
+  p.offLip=.5; // pushed off the lip and back over the wall
+  keep(p,[clamp(p.goS,-1,2.4),-side*Math.max(1.15,Math.min(1.4,Math.abs(p.goX))),clamp(p.goY,-1,.5)]);p.left=remaining(p,course,f);return false;
+}
+/* The body over that hand. `at` is the palm seen from the body, in shares of your height: x along the board to your left, y up off the board. The back
+   lines up with the arm, so it is one straight line from the palm through the shoulder to the hips, and the knees take up what is left. */
+export function overHand(p,at){
+  const h=p.goofy?1:-1, [x,y,z]=at, far=Math.hypot(x,y,z)||1, high=clamp((y-.35)/.4,0,1), up=clamp(y-.56,.33,.47), hip=[x*.1,up,z*.1-.09*(1-high)], d=[x-hip[0]-h*.07,Math.max(.12,y-up),z-hip[2]], l=Math.hypot(...d);
+  const tilt=clamp(-Math.atan2(d[0],d[1]),-1.25,1.25), lean=clamp(Math.atan2(d[2],Math.hypot(d[0],d[1])),-.3,.9)+.12*(1-high), free=[-h*(.36+.1*high),.62-.1*high,.16-.06*high], hands=h>0?[[x,y,z],free]:[free,[x,y,z]];
+  return {pin:h>0?[1,0]:[0,1],hip,lean,twist:h*.22*high,tilt,look:-h*.25*high,nod:-.35*high,hold:1,bow:[h*.9,-.5,.2],lay:0,roll:0,sink:0,knee:0,reach:0,most:0,feet:[[0,.07,0,0,0,0],[0,.07,0,0,0,0]],hands,w:ease(p.plant)};
 }
 /* What riders call it. Turning round to come back down is not counted unless you do something with it: once round on top of it is a 540,
    turning up the hill instead is an alley-oop, and not turning at all lands you backwards. */

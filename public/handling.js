@@ -22,9 +22,9 @@ export const GRIPS={
     {name:'stood on the snow',sh:1,at:[.075,0,.1],turn:[-1.5,0,0],ground:true,own:[0,.05,.6],roll:1,with:0}],
   board:[
     {name:'under your # arm',sh:1,at:[.025,-.2,.02],turn:[-.3,0,0],slide:0,own:[.045,-.085,.01],roll:1,with:.45},
-    {name:'low in your # hand',sh:1,at:[.085,-.385,.02],turn:[-.1,.03,0],slide:0,own:[.006,.075,.02],roll:1,with:.12},
+    {name:'low in your # hand',sh:1,at:[.085,-.385,.05],turn:[-.52,.08,0],slide:.05,own:[.006,.075,.0],roll:1,with:.12},
     {name:'behind your back',sh:0,at:[0,-.33,-.125],turn:[0,pi/2,0],slide:0,own:[0,-.05,.13],other:[0,-.05,-.13],roll:1,with:.5,round:1},
-    {name:'stood on the snow',sh:1,at:[.1,0,.11],turn:[-1.5,0,0],ground:true,own:[0,.05,.6],roll:0,with:0}]};
+    {name:'stood on the snow',sh:.45,at:[0,0,.17],turn:[-1.47,0,0],ground:true,nose:true,own:[0,.012,.022],roll:0,with:0}]};
 export const wayOf=g=>g>>1, sideOf=g=>g&1?1:-1; // + is your left
 export const gripName=p=>GRIPS[p.board?'board':'ski'][wayOf(p.grip||0)].name.replace('#',sideOf(p.grip||0)>0?'left':'right');
 export const SHIFT=1.15; // s: from one hold to the next
@@ -115,7 +115,7 @@ export function handle(p,course,dt,way,size,H=1.75){
     if(!p.strolls){p.strolls=1;p.idleAt=3+3*roll(p);p.idlePick=null;}
     if((p.idleAt-=dt)<0){const n=pickOf(p,'w');if(n){p.idle=n;p.idleT=1e-4;}else p.idleAt=3;}
   }
-  else if(!still||talk){p.idleAt=2.5+2*roll(p);p.idlePick=null;p.strolls=0;}
+  else if(!still||talk||p.iced>.2){p.idleAt=2.5+2*roll(p);p.idlePick=null;p.strolls=0;}
   else if((p.strolls&&(p.strolls=0,p.idleAt=Math.max(p.idleAt,2)),!(p.puff>.45))&&p.gripT>=1&&(p.idleAt-=dt)<0&&!p.idlePick){
     const free=freeHand(p), at=roll(p);
     if(free===2&&!p.pockets&&at<.12)p.idlePick='pocket',p.pocketFor=6+6*roll(p,1);else{const n=pickOf(p,'s');if(n){p.idle=n;p.idleT=1e-4;}else p.idleAt=3;}
@@ -154,6 +154,9 @@ export function handled(b,p,H,shoulders){
   // Loaded on one side you lean a little the other way, and the shoulder under the load keeps still.
   if(p.haul&&p.gripT!==undefined){const m=ease(p.gripT), load=g=>[1,.9,.45,0][wayOf(g)]*(p.board&&wayOf(g)===2?0:1)*sideOf(g), l=mix(load(p.gripA),load(p.gripB),m)*(1-.6*(p.fix?1:0));b.tilt+=.055*l;b.hip[0]+=.012*l*k;
     const hitch=Math.max(0,1-Math.abs((p.sway%19)-9)/.35)*Math.abs(l);b.hip[1]+=.018*ease(hitch)*k;b.tilt-=.05*ease(hitch)*Math.sign(l);} // now and then it gets shrugged back into place
+  // With the board stood in front of you there is nothing to hold up: the weight goes onto the leg beside it, and the other knee gives.
+  if(p.haul&&p.board&&p.gripT!==undefined){const m=ease(p.gripT), at=g=>wayOf(g)===REST?1:0, w=mix(at(p.gripA),at(p.gripB),m)*idle, s=sideOf(at(p.gripB)?p.gripB:p.gripA), f=b.feet[s>0?1:0];
+    b.hip[0]+=s*.045*k*w;b.hip[1]-=.012*k*w;b.tilt-=s*.075*w;b.hips+=s*.1*w;b.twist-=s*.08*w;b.nod+=.06*w;f.z+=.07*k*w;f.y+=.018*k*w;f.tip+=.16*w;f.x-=s*.03*k*w;}
   // Under a bar: the knees go first, then the back, with the eyes still ahead.
   if(p.duck){const d=p.duck/.75;b.hip[1]-=.46*d*k*(1+.12*d);b.hip[2]-=.1*d*k;b.lean+=.86*d;b.nod-=.1*d;b.look*=1-.4*d;const sh=shoulders(b);[0,1].forEach(i=>pull(i,[sh[i][0]+(i?-1:1)*.06*k,sh[i][1]-.42*k*(1-.3*d),sh[i][2]+.16*k],ease(d*1.4)*.8));}
   // Slipping by: the near shoulder goes back, the arms come in, and the hips follow a little.

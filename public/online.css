@@ -72,3 +72,7 @@
 .flagGrid small{display:block;font-weight:500;opacity:.75}
 #sheet .flagDone{position:sticky;bottom:calc(-28px - env(safe-area-inset-bottom,0px));margin:12px 0 0;padding:10px 0 calc(28px + env(safe-area-inset-bottom,0px));background:inherit}#sheet .flagDone button{width:100%}
 h1[data-flag]::after{font-size:.55em;margin-left:.5em;vertical-align:.06em}
+
+/* The host asks everyone along to another mountain (online.js). */
+#crewVote{position:fixed;z-index:12;left:50%;top:calc(env(safe-area-inset-top) + 76px);translate:-50% 0;width:min(92vw,420px);box-sizing:border-box;display:grid;gap:8px;padding:12px 14px;border-radius:12px;background:#0f1416f2;color:#fff;font:600 17px/1.3 Archivo,system-ui;pointer-events:auto}#crewVote[hidden]{display:none}#crewVote p{margin:0}#crewVote div{display:grid;grid-template-columns:1fr 1fr;gap:8px}#crewVote small{color:#c3ccd2;font-size:14px}
+body.split #crewVote,.filming #crewVote{display:none}
