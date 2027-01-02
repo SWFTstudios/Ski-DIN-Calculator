@@ -101,7 +101,7 @@ export async function film({width,height,seconds,fps=60,off,size,first,next,draw
     for(let i=0;i<n;i++){
       if(off())return null;
       if(broke)throw broke;
-      if(i)next(1/fps);else first();
+      await (i?next(1/fps):first()); // a video being edited has to be wound to the next picture first
       draw(g,width,height);
       const f=new VideoFrame(canvas,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
       coder.encode(f,{keyFrame:i%(fps*2)===0});f.close();
