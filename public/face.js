@@ -1,7 +1,7 @@
 /* The riders' faces: six real head shapes on one mesh, one skin picture that takes any skin tone, and hair and beards grown in layers.
    tools/face/build.py makes the files, from MakeHuman's free (CC0) head. Sizes are in body heights, in the same space as kit.js. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import { LAY, shine, patches } from './stuff.js';
+import { LAY, shine, patches, hollows } from './stuff.js';
 import { PARTS } from './feelings.js';
 export const PEOPLE = ['one', 'two', 'three', 'four', 'five', 'six'];
 let mesh = null, picture = null, units = null;
@@ -25,7 +25,7 @@ export async function fetchFace(base = '/cloth/') {
 }
 export const faceReady = () => !!mesh;
 /* How far the scalp is from the middle of the head in any direction, ears left out. Measured once for each head, then read from a table. */
-const skulls = [], NU = 48, NV = 24;
+const skulls = [], NU = 48, NV = 24, folds = [];
 export function skullOf(head) {
   const who = Math.max(0, PEOPLE.indexOf(head)); if (!mesh) return () => .088;
   const T = skulls[who] ||= (() => { const n = mesh.count, S = mesh.shapes.subarray(who * n * 3, who * n * 3 + n * 3), pts = [], t = new Float32Array((NU + 1) * (NV + 1));
@@ -45,6 +45,7 @@ export function makeFace(H, look, inside, { hair, cut, whole, beard, lite, hidde
   { const N = g.attributes.normal, at = new Map(), v = [0, 1, 2]; // the seam at the back shares its normals, so it doesn't show
     for (let i = 0; i < n; i++) { const k = S[i * 3] + ',' + S[i * 3 + 1] + ',' + S[i * 3 + 2], j = at.get(k); if (j === undefined) at.set(k, i); else { const s = v.map(q => N.array[i * 3 + q] + N.array[j * 3 + q]), l = Math.hypot(...s) || 1; for (const q of v) N.array[i * 3 + q] = N.array[j * 3 + q] = s[q] / l; } } }
   g.setIndex(seen);
+  g.setAttribute('cave', new THREE.BufferAttribute(folds[who] ||= hollows(Float32Array.from(S, v => v * mesh.scale), mesh.index), 2)); // the folds of this head, found once
   { const nape = new Float32Array(n), up = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }; // how much each point belongs to the neck, and stays with the shoulders when the head turns. The chin doesn't
     for (let i = 0; i < n; i++) { const y = -rest0[i * 3 + 1], z = rest0[i * 3 + 2]; const b = up(.2, 1, Math.abs(Math.atan2(rest0[i * 3], z - .005)) / Math.PI); nape[i] = up(.076 - .026 * b, .11 - .022 * b, y) * (1 - up(.046, .06, z) * (1 - up(.09, .102, y))); } g.setAttribute('nape', new THREE.BufferAttribute(nape, 1)); }
   const at_ = [0, 0, 0], comb = (i, d, t) => { // where a layer of the haircut lies: `d` is how far out. Big hair is a ball round the head, a flat top is cut off level
@@ -148,15 +149,17 @@ if(kind>1.5&&kind<2.5){ transformed.y-=jaw*.0235*tall;transformed.z-=jaw*.0165*t
 float wet_=0.,cornea_=0.;vec3 bent_=vec3(0.);if(vKind<.5){ vec3 b=normalize(vBall);float yaw=gaze.x*.74-squint_*vSide*.34,up=gaze.y*.74+sits;vec3 at=vec3(sin(yaw)*cos(up),sin(up),cos(yaw)*cos(up));float r=acos(clamp(dot(b,at),-1.,1.)),w=fwidth(r);
  vec3 side=normalize(cross_(vec3(0.,1.,0.),at)),over=cross_(at,side);float a=atan(dot(b,over),dot(b,side)),ray=.5+.5*sin(a*31.+sin(a*9.)*2.6),fine=.5+.5*sin(a*67.+sin(a*13.)*4.);
  float edge=acos(clamp(b.z,-1.,1.));vec3 white=mix(vec3(.53,.475,.425),vec3(.42,.25,.215),smoothstep(.45,1.,edge));white*=1.-.16*smoothstep(.35,.9,edge);
+ { float in_=-b.x*vSide,va=atan(b.y,b.x)*9.+sin(b.x*160.)*.9+sin(b.y*130.)*.7,vein=pow(.5+.5*sin(va*2.3+sin(va*.7)*2.),14.)*smoothstep(.5,1.,edge)*(.35+.65*fract(sin(floor(va*.37)*12.9)*43758.5)); // a few fine veins toward the corners, and the pink corner by the nose
+  white=mix(white,vec3(.5,.2,.18),.3*vein);white=mix(white,vec3(.5,.26,.23),smoothstep(.62,.82,in_)*smoothstep(.3,.0,abs(b.y+.1))); }
  vec3 col=iris*mix(.38,.8,mix(ray,fine,.45)*smoothstep(.13,.24,r));col=mix(col,iris*vec3(1.5,1.2,.85),.45*(1.-smoothstep(.13,.21,r)));col*=1.+.45*dot(normalize(b-at+1e-4),vec3(0.,-1.,0.))*smoothstep(.1,.3,r);col*=mix(1.,.3,smoothstep(.28,.352,r));
  // Dark iris rim and a finer ring at the pupil, softened at distance.
  col*=1.-.42*smoothstep(.29-w,.35+w,r);
  col*=.83+.17*smoothstep(.14-w,.21+w,r);
  diffuseColor.rgb=mix(col,white,smoothstep(.335-w,.375+w,r));diffuseColor.rgb*=smoothstep(.125-w,.145+w,r)*.985+.015;
  diffuseColor.rgb*=mix(1.,.24,smoothstep(-.08,.3,b.y))*mix(1.,.55,smoothstep(.1,.42,-b.y));wet_=1.;cornea_=1.-smoothstep(.3,.42,r);bent_=(b-at)*cornea_; }
-if(vKind>.5&&vKind<2.5)diffuseColor.rgb*=.9*mix(.09,1.,lips);if(vKind>2.5)diffuseColor.rgb*=.5;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.16,wet_);').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+if(vKind>.5&&vKind<2.5)diffuseColor.rgb*=.9*mix(.09,1.,lips);if(vKind>2.5)diffuseColor.rgb*=.5;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,mix(.34,.13,cornea_),wet_);').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 #if NUM_HEMI_LIGHTS > 0
-if(wet_>.5){ vec3 eye_=normalize(vViewPosition),n_=normalize(normal+(viewMatrix*vec4(bent_,0.)).xyz*.9),r_=reflect(-eye_,n_);float sky_=smoothstep(.955,.985,dot(r_,normalize(vec3(-.32,.5,.8))));reflectedLight.indirectSpecular+=hemisphereLights[0].skyColor*(.5*sky_*cornea_+.003); }
+if(wet_>.5){ vec3 eye_=normalize(vViewPosition),n_=normalize(normal+(viewMatrix*vec4(bent_,0.)).xyz*.9),r_=reflect(-eye_,n_);float sky_=smoothstep(.955,.985,dot(r_,normalize(vec3(-.32,.5,.8))));reflectedLight.indirectSpecular*=mix(.35,1.,cornea_);reflectedLight.indirectSpecular+=hemisphereLights[0].skyColor*(.5*sky_*cornea_+.003); } // the white is moist, not a mirror of the sky
 #endif`).replace('void main() {', 'vec3 cross_(vec3 a,vec3 b){ return vec3(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x); }\nvoid main() {');
   }; m.customProgramCacheKey = () => 'eyes'; m.userData.u = u; return m;
 }
@@ -173,8 +176,8 @@ export const napeShade = bend => { const m = new THREE.MeshDepthMaterial({ depth
 export function skinOf(look, soft, bend, lite) {
   const m = new THREE.MeshStandardMaterial({ color: look.skin, roughness: 1, metalness: 0 }), who = PEOPLE.indexOf(look.head), u = { grown: { value: soft ? 1 : 0 }, stubble: { value: look.face === 'beard' ? .9 : who < 3 ? .5 : 0 }, hairs: { value: new THREE.Color(look.hair || '#2a1d16') } };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u, { face: { value: picture }, patches: { value: patches() }, tall: { value: look.H || 1 } }); bends(s, bend);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 wear;attribute float deep;varying float vOpen,vDeep,vHair;varying vec2 vFace;varying vec3 vSpot,vTurn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot=position;vTurn=normal;vOpen=wear.x;vHair=wear.z;vDeep=deep;vFace=uv;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOpen,vDeep,vHair;varying vec2 vFace;varying vec3 vSpot,vTurn;uniform sampler2D face;uniform float stubble,grown,tall;uniform vec3 hairs;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 wear;attribute float deep;attribute vec2 cave;varying float vOpen,vDeep,vHair;varying vec2 vFace,vCave;varying vec3 vSpot,vTurn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCave=cave;vSpot=position;vTurn=normal;vOpen=wear.x;vHair=wear.z;vDeep=deep;vFace=uv;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOpen,vDeep,vHair;varying vec2 vFace,vCave;varying vec3 vSpot,vTurn;uniform sampler2D face;uniform float stubble,grown,tall;uniform vec3 hairs;')
       .replace('#include <color_fragment>', `#include <color_fragment>
 if(vDeep>7.5)discard;
 #ifdef NECK
@@ -192,8 +195,12 @@ dots+=dot(dots,dots.yzx+33.33);
 float pores=(fract((dots.x+dots.y)*dots.z)-.5)*(1.-smoothstep(.00055,.0027,max(length(fx),length(fy))));
 diffuseColor.rgb*=1.+pores*.052;
 diffuseColor.rgb*=mix(vec3(1.),vec3(1.04,.94,.91),smoothstep(.35,.95,more_.g)*.5);
+// Shade gathers in every fold, warm as it does in skin: nostrils, the corners of the eyes and mouth, the inside of the ear. What stands out catches a little more light.
+float fold_=clamp(smoothstep(.00015,.0013,vCave.x)*.55+smoothstep(.0008,.0042,vCave.y)*.32,0.,.8),ridge_=smoothstep(.0003,.0022,-vCave.x);
+diffuseColor.rgb*=mix(vec3(1.),vec3(.46,.31,.27),fold_)*(1.+.05*ridge_);
+float lip_=smoothstep(.66,.78,more_.g);diffuseColor.rgb*=mix(vec3(1.),vec3(.97,.75,.74),lip_*.7);
 float open_=smoothstep(.0,.8,vOpen);diffuseColor.rgb*=mix(vec3(.34,.2,.17),vec3(1.),open_);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.045,.04),smoothstep(3.,6.,vDeep));`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(.97-more_.g*.58+pores*.07,.44,.9);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(.97-more_.g*.58+pores*.07-.1*ridge_+.1*fold_-.08*lip_,.4,.92);')
       .replace('#include <normal_fragment_maps>', `{ vec2 e_=vec2(1./1024.,1./512.);float h0=more_.r,hx=textureGrad(face,at_+vec2(e_.x,0.),fx*half_,fy*half_).r-h0,hy=textureGrad(face,at_+vec2(0.,e_.y),fx*half_,fy*half_).r-h0;
 normal=press(normal,vec2(-hx,-hy)*mix(1.5,2.6,smoothstep(.72,.8,more_.g)),fx,fy);
 #ifndef LITE
