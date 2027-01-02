@@ -274,9 +274,18 @@ const liningOf = o => { const a = new THREE.Color(o.jacket), b = o.second && o.s
 function teeFit(geo, H) { const p = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, ease = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
   for (let i = 0; i < p.count; i++) { let x = p.getX(i) / H, y = p.getY(i) / H, z = p.getZ(i) / H, arm = 0; for (let j = 0; j < 4; j++) { const b = si.getComponent(i, j); if (b > 5 && b < 10) arm += sw.getComponent(i, j); } const s = x < 0 ? -1 : 1; x *= s;
     const a = -.2 * arm * ease(.1, .17, x), dx = x - .105, dy = y - .27, c = Math.cos(a), n = Math.sin(a); x = .105 + dx * c - dy * n; y = .27 + dx * n + dy * c; // the sleeve swings down about the shoulder
-    const high = ease(.14, .2, x) * ease(.2, .26, y) * (1 - arm); y -= .012 * high; // and the corner over the shoulder is rounded off
+    const high = ease(.14, .2, x) * ease(.2, .26, y) * (1 - arm); y -= .02 * high; x -= .008 * high; // and the corner over the shoulder is rounded off
     const low = 1 - ease(-.06, .09, y); x *= 1 - .13 * low * (1 - arm); z *= 1 - .1 * low * (1 - arm);
-    p.setXYZ(i, x * s * H, y * H, z * H); } }
+    p.setXYZ(i, x * s * H, y * H, z * H); }
+  // Open edges: each sleeve's hem is laid flat across the arm, and the collar is drawn in to the neck.
+  const key = i => Math.round(p.getX(i) / H * 4e3) + ',' + Math.round(p.getY(i) / H * 4e3) + ',' + Math.round(p.getZ(i) / H * 4e3), at = new Map(), one = []; for (let i = 0; i < p.count; i++) { const k = key(i); if (!at.has(k)) at.set(k, i); one.push(at.get(k)); }
+  const idx = geo.index, n = idx ? idx.count : p.count, v = t => one[idx ? idx.getX(t) : t], edges = new Map(); for (let t = 0; t < n; t += 3) for (let e = 0; e < 3; e++) { const a = v(t + e), b = v(t + (e + 1) % 3), k = a < b ? a + '_' + b : b + '_' + a; edges.set(k, (edges.get(k) || 0) + 1); }
+  const rim = [new Set(), new Set(), new Set()]; for (const [k, c] of edges) if (c === 1) for (const i of k.split('_').map(Number)) { const x = p.getX(i) / H, y = p.getY(i) / H; if (Math.abs(x) > .15 && y > .1) rim[x < 0 ? 0 : 1].add(i); else if (y > .26 && Math.abs(x) < .09) rim[2].add(i); }
+  const mean = set => { const c = [0, 0, 0]; for (const i of set) { c[0] += p.getX(i) / H; c[1] += p.getY(i) / H; c[2] += p.getZ(i) / H; } return c.map(x => x / (set.size || 1)); };
+  for (const side of [0, 1]) { if (rim[side].size < 6) continue; const c = mean(rim[side]), s = side ? 1 : -1, ax = c[0] - .105 * s, ay = c[1] - .27, l = Math.hypot(ax, ay), ux = ax / l, uy = ay / l;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i) / H, y = p.getY(i) / H; if (x * s < .13) continue; const d = (x - c[0]) * ux + (y - c[1]) * uy, k = rim[side].has(one[i]) ? 1 : d > 0 ? 1 : Math.max(0, 1 + d / .02) * .6; if (k > 0) p.setXY(i, (x - ux * d * k) * H, (y - uy * d * k) * H); } }
+  if (rim[2].size > 6) { const c = mean(rim[2]); for (let i = 0; i < p.count; i++) { const x = p.getX(i) / H, y = p.getY(i) / H, z = p.getZ(i) / H, r = Math.hypot(x - c[0], z - c[2]), f = (1 - ease(.055, .1, r)) * ease(c[1] - .05, c[1] - .01, y); if (f > 0) p.setXYZ(i, (c[0] + (x - c[0]) * (1 - NECK_IN * f)) * H, y * H, (c[2] + (z - c[2]) * (1 - NECK_IN * .8 * f)) * H); } } }
+const NECK_IN = .23;
 export function makeRider(o) {
   const fig = figure(o.cm || 175, clamp(o.kg || 74, 15, 200), o.body), { H, g, real, s: own_ } = fig, board = o.sport === 'board';
   const mats = {}, mat = (c, k) => mats[c + (k || '')] ||= new THREE.MeshLambertMaterial({ color: c, flatShading: !!k }), geos = [];

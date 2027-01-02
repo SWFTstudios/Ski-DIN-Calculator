@@ -15,7 +15,7 @@ export const SLEEVE = .62; // where a T-shirt ends: this far down the upper arm
 
 /* The body at the size the clothes are cut to: H is the height, g the build. `worn` says what is on over it: { top, sleeve: how far down the arm it goes }.
    Wherever something is worn the body draws in a little, so it never shows through a fold. A bare forearm, neck or wrist keeps its true size. */
-const creases = {}, welds = {}, fields = {}; // the shade in the body's folds, worked out once
+const SHARP = 1.6, creases = {}, welds = {}, fields = {}; // the shade in the body's folds, worked out once
 let fine = null;
 /* The figure comes with about five thousand points, too few for a muscle to show as more than a soft swell. Every triangle is cut into four, and each new
    point is set on the curve its two neighbours' skin describes, so limbs stay round. Crowds keep the coarse figure. */
@@ -38,6 +38,12 @@ export function cutBody(H, g, worn = {}, lite) {
   const field = fields[k] ||= (() => { const pull = new Float32Array(n * 4), swell = new Float32Array(n * 4), lift = new Float32Array(n), found = [];
     for (let i = 0; i < n; i++) { const side = P[i * 3] < 0 ? -1 : 1, under = fieldAt(P[i * 3] * scale * side, P[i * 3 + 1] * scale, P[i * 3 + 2] * scale, N[i * 4] / 127 * side, N[i * 4 + 1] / 127, N[i * 4 + 2] / 127, found);
       for (let j = 0; j < 4; j++) { const f = under[j]; pull[i * 4 + j] = f ? f[0] + (side < 0 ? COUNT : 0) : 0; swell[i * 4 + j] = f ? f[1] : 0; if (f) lift[i] += f[1] * (j ? .15 : .42); } }
+    // Sharpened: what stands above its surroundings is lifted more and the grooves between muscles are cut deeper.
+    { const at = new Map(), one = new Uint32Array(n); for (let i = 0; i < n; i++) { const key = P[i * 3] + ',' + P[i * 3 + 1] + ',' + P[i * 3 + 2], j = at.get(key); if (j === undefined) { at.set(key, i); one[i] = i; } else one[i] = j; }
+      let soft = Float32Array.from(lift), sum = new Float32Array(n), cnt = new Float32Array(n);
+      for (let pass = 0; pass < 5; pass++) { sum.fill(0); cnt.fill(0); for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const u = one[I[t + e]], v = one[I[t + (e + 1) % 3]]; sum[u] += soft[v]; cnt[u]++; sum[v] += soft[u]; cnt[v]++; }
+        for (let i = 0; i < n; i++) if (one[i] === i && cnt[i]) sum[i] = (soft[i] + sum[i] / cnt[i]) / 2; for (let i = 0; i < n; i++) soft[i] = cnt[one[i]] ? sum[one[i]] : soft[i]; }
+      for (let i = 0; i < n; i++) lift[i] = Math.max(-.004, lift[i] * 1.15 + (lift[one[i]] - soft[i]) * SHARP); }
     return { pull, swell, lift }; })();
   for (let i = 0; i < n; i++) {
     let x = P[i * 3] * scale; const y = P[i * 3 + 1] * scale, z = P[i * 3 + 2] * scale, side = x < 0 ? -1 : 1; x *= side; wear[i * 3] = F[i * 2] / 6000; wear[i * 3 + 1] = F[i * 2 + 1] / 60000 + (worn.sleeve < 1 && wear[i * 3] > -.5 && wear[i * 3] < 1 ? .06 : 0); // under a tee the base layer's own sleeve stops short of its hem

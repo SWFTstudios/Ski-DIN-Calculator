@@ -47,3 +47,7 @@ is worked out again from its triangles, so the light sees the muscle, and the sh
 `tensed` measures every muscle's length on the bones after each pose; a shorter muscle is thicker and a stretched one thinner (`tone`, 58 numbers), and the body's
 shader moves the skin by that. `anatomyGeo` draws the bones and muscles themselves: a rider made with `anatomy: true` and `base: true` shows them instead of skin.
 The hand-made lumps on arms, legs and trunk are gone. To change the body's shape, move or resize a muscle. Riders in crowds (`lite`) skip the measuring.
+
+### Sharper relief
+
+The lift of the skin over the muscles is sharpened once per figure (`SHARP` in `anatomy.js`): a smoothed copy of the lift is taken away from it, so crests stand higher and the grooves between muscles are cut. `teeFit` in `rider.js` finds the T-shirt's open edges, lays each sleeve hem flat across the arm and draws the collar in (`NECK_IN`).
