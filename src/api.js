@@ -84,7 +84,7 @@ async function login(env, url, body, now) {
   return json({ rid });
 }
 
-async function verify(env, body, now) {
+async function verify(env, body, now, here) {
   const db = env.DB; let row = null;
   if (typeof body.token === 'string') row = await db.prepare('DELETE FROM logins WHERE token_hash = ? AND expires > ? RETURNING email, beta').bind(await sha(body.token), now).first();
   else if (typeof body.rid === 'string' && /^\d{6}$/.test(body.code)) { // five guesses per email sent
@@ -93,11 +93,14 @@ async function verify(env, body, now) {
   }
   if (!row) return fail('expired', 401);
   await db.prepare('INSERT INTO users (id, email, created) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING').bind(random(12), row.email, now).run();
-  const user = await db.prepare('SELECT * FROM users WHERE email = ?').bind(row.email).first(), s = random(32);
-  await db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').bind(await sha(s), user.id, now + SESSION_LIFE).run();
+  const user = await db.prepare('SELECT * FROM users WHERE email = ?').bind(row.email).first();
+  // A payment made this account from a typed address (pay.js). Now its owner is here, so whoever else was let in signs in again, by email.
+  if (user.unproven) await db.batch([db.prepare('DELETE FROM sessions WHERE user_id = ? AND hash != ?').bind(user.id, here || ''), db.prepare('UPDATE users SET unproven = NULL WHERE id = ?').bind(user.id)]);
+  const head = await enter(env, user.id, now);
   if (row.beta) await join(env, user.id, now); // they opened the email, so the address is really theirs
-  return json({ user: await mine(env, user) }, 200, cookie(s, SESSION_LIFE / 1000));
+  return json({ user: await mine(env, user) }, 200, head);
 }
+const enter = async (env, id, now) => { const s = random(32); await env.DB.prepare('INSERT INTO sessions VALUES (?, ?, ?)').bind(await sha(s), id, now + SESSION_LIFE).run(); return cookie(s, SESSION_LIFE / 1000); };
 
 // Who is signed in, or nothing.
 const session = async req => { const raw = (req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-laps=([0-9a-f]{64})(?:;|$)/)?.[1]; return raw && await sha(raw); };
@@ -126,10 +129,10 @@ export async function api(req, env) {
     if (path === 'stars') return /^[0-9a-f]{32}$/.test(body.key) ? review(env, body, await sha(body.key), now) : fail('json');
     if (path === 'report') return report(env, user, body, now, url.origin);
     if (path === 'owner') return user ? claimOwner(env, user, await sha(String(body.code || '').trim())) : fail('signed_out', 401);
-    if (path === 'login') return login(env, url, body, now); if (path === 'verify') return verify(env, body, now);
+    if (path === 'login') return login(env, url, body, now); if (path === 'verify') return verify(env, body, now, hash);
     const l = await db.prepare('SELECT email FROM logins WHERE token_hash = ? AND expires > ?').bind(await sha(String(body.token)), now).first(); return l ? json(l) : fail('expired', 401);
   }
-  if (path.startsWith('pay/')) return (await env.LIMIT.limit({ key: `pay:${req.headers.get('cf-connecting-ip')}` })).success ? pay(req, env, path, user, body, now, url.origin) : fail('slow', 429);
+  if (path.startsWith('pay/')) return (await env.LIMIT.limit({ key: `pay:${req.headers.get('cf-connecting-ip')}` })).success ? pay(req, env, path, user, body, now, url.origin, id => enter(env, id, now)) : fail('slow', 429);
   if (get && (path === 'download' || path.startsWith('download/'))) return download(env, path, user);
   if (get && path === 'me') return json({ user: user ? await mine(env, user) : null, pay: selling(env), ...gameSale(env) ? { sale: gameSale(env) } : {}, ...strangers(env) ? { shared: true } : {} }); // shared: the shared mountain is open (lobby.js)
   if (get && path.startsWith('clip/')) return serve(req, env, path, user);
