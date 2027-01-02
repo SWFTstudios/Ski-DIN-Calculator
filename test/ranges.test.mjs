@@ -22,3 +22,6 @@ test('grass grows off the groomed snow only, never indoors, and comes back the s
   assert.ok(grow(hill(.95)).length < some.length); assert.equal(grow({ ...hill(.5), decor: { indoor: true } }).length, 0); assert.equal(grow({ ...hill(.5), city: {} }).length, 0);
 });
 test('a stronger device gets more grass, the weakest none', () => { assert.equal(STEPS[0].grass[0], 0); for (let i = 1; i < STEPS.length; i++) { assert.ok(STEPS[i].grass[0] >= STEPS[i - 1].grass[0]); assert.ok(STEPS[i].grass[1] > STEPS[i - 1].grass[1]); } });
+test('the top rows of a range hold only a smear of the picture above, so the sky leaves them out', () => { // or it stretches them into stripes overhead
+  const t = fs.readFileSync(at('mountain.js'), 'utf8'), m = t.match(/seen=smoothstep\(\.10,\.20,what\.r\)\*\(1\.-smoothstep\((\.\d+),(\.\d+),u\.y\)\)/); assert.ok(m); assert.ok(+m[1] > .9 && +m[2] < .99); // ten rows of 640 at least
+});
