@@ -10,6 +10,7 @@ import {SPADE} from './dig.js';
 import {SLED} from './sled.js';
 import {strain,letGo,throwSki,yardSale,YARD,POST,HOLD} from './yard.js';
 import {FOOT,leap} from './onfoot.js';
+import {sideOf} from './handling.js';
 import {bodies} from './urban.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 const wrap=a=>a-Math.round(a/(2*pi))*2*pi, follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
@@ -179,6 +180,7 @@ export function notice(p,course,dt,way){
       }
       for(const o of p.others||[])if(o!==p)see(o.s,o.x,.3);
     }
+    if(p.foot&&p.haul&&p.v>.5&&p.grade>.1&&!arm&&p.sway%23<4.2)look=-1.3*sideOf(p.gripB||p.grip||0); // walking back up you look back down the line you just rode, away from what you carry
     p.toGlance=look;p.toGuard=arm*clamp((v-.6)/2);if(arm)p.toSide=side;
   }
   p.glance=follow(p.glance,p.toGlance,5,dt);p.guard=follow(p.guard,p.toGuard,p.toGuard>p.guard?11:4,dt);p.guardSide=follow(p.guardSide,p.toSide,10,dt);

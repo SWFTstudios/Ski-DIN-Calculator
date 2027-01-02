@@ -93,6 +93,43 @@ const DESIGNS = {
       for (const s of spots) for (let k = 0; k < 6; k++) leaf(g, s.x, s.y, k * 1.05 + s.x, s.r * (1.5 + .5 * R()), s.r * .36, greens[Math.floor(R() * 3)]); for (let i = 0; i < 60; i++) { const x = R() * W, y = R() * H; for (let k = 0; k < 5; k++) { g.fillStyle = ['#ffd45a', '#8fe0d0', '#ff9b7c'][i % 3]; g.strokeStyle = '#0b120e'; g.lineWidth = .7; g.beginPath(); g.arc(x + Math.cos(k * 1.26) * W * .013, y + Math.sin(k * 1.26) * W * .013, W * .0095, 0, TAU); g.fill(); g.stroke(); } }
       spots.forEach((s, i) => { g.save(); g.shadowColor = 'rgba(0,0,0,.65)'; g.shadowBlur = s.r * .4; g.fillStyle = '#0b0d0c'; g.beginPath(); g.arc(s.x, s.y, s.r * .72, 0, TAU); g.fill(); g.restore(); flower(g, s.x, s.y, s.r, sets[(i * 7 + 3) % 5], 200 + i); });
     } },
+  // A snowball coming in hot: one big ball with a tail of flame. The underside carries one that fills the whole board, to read from far below.
+  comet: { name: 'Snow comet', ground: '#ece3cf', base: '#a8332b',
+    under(g, W, H, base) { const c = base ? '#a8332b' : '#ece3cf', R = dice(12); g.fillStyle = c; g.fillRect(0, 0, W, H); for (let i = 0; i < 1400; i++) { g.fillStyle = fade(base ? (i % 3 ? '#7d1f1c' : '#c95240') : '#b9a884', .05 + .12 * R()); g.beginPath(); g.ellipse(R() * W, R() * H, 1 + 4 * R(), .5 + R(), R() * 3, 0, TAU); g.fill(); } },
+    over(g, W, H, base) {
+      const ink = '#1a1210', comet = (x, y, r, tall, lean, seed) => {
+        const R = dice(seed), flame = (grow, c, line) => { const n = 7, L = [], up = []; for (let i = 0; i <= n; i++) up.push([(i / n * 2 - 1) * r * (1.02 - grow * .28), tall * (1 - grow * .34) * (.42 + .58 * Math.sin((i + .4) / (n + .8) * Math.PI)) * (i % 2 ? .78 : 1.06 - .2 * R())]);
+          g.save(); g.translate(x, y); g.transform(1, 0, lean, 1, 0, 0); g.beginPath(); g.moveTo(-r * (1.02 - grow * .28), r * .25); for (let i = 0; i <= n; i++) { const [px, py] = up[i], q = i ? up[i - 1] : [px, 0]; if (i) { const m = (q[0] + px) / 2, d = r * (.35 + .25 * R()); g.bezierCurveTo(q[0] + r * .16, -q[1] * .55, m - r * .05, -Math.min(q[1], py) * .42 - d * .2, m, -Math.min(q[1], py) * .36); } g.bezierCurveTo(px - r * .02, -py * .5, px + r * .2 * (i % 2 ? 1 : -1), -py * .74, px + r * .05, -py); }
+          g.bezierCurveTo(r * 1.06, -tall * .2, r * (1.1 - grow * .28), -r * .1, r * (1.02 - grow * .28), r * .25); g.closePath(); g.fillStyle = c; g.fill(); if (line) { g.lineJoin = 'round'; g.lineWidth = r * .06; g.strokeStyle = ink; g.stroke(); } g.restore(); };
+        flame(0, '#e9a11f', true); flame(.5, '#f6cf3f'); flame(1.05, '#fdf0b4');
+        g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = '#f4efe2'; g.fill(); g.save(); g.clip(); const s = g.createRadialGradient(x - r * .3, y - r * .35, r * .2, x, y, r * 1.1); s.addColorStop(0, 'rgba(255,255,255,.9)'); s.addColorStop(.6, 'rgba(210,214,222,0)'); s.addColorStop(1, 'rgba(70,84,120,.62)'); g.fillStyle = s; g.fillRect(x - r, y - r, r * 2, r * 2);
+        halftone(g, x - r, y - r, r * 2, r * 2, r * .085, '#5a6788', (p, q) => clamp(((p - x) * .55 + (q - y) * .8) / r - .18) * .8);
+        for (let i = 0; i < 9; i++) { const a = R() * TAU, d = r * .8 * Math.sqrt(R()), k = r * (.05 + .1 * R()), p = x + Math.cos(a) * d, q = y + Math.sin(a) * d; g.fillStyle = fade('#9aa4bb', .7); g.beginPath(); g.ellipse(p, q, k, k * .8, .4, 0, TAU); g.fill(); g.strokeStyle = fade(ink, .75); g.lineWidth = r * .018; g.beginPath(); g.ellipse(p, q, k, k * .8, .4, 2.6, 5.4); g.stroke(); }
+        g.restore(); g.beginPath(); g.arc(x, y, r, 0, TAU); g.lineWidth = r * .065; g.strokeStyle = ink; g.stroke();
+        for (let i = 0; i < 12; i++) { const a = -.5 + R() * 4.1, d = r * (1.15 + .5 * R()), k = r * (.03 + .06 * R()); g.fillStyle = '#f4efe2'; g.strokeStyle = ink; g.lineWidth = r * .022; g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, k, 0, TAU); g.fill(); g.stroke(); } };
+      if (base) { comet(W * .5, H * .72, W * .4, H * .6, .03, 5); return; }
+      comet(W * .5, H * .2, W * .27, H * .15, .08, 3); comet(W * .5, H * .9, W * .27, H * .15, -.08, 9); const R = dice(4); for (let i = 0; i < 26; i++) { const x = W * R(), y = H * (.26 + .46 * R()), l = H * (.012 + .03 * R()); g.strokeStyle = fade(i % 3 ? '#a8332b' : ink, .9); g.lineCap = 'round'; g.lineWidth = W * (.006 + .01 * R()); g.beginPath(); g.moveTo(x, y); g.lineTo(x + l * .06, y - l); g.stroke(); }
+    } },
+  // Clear water over sand, from deep to shallow, with foam where each wave ends.
+  tide: { name: 'Low tide', ground: '#7fc0b3', base: '#7fc0b3',
+    under(g, W, H, base) { const f = g.createLinearGradient(0, 0, 0, H); for (const [t, c] of base ? [[0, '#a9d8cb'], [1, '#5fa99f']] : [[0, '#c9e2c4'], [.3, '#9fd0c1'], [.7, '#6fb5aa'], [1, '#4f9a95']]) f.addColorStop(t, c); g.fillStyle = f; g.fillRect(0, 0, W, H); },
+    over(g, W, H, base) {
+      const n = base ? 5 : 8, edge = (i, x) => H * (i + .55) / n + W * (.3 * Math.sin(x / W * 3.1 + i * 2.2) + .16 * Math.sin(x / W * 7.3 + i) + .22 * (fbm(x / W * 3 + i * 9, i, 4) - .5));
+      for (let i = 0; i < n; i++) { const X = [...Array(121).keys()].map(k => k / 120 * W); g.save(); path(g, [[0, 0], ...X.map(x => [x, edge(i, x)]), [W, 0]], true); g.restore();
+        for (let k = 0; k < 4; k++) { g.strokeStyle = fade(k ? '#eef6ec' : '#ffffff', [.95, .6, .38, .2][k]); g.lineWidth = W * [.03, .014, .009, .006][k]; g.lineJoin = 'round'; path(g, X.map(x => [x, edge(i, x) - W * (.07 * k + .03 * k * fbm(x / W * 5 + k, i + 3, 3))])); g.stroke(); }
+        const R = dice(20 + i); for (let k = 0; k < 90; k++) { const x = R() * W, y = edge(i, x) + W * .16 * R() * R(); g.fillStyle = fade('#ffffff', .25 + .6 * R()); g.beginPath(); g.arc(x, y, W * (.003 + .011 * R() * R()), 0, TAU); g.fill(); }
+        const s = g.createLinearGradient(0, H * i / n, 0, H * (i + 1) / n); s.addColorStop(0, 'rgba(18,70,84,0)'); s.addColorStop(1, 'rgba(18,70,84,.2)'); path(g, [...X.map(x => [x, edge(i, x) + W * .02]), ...X.slice().reverse().map(x => [x, edge(i, x) + W * .3])], true); g.fillStyle = s; g.fill(); }
+      if (base) { const x = W * .5, y = H * .3; g.fillStyle = '#f0e6a6'; g.beginPath(); g.arc(x, y, W * .27, 0, TAU); g.fill(); halftone(g, x - W * .27, y - W * .27, W * .54, W * .54, W * .022, '#e98e5a', (p, q) => Math.hypot(p - x, q - y) > W * .26 ? 0 : clamp((q - y) / W / .54 + .3)); }
+    } },
+  // Orange thrown across black, the way snow leaves an edge.
+  spray: { name: 'Edge spray', ground: '#14161a', base: '#14161a',
+    under(g, W, H) { g.fillStyle = '#14161a'; g.fillRect(0, 0, W, H); const R = dice(8); for (let i = 0; i < 260; i++) { g.strokeStyle = fade('#3a4048', .08 + .2 * R()); g.lineWidth = .4 + R(); const x = R() * W, y = R() * H; g.beginPath(); g.moveTo(x, y); g.lineTo(x + W * .02 * R(), y + H * .05 * R()); g.stroke(); } },
+    over(g, W, H, base) {
+      const R = dice(base ? 31 : 14), throw_ = (x, y, a, long, wide, c, n) => { for (let i = 0; i < n; i++) { const t = R() ** .8, s = (R() + R() - 1) * (.15 + t * .9), b = a + s * .55, d = long * t, k = wide * (1 - t * .75) * (.12 + .5 * R() * R()), px = x + Math.cos(b) * d, py = y + Math.sin(b) * d; g.save(); g.translate(px, py); g.rotate(b); g.fillStyle = c[Math.floor(R() * c.length)]; g.beginPath(); g.moveTo(-k * (2 + 7 * R()), 0); g.quadraticCurveTo(0, -k * 1.1, k, 0); g.quadraticCurveTo(0, k * 1.1, -k * 2.5, 0); g.fill(); g.restore(); } };
+      const swoop = (y, h, way, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(way > 0 ? 0 : W, y); g.bezierCurveTo(W * .5 - way * W * .2, y - h * .1, W * .5 + way * W * .3, y - h * .45, way > 0 ? W : 0, y - h); g.bezierCurveTo(W * .5 + way * W * .34, y - h * .3, W * .5 - way * W * .1, y + h * .12, way > 0 ? 0 : W, y + h * .13); g.fill(); };
+      const c = ['#ff6036', '#ff6036', '#ff8a4f', '#f0eee0', '#ed2027']; if (base) { swoop(H * .72, H * .42, 1, '#ff6036'); swoop(H * .78, H * .36, 1, '#f0eee0'); swoop(H * .82, H * .3, 1, '#ed2027'); throw_(W * .2, H * .74, -1.12, H * .6, W * .1, c, 520); return; }
+      swoop(H * .3, H * .17, 1, '#ff6036'); swoop(H * .325, H * .14, 1, '#f0eee0'); throw_(W * .1, H * .31, -1.1, H * .26, W * .06, c, 260); swoop(H * .9, H * .13, -1, '#ff6036'); throw_(W * .9, H * .9, -2, H * .2, W * .05, c, 180);
+    } },
   xray: { name: 'X-ray', ground: '#071a2b', base: '#071a2b',
     under(g, W, H) { g.fillStyle = '#071a2b'; g.fillRect(0, 0, W, H); for (let y = 0; y < H; y += 5) for (let x = 0; x < W; x += 5) { const v = fbm(x / 80 + 3, y / 160, 4) * (1 - .75 * Math.abs(x / W * 2 - 1)); g.fillStyle = fade('#2f7fa8', v * .34); g.fillRect(x, y, 5.2, 5.2); } },
     over(g, W, H, base) {
