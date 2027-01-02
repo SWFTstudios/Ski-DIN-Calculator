@@ -13,9 +13,12 @@ export const front=(p,board=p.board)=>board&&!p.foot?(p.goofy?1:-1)*Math.PI/2:0;
 // Which way the head points in the world, before the bend of the piste is added.
 export const facing=p=>p.yaw+front(p)+(p.neck||0);
 
+// Time for a look back up the hill (p.peek is the button): not on steel, and not in the middle of a spin.
+const glancing=(p,air)=>!!p.peek&&!p.foot&&!p.rail&&!p.fix&&!(p.tumble>0)&&!(air&&Math.abs(p.spin)+Math.abs(p.flip||0)>1);
 // What the rider wants to see: down the line on snow, or the next landing in the air.
 function goal(p,h,air){
   if(p.foot)return p.yaw;
+  if(glancing(p,air))return p.turn+Math.PI;
   if(!air)return p.turn+clamp(p.rate*.4,-.45,.45);
   const from=p.startYaw/TAU, guess=(p.turnTo??p.yaw+p.spin*Math.max(0,p.left-.1))/TAU; // once the turn has an end, the eyes go there
   if(!h.air||Math.abs(guess-h.end)>.34)h.end=Math.round(guess*2)/2; // change your mind only when the guess is clearly off
