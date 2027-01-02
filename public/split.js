@@ -31,7 +31,7 @@ export function makeSplit(w){
   function move(q,i,dt){
     const {p,r}=q;
     p.own=true;if(dt)use.input?.(i,dt,p);
-    q.gaze.step(dt,p,q.view==='eye');p.view=q.gaze.a;
+    q.gaze.step(dt,p,q.view==='eye');p.view=q.gaze.a;p.peek=q.gaze.back;
     w.course().at?.(p);w.fit(p,r);const was=p.surface;
     p.steered=true;advance(p,w.course(),dt,r.board,r.o.poles);
     p.twoTap=p.surface==='air'&&p.held?doubleTap(p):'';
@@ -55,12 +55,13 @@ export function makeSplit(w){
     q.air+=((p.surface==='air'?Math.max(0,p.y-course.height(p.s,p.x)):0)-q.air)*(1-Math.exp(-real*5));
     const near=q.view==='eye'?.05:.15;let fov;
     if(cam.aspect!==aspect||cam.near!==near){cam.aspect=aspect;cam.near=near;cam.updateProjectionMatrix();}
-    if(q.view==='eye'){firstPerson(cam,r,p,course,q.gaze,q.mem,real,steady,much);fov=(tall?96:80)+Math.min(1,p.v/24)*6;}
+    const seen=q.gaze.seen(q.view==='eye',p.foot), cut=q.snap||q.was!==undefined&&q.was!==q.gaze.back;q.was=q.gaze.back; // looking back is a cut, not a swing
+    if(q.view==='eye'){firstPerson(cam,r,p,course,seen,q.mem,real,steady,much);fov=(tall?96:80)+Math.min(1,p.v/24)*6;}
     else{
-      if(q.snap){q.trail.reset();q.hand.reset();}q.trail.step(real,p,x);q.t+=real;
-      const held=carried(much), c=chase(q.view,p,course,w.mountain().ground,x,q.air,q.gaze,tall,steady||held.steady,q.trail);
+      if(q.snap)q.trail.reset();if(cut)q.hand.reset();q.trail.step(real,p,x);q.t+=real;
+      const held=carried(much), c=chase(q.view,p,course,w.mountain().ground,x,q.air,seen,tall,steady||held.steady,q.trail);
       to.set(...c.eye);aimed.set(...c.at);fov=c.fov;
-      const k=q.snap?1:1-Math.exp(-real*c.k);q.hand.lift(cam);
+      const k=cut?1:1-Math.exp(-real*c.k);q.hand.lift(cam);
       cam.position.lerp(to,k);q.look.lerp(aimed,k);cam.lookAt(q.look);
       const bank=(p.rail?p.tip*.026:p.edge*.047)*(q.view==='near'?1:q.view==='mid'?.65:.3);
       q.roll+=(bank-q.roll)*(1-Math.exp(-real*6));if(!steady)cam.rotateZ(q.roll+p.ripple*.12*held.hand);
@@ -133,8 +134,9 @@ export function makeSplit(w){
         release(){if(ok())release(p(),w.course());},
         look(x,y){const q=seats[i];if(q){const k=q.pace||1;q.gaze.x=x*k;q.gaze.y=y*k*(q.flip?-1:1);}},
         turn(dx,dy,held){const q=seats[i];if(q){q.gaze.drag=!!held;if(dx||dy)q.gaze.swipe(dx,q.flip?-dy:dy,q.view==='eye',q.p.foot,2.2*(q.pace||1));}},
+        back(on){const q=seats[i];if(q)q.gaze.back=!!ok()&&(on==='flip'?!q.gaze.back:!!on);},
         centre(){const q=seats[i];if(q)q.gaze.home=true;},
-        cancel(){const q=seats[i];if(q){neutral(q.p);q.gaze.x=q.gaze.y=0;}}
+        cancel(){const q=seats[i];if(q){neutral(q.p);q.gaze.x=q.gaze.y=0;q.gaze.back=false;}}
       };
     },
     /* One picture: everyone moves once, then the scene is drawn once for each pane. `dt` is 0 while the ride waits. */
