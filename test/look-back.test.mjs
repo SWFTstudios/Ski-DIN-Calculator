@@ -31,3 +31,10 @@ test('every keyboard layout has a key for it, and nothing else uses that key',()
   for(const id in SETUPS.KEYLAYOUTS){const {map}=SETUPS.forKeys({layout:id}), k=map.back[0];assert.ok(k,id);assert.deepEqual(Object.keys(map).filter(a=>map[a].includes(k)),['back'],id);}
   for(const id of ['standard','feet','southpaw','buttons']){const {map}=SETUPS.PADLAYOUTS[id], b=map.back[0];assert.deepEqual(Object.keys(map).filter(a=>map[a].includes(b)),['back'],id);}
 });
+test('the game still has every link of it, after merges with other work',async()=>{
+  const {readFile}=await import('node:fs/promises'), src=async f=>String(await readFile(new URL('../public/'+f,import.meta.url)));
+  const world=await src('world.js'), split=await src('split.js'), hub=await src('hub.js'), party=await src('party.js'), replay=await src('replay.js');
+  assert.match(world,/\n\s+back\(on\) \{ wantBack/,'the world takes the ask');assert.match(world,/lookBack\(dt\)/,'and looks every frame');assert.match(world,/keepStill\(\)/,'a still finger asks');assert.match(world,/letGo\(\); finger = px = null/,'lifting it ends it');
+  assert.match(split,/\n\s+back\(on\)\{/,'each split screen seat has it');assert.match(split,/p\.peek=q\.gaze\.back/);
+  assert.match(hub,/W\.back\('flip'\)/);assert.match(hub,/back:on=>W\?\.back\(/,'a phone as controller');assert.match(party,/q\.act\.back\(/);assert.match(replay,/'peek'/);
+});
