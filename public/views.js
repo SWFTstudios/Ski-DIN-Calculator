@@ -227,6 +227,31 @@ const V=(...a)=>new T.Vector3(...a), X=V(1,0,0), Y=V(0,1,0), Z=V(0,0,1), axis=V(
 const ROOM=.125; // how far the eyes stay from your own legs: the corners of a wide picture start 10 cm out
 export const eyes=()=>({glance:null,tails:null,down:0,air:false,t:0,hit:null});
 const GLIMPSE=.4; // on steep ground you watch the next two turns, not the far end, so the ski tips and the pole plants are in the picture
+/* Your own shoulder, chest and arms belong at the bottom edge of what you see. Two eyes high on a neck look over them, and a head moves the moment
+   something is in the way. So whatever part of the jacket is close to the eyes and above LOW gets looked over: first the head comes up, then an arm
+   right across the face is passed, and what is left the eyes do, by looking higher. Gloves and skis out in front are further off, and stay as they are. */
+const LOW=.56, NEAR=.4;            // 32° below the middle of the picture; how near an arm has to be to get in the way, in metres
+const PARTS=[]; // [from, which, to, which, how far along, half as thick (times height), part of the trunk]
+PARTS.push(['shoulders',0,'shoulders',1,.5,.09,1]);
+for(const i of [0,1])PARTS.push(['shoulders',i,'shoulders',i,0,.07,1],['shoulders',i,'elbows',i,.33,.065,0],['shoulders',i,'elbows',i,.67,.065,0],['elbows',i,'elbows',i,0,.062,0],['elbows',i,'hands',i,.4,.052,0],['hands',i,'hands',i,0,.05,0],['shoulders',i,'hips',i,.3,.085,1],['shoulders',i,'hips',i,.65,.085,1],['hips',i,'hips',i,0,.09,1]);
+const part=new T.Vector3(), along=new T.Vector3(), high=new T.Vector3(), ahead_=new T.Vector3(), view_=new T.Matrix4();
+function unblock(cam,r,mem,dt){
+  const j=r.joints(), H=r.H, hw=Math.atan(Math.tan(cam.fov*Math.PI/360)*cam.aspect), slope=Math.tan(LOW), {smoothstep}=T.MathUtils;
+  cam.updateMatrixWorld();view_.copy(cam.matrixWorld).invert().multiply(r.body.matrixWorld);
+  const seen=PARTS.map(([a,i,b,k,t,thick,trunk])=>{part.copy(j[a][i]).lerp(along.copy(j[b][k]),t).applyMatrix4(view_);return {x:part.x,y:part.y,f:-part.z,thick:thick*H,trunk};});
+  // How much a part counts: nothing beside or behind you, nothing once it is an arm's length away.
+  const counts=(o,up,on)=>{const f=o.f-on, y=o.y-up, d=Math.hypot(o.x,y,f), wide=Math.asin(Math.min(1,o.thick/Math.max(d,1e-3)));
+    return smoothstep(f,-.02,.1)*(1-smoothstep(Math.abs(Math.atan2(o.x,Math.max(f,.01)))-wide,hw*.8,hw*1.1))*(o.trunk?1:1-smoothstep(d,NEAR*.24*H+.17,NEAR*.24*H+.4));};
+  let up=0;for(const o of seen)up=Math.max(up,(o.y+o.thick+slope*Math.max(0,o.f))*counts(o,0,0));
+  up=Math.min(up,.13*H);
+  const over=(o,on)=>(o.y-up+o.thick+slope*Math.max(0,o.f-on))*counts(o,up,on);
+  let on=0;for(const o of seen)if(!o.trunk){const d=Math.hypot(o.x,o.y-up,o.f)-o.thick;on=Math.max(on,(o.f+o.thick+.09)*Math.max(smoothstep(over(o,0),.1,.25)*(1-smoothstep(o.f,.24,.36)),1-smoothstep(d,.05,.13)));}
+  let tip=0;for(const o of seen){const f=o.f-on, d=Math.hypot(o.y-up,f);tip=Math.max(tip,(Math.atan2(o.y-up,Math.max(f,.02))+Math.asin(Math.min(1,o.thick/Math.max(d,1e-3)))+LOW)*counts(o,up,on));}
+  tip=Math.min(tip,.75);
+  mem.up=ease(mem.up??up,up,12,dt);mem.on=ease(mem.on??on,on,on>(mem.on||0)?30:9,dt);mem.tip=ease(mem.tip??tip,tip,10,dt);
+  cam.position.addScaledVector(high.set(0,1,0).applyQuaternion(cam.quaternion),mem.up).addScaledVector(ahead_.set(0,0,-1).applyQuaternion(cam.quaternion),mem.on);
+  cam.rotateX(mem.tip);
+}
 export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?0:1){
   dt=Math.max(0,dt);
   const air=p.surface==='air'&&!p.slip, bend=course.turned(p.s);
@@ -268,6 +293,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
     lift=clamp(lift,0,T.MathUtils.lerp(.12,.07,behind)*r.H);mem.lift=ease(mem.lift??lift,lift,10,dt);cam.position.addScaledVector(to.set(0,1,0).applyQuaternion(eye),mem.lift);cam.rotateX(-.6*mem.lift*behind);}
   // In deep snow you peer over your own chest at your tips.
   mem.peer=ease(mem.peer??0,p.foot||up?0:inDeep(p),4,dt);if(mem.peer>.001)cam.position.addScaledVector(to.set(0,0,-1).applyQuaternion(eye).setY(0).normalize(),(r.board?.15:.11)*r.H*mem.peer);
+  if(!(p.tumble>0||p.seat>0))unblock(cam,r,mem,dt);
   r.clear(cam.position,ROOM);
   r.inside(true); // Keep the same mask through switch, including during replay cuts.
   // Going down, the world tips with you, about half of what it really does so nobody feels sick, and your eyes stay out of the snow.
