@@ -17,8 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { on: macos-15, app: mac, run: dist/mac*/STEEZ.app/Contents/MacOS/STEEZ, file: STEEZ-mac.dmg }
-          - { on: windows-latest, app: windows, run: dist/win-unpacked/STEEZ.exe, file: STEEZ-windows.exe }
+          - { on: macos-15, app: mac, run: 'dist/mac*/SWFT\ SNOW.app/Contents/MacOS/SWFT\ SNOW', file: STEEZ-mac.dmg }
+          - { on: windows-latest, app: windows, run: 'dist/win-unpacked/SWFT\ SNOW.exe', file: STEEZ-windows.exe }
     runs-on: ${{ matrix.on }}
     timeout-minutes: 40
     defaults: { run: { shell: bash, working-directory: app/desktop } }
