@@ -24,9 +24,9 @@ export function makeCrowdView({scene,cam,build,ready=()=>true,most=20}){
   const where=(p,course)=>spot.set(course.centre(p.s)+p.x,p.y,p.s);
   const lookOf=b=>{let l=looks.get(b);if(!l)looks.set(b,l={cm:b.cm,sport:b.sport,skin:b.skin||'#d9a98a',jacket:b.jacket,pants:b.pants,helmet:b.helmet||null,hat:b.hat||b.jacket,lens:'#2c2f36',deck:b.deck||'#33383d',poles:b.sport!=='board'});l.bib=b.bib||null;return l;};
   function figure(b,course){
-    const p=b.p, board=b.sport==='board', down=Math.max(p.seat||0,p.tumble>0?.9:0), side=b.goofy?-1:1;course.at?.(p);where(p,course);
-    at.on=!p.foot;at.x=spot.x;at.y=spot.y;at.z=spot.z;at.yaw=course.turned(p.s)+p.yaw+(board?side*Math.PI/2:0);at.pitch=board?side*-p.edge*.6:(p.surface==='air'?0:-Math.atan(p.grade)*.5)+(p.pitch||0);at.roll=board?0:-p.edge*.6;
-    how.crouch=p.surface==='air'?.6:p.crouch||0;how.down=down;how.across=board?-side:0;how.way=(b.cm||175)%7/7;pose.fill(0);POSES.ride(pose,p.time||0,how);people.put(lookOf(b),at,pose);
+    const p=b.p, sled=p.sled>0, board=b.sport==='board'&&!sled, down=Math.max(p.seat||0,p.tumble>0?.9:0), side=b.goofy?-1:1;course.at?.(p);where(p,course);
+    at.on=!p.foot;at.x=spot.x;at.y=spot.y+(sled?.38:0);at.z=spot.z;at.yaw=course.turned(p.s)+p.yaw+(board?side*Math.PI/2:0);at.pitch=board?side*-p.edge*.6:(p.surface==='air'?0:-Math.atan(p.grade)*.5)+(p.pitch||0);at.roll=board?0:-p.edge*.6;
+    how.crouch=sled?.75:p.surface==='air'?.6:p.crouch||0;how.down=down;how.across=board?-side:0;how.way=(b.cm||175)%7/7;pose.fill(0);POSES.ride(pose,p.time||0,how);people.put(lookOf(b),at,pose);
   }
   let previous=[];
   const off=b=>{if(b.r)b.r.root.visible=false;};
