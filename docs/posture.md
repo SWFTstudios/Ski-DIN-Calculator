@@ -29,3 +29,11 @@ The riding numbers are our choice, by eye. The recordings have no skiers in them
 The drawn body (`cutBody` in anatomy.js) is checked against the 2012 US Army body survey, men and women together, as parts of body height: waist breadth 16.5 in a hundred
 (the figure had 14.5), chest depth about 14, forearm 5.3 at its thickest (had 4.5). Hips, thighs, calves, upper arms and the distance between the shoulder joints already matched.
 The changes are made on the cutting body, before the sliders, so every build keeps them.
+
+## Muscle
+
+The figure is MakeHuman's with most of its muscle shape (`tools/body/human.mjs`, 85 parts in a hundred of "max muscle"). On top of that `cutBody` lifts the skin where each
+muscle lies (`lobe` round the arm, `bulge` round the leg): shoulder cap, biceps, triceps, the two bellies of the forearm, the point of the elbow, front and back of the thigh,
+kneecap and calf. Elbows and knees share their skin between the two bones over a hand's width, so they bend round.
+The `flex` attribute marks biceps, the back of the thigh and the calf. The body's shader reads how far each elbow and knee is bent from its two bones and swells those
+muscles, at no cost per frame outside the graphics card. Snug cloth (the base layer) is shaded by the same folds as skin, so the shape shows through.
