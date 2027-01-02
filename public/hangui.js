@@ -12,10 +12,10 @@ export function makeHangUI({world,online,about,lift,rest,shop,shelf,clear,card,p
   function pick(i){const t=talk();if(!t||i<0||i>=t.answers.length)return;at=0;if(lines==='gestures'){H().gesture(GESTURES[i][1]);lines=false;}else if(lines){if(online.line(i))Object.assign(world().stats(),{msg:`You: “${LINES[i]}”`,ttl:2});lines=false;}else H().answer(i);draw();}
   // Your cash and energy, while you are on foot at the base.
   let had='';
-  function money(p){const on=!!(p?.foot&&H()?.there), t=on?`${WALLET.owes()?`You owe $${WALLET.owes()}`:`$${WALLET.cash()}`} · Energy ${Math.round(WALLET.energy())}`:'';if(t===had)return;had=t;purse.hidden=!on;purse.textContent=t;}
+  function money(p){const on=!!(p?.foot&&!(p.sled>0)&&H()?.there), t=on?`${WALLET.owes()?`You owe $${WALLET.owes()}`:`$${WALLET.cash()}`} · Energy ${Math.round(WALLET.energy())}`:'';if(t===had)return;had=t;purse.hidden=!on;purse.textContent=t;}
   /* Everything in reach: what other things in the world offer (reach.js) and what the base has, the most useful first. */
   const free=p=>!!p?.foot&&!p.fix&&!p.tumble&&!p.seated&&!p.crawling;
-  function look(p){const w=world();return offers=!free(p)||talk()?[]:sorted([...w.doable?.list(p)||[],...H()?.on?H().offers():[]]);}
+  function look(p){const w=world();return offers=!free(p)||talk()?[]:sorted([...w.doable?.list(p)||[],...H()?.on&&!(p.sled>0)?H().offers():[]]);}
   function draw(){
     const p=world()?.stats();money(p);if(lines===true&&!online.company)lines=false;const t=talk(), key=t?JSON.stringify([t.name,t.level,t.you,t.line,t.answers,t.tags,t.over,t.note,t.heart,t.pic,t.needs?.of.map(n=>Math.round(n.v*20)),t.needs?.want?.k,at]):'';if(key===drawn)return;const was=!!drawn;drawn=key;
     card.hidden=!t;card.classList.toggle('small',!!t?.over);document.body.classList.toggle('duo',!!t?.over);document.body.classList.toggle('chatting',!!t);document.body.classList.toggle('shopping',!!t&&!!(H()?.goods?.open||H()?.teller));if(!!t!==was&&p){clear();hush=performance.now();}if(!t)return;
