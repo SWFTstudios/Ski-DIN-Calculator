@@ -115,7 +115,7 @@ export function handle(p,course,dt,way,size,H=1.75){
     if(!p.strolls){p.strolls=1;p.idleAt=3+3*roll(p);p.idlePick=null;}
     if((p.idleAt-=dt)<0){const n=pickOf(p,'w');if(n){p.idle=n;p.idleT=1e-4;}else p.idleAt=3;}
   }
-  else if(!still||talk){p.idleAt=2.5+2*roll(p);p.idlePick=null;p.strolls=0;}
+  else if(!still||talk||p.iced>.2){p.idleAt=2.5+2*roll(p);p.idlePick=null;p.strolls=0;}
   else if((p.strolls&&(p.strolls=0,p.idleAt=Math.max(p.idleAt,2)),!(p.puff>.45))&&p.gripT>=1&&(p.idleAt-=dt)<0&&!p.idlePick){
     const free=freeHand(p), at=roll(p);
     if(free===2&&!p.pockets&&at<.12)p.idlePick='pocket',p.pocketFor=6+6*roll(p,1);else{const n=pickOf(p,'s');if(n){p.idle=n;p.idleT=1e-4;}else p.idleAt=3;}

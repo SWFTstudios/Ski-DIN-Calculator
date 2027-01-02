@@ -226,7 +226,7 @@ export function habitOnSnow(p,pose,all,w,board,kept,dt){
 }
 
 /* ---------- when ---------- */
-export const HABIT={idle:0,idleT:0,habitAt:0,eyed:0};
+export const HABIT={idle:0,idleT:0,habitAt:0,eyed:0,iced:0};
 /* Called every step on the snow. Nothing starts while you ask for something, and it stops the moment you do. `next(s, x)` is how many seconds off the next jump is. */
 export function habits(p,all,dt,next,poles){
   const m=p.habitual||={lately:[],long:false,was:'',air:0,after:null,wait:0,look:0}, air=p.surface==='air';
@@ -237,7 +237,7 @@ export function habits(p,all,dt,next,poles){
   else if(air)m.air=p.airTime;
   else if(m.was==='air'&&m.air>.75&&m.after?.why!=='m'&&chance(p,5)<.35+.3*m.air)m.after={why:'l',in:.75,for:3.2};
   if(!air)m.air=0;m.was=p.surface;
-  const pushing=p.gas>.06&&p.v<7, free=p.surface==='snow'&&!p.rail&&!p.tumble&&!p.fix&&!p.held&&!p.low&&!p.windup&&!(p.down>.02)&&!(p.wallHold>.02)&&!(p.stum>.05)&&!p.pumpT&&!p.pipe&&!pushing&&!(p.wade>.02)
+  const pushing=p.gas>.06&&p.v<7, free=!(p.iced>.2)&&p.surface==='snow'&&!p.rail&&!p.tumble&&!p.fix&&!p.held&&!p.low&&!p.windup&&!(p.down>.02)&&!(p.wallHold>.02)&&!(p.stum>.05)&&!p.pumpT&&!p.pipe&&!pushing&&!(p.wade>.02)
     &&Math.abs(p.press||0)<.08&&Math.abs(p.slash||0)<.12&&Math.abs(p.plow||0)<.12&&Math.abs(p.edge||0)<.3&&Math.abs(p.move||0)<.45&&!(p.gas<-.1&&p.v>.5)&&!(p.gas>.35&&p.v>6)&&!(p.crouch>.3)&&!(p.absorb>.25)&&(p.lipIn===null||p.lipIn>1.25)&&!(p.sink>.12);
   if(p.idle){
     const h=all[Math.abs(p.idle)]?.habit;if(!free||!h||p.v>.6&&!/[rdlm]/.test(h.when)){p.idle=p.idleT=0;p.habitAt=2.5+3*chance(p);return;}
