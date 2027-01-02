@@ -21,3 +21,11 @@ Rider options: `style` (the cut), `hair` (color), `wisps` (two strands in front 
 ## The neck
 
 On a bare face or a beard nothing lies round the neck: the face mesh brings its own skin down to the collar of the base layer, and `skinOf` in `face.js` cuts it off in one clean line there. `nape` says how much each point stays with the shoulders (1 at the collar, 0 under the jaw). The shader bends the rest with the head, and lets go on the side the head tips towards. `nape` in `anatomy.js` is the same rule for the body underneath, so change both together. The body's own neck above the collar isn't drawn then. With a tube, skull mask or bandana the cloth ring in `makeHead` covers the neck as before.
+
+## Folds of skin and strands of hair
+
+`hollows()` in stuff.js says, for every point of a shape, how far it lies under the surface round it. The face (`cave` in face.js) and the body (anatomy.js) use it to put shade
+in every fold: nostrils, eye corners, under the lip, collar bones. It is worked out once per head shape and once for the body.
+
+Long hair gets its strands in the shared gear shader. `lock()` in hair.js tells each point how far round the lock it is, and `join()` in kit.js puts that number after the point of the
+`stuff` number (always under .5, so the material stays the same). Anything else made of hair has no such number and stays plain.
