@@ -4,6 +4,19 @@
 // The game used to live at this address. Old invites, sign-in emails, profiles and home screen icons still point here, so pass them on.
 (function(){function on(){if(/^#(signin=|join-|u-|t-|pov-)|^#(ride|tricks|me|replay|gear|setup|wardrobe|colors)$/i.test(location.hash)||/[?&]park=/.test(location.search)||navigator.standalone||matchMedia('(display-mode: standalone)').matches)location.replace('/play'+location.search+location.hash);}on();addEventListener('hashchange',on);})();
 </script>
+<script>
+// Google Analytics counts everyone on this page, without asking; the game itself asks first (docs/stats.md). No ads, and off for anyone who said no or whose browser asks not to be tracked.
+window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
+try{window['ga-disable-G-PT6RJ1W8XK']=location.hostname.startsWith('pr-')||navigator.globalPrivacyControl===true||(JSON.parse(localStorage.getItem('steez-stats'))||{}).ok===false;}catch(e){}
+gtag('set',{cookie_expires:15552000,allow_google_signals:false,allow_ad_personalization_signals:false});
+gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'granted'});
+</script>
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-W944ZQVZ"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SWFT SNOW | Free 3D Ski &amp; Snowboard Simulator</title>
 <link rel="canonical" href="https://snow.swftstudios.com/">
