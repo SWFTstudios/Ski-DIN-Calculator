@@ -11,6 +11,9 @@ test('an outfit without KIOSK is left exactly as it was', () => { const k = W.ki
 test('the shop list is checked before it is used', async () => {
   assert.deepEqual(tidy({ items: [{ id: 'ess-tee', status: 'available', title: '<b>' }, { id: 'x"y', status: 'soon' }, null, { id: 'cap-kmark', status: 'soon' }] }), { 'ess-tee': true, 'cap-kmark': false }); assert.equal(tidy({}), null);
   const real = globalThis.fetch, get = async f => { globalThis.fetch = f; try { return await (await line(new Request('https://x/api/kiosk'))).json(); } finally { globalThis.fetch = real; } };
-  assert.deepEqual(await get(async () => { throw Error('down'); }), { sale: null }); assert.deepEqual(await get(async () => new Response('<html>')), { sale: null }); assert.deepEqual(await get(async () => Response.json({ items: [{ id: 'ess-tee', status: 'available' }] })), { sale: { 'ess-tee': true } });
+  assert.deepEqual(await get(async () => { throw Error('down'); }), { open: null, sale: null }); assert.deepEqual(await get(async () => new Response('<html>')), { open: null, sale: null }); assert.deepEqual(await get(async () => Response.json({ items: [{ id: 'ess-tee', status: 'available' }] })), { open: true, sale: { 'ess-tee': true } });
+  // A shop that can't take money yet says so, and a color can be out later than its piece.
+  assert.deepEqual(await get(async u => /cart/.test(u) ? new Response('{}', { status: 503 }) : Response.json({ items: [{ id: 'ess-tee', status: 'available' }] })), { open: false, sale: { 'ess-tee': true } });
+  assert.deepEqual(KIOSK.items['ess-tee'].ways.map(w => !!w.soon), [false, false, true, true]);
 });
 test('the way to the shop is marked, opens apart from the game and sends nothing about the player', () => { const hub = fs.readFileSync(new URL('../public/hub.js', import.meta.url), 'utf8'), a = hub.match(/<a class="btn" target="_blank" rel="noopener" href="\$\{KIOSK\.shop\}[^"]*">[^<]*/)[0]; assert.match(a, /KIOSK shop/); assert.ok(!/S\.|name|age/.test(a.match(/href="([^"]*)"/)[1].replace('KIOSK.shop', ''))); });
