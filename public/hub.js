@@ -667,13 +667,13 @@ function hud(p){
   const rep=p.review;
   put('repReadout',rep&&p.reviewTime>0&&!air&&!rail?
     (rep.miss?'Miss · ':'')+(rep.center===null?'':rep.center+'% centered · ')+rep.error+'° off · '+rep.hit.toFixed(1)+' m/s impact':'');
-  if(byKeys())drawHints(air?p.airTime>.4&&p.left<.6&&!p.plain&&!p.pipe&&!p.approach&&Math.abs(p.flip)<3?'land':'air':rail?'rail':sled?'sled':p.foot?'foot':p.v<1&&!p.done?'stopped':p.way?p.way<0?'tail':'nose':'snow');
-  const directions=air?['Front','Back']:sled?['Gas','Brake']:p.foot?['','']:p.low||rail?['Nose','Tail']:['Push','Brake'];
+  if(byKeys())drawHints(air?p.airTime>.4&&p.left<.6&&!p.plain&&!p.pipe&&!p.approach&&Math.abs(p.flip)<3?'land':'air':rail?'rail':sled?p.sledV<.3?'sledBack':'sled':p.foot?'foot':p.v<1&&!p.done?'stopped':p.way?p.way<0?'tail':'nose':'snow');
+  const directions=air?['Front','Back']:sled?['Gas',p.sledV<.3?'Reverse':'Brake']:p.foot?['','']:p.low||rail?['Nose','Tail']:['Push','Brake'];
   for(let i=0;i<2;i++)if(arrows[i].textContent!==directions[i])arrows[i].textContent=directions[i];
   view.classList.toggle('walking',!!p.foot&&!sled);drawKit(p);drawTurn(p);SPOT.draw();
   put('steerLabel',sled?'Steer':p.foot?'Walk':air?'Spin':p.combo?'Butter':p.low&&p.v>1.2?'Press':rail?'Balance':loaded?'Pivot':'Steer');
   put('popLabel',p.foot?'Look':air?(p.held&&p.grip?'':'Grab'):p.padPressure?(p.padPressure>0?'Nose':'Tail'):p.low?'Load':'Pop');
-  put('leftHint',sled?'Gas ↑ · Brake ↓ · Steer ↔\uFE0E':p.foot?'Walk':air?'Spin ↔ Flip ↕\uFE0E':p.combo?'Turn to butter':p.low&&p.v>1.2?'↑ Nose · ↓ Tail\uFE0E':rail?Math.abs(p.tip)>.4||!p.board&&p.rail?.w>=.3&&Math.abs(Math.sin(p.yaw))>.8?'Keep the dot centred':'↑ Nose · ↓ Tail\uFE0E':p.gas>.35?'Tuck':STOPS[p.stopping]?stopName(p):'Carve ↔\uFE0E');
+  put('leftHint',sled?`Gas ↑ · ${p.sledV<.3?'Reverse':'Brake'} ↓ · Steer ↔\uFE0E`:p.foot?'Walk':air?'Spin ↔ Flip ↕\uFE0E':p.combo?'Turn to butter':p.low&&p.v>1.2?'↑ Nose · ↓ Tail\uFE0E':rail?Math.abs(p.tip)>.4||!p.board&&p.rail?.w>=.3&&Math.abs(Math.sin(p.yaw))>.8?'Keep the dot centred':'↑ Nose · ↓ Tail\uFE0E':p.gas>.35?'Tuck':STOPS[p.stopping]?stopName(p):'Carve ↔\uFE0E');
   put('rightHint',p.foot?'Look around':air?(p.bone>.3?'Ease off to bring it back':p.twoTap?'2 taps: '+p.twoTap:p.grip?'Hold it out to tweak':'Push to grab'):p.low?'Lift to pop':p.padPressure?'In to pop':'Tap pop · Hold low');
   view.classList.toggle('air',air);view.classList.toggle('feet',!SCHOOL.busy&&!PARTY.on&&!!(padOn?pad()?.setup:keySet)?.feet&&!p.held);view.classList.toggle('rail',rail);view.classList.toggle('now',now&&!air&&!paused);
   // A press on snow has its own balance: right is too far over the end, left is sinking back down.
@@ -1087,7 +1087,7 @@ const MENU={
   map:{title:'Map',show:()=>!SCHOOL.busy&&!!PICK&&!!mini?.now,note:()=>GOAL&&GOAL.hill===mini.now?.id?GOAL.name:'',html:()=>PICK.big(),wire:el=>PICK.wireBig(el,()=>$('menuBack').click())},
   mountain:{title:'Where to ride',show:()=>!SCHOOL.busy,note:()=>W?.runs()[W.currentRun()]||'',html:()=>PICK&&W?PICK.html():'<p data-wait>The mountains are still loading.</p>',wire:el=>{if(PICK&&W)PICK.wire(el);else pickWait=()=>{if(el.querySelector('[data-wait]')){el.innerHTML=PICK.html();PICK.wire(el);}};}},
   hill:{title:'On the hill',show:()=>!SCHOOL.busy,
-    html:()=>`${W&&!PARTY.on?choice('mini','Small map while you ride',{map:'Map only',signs:'Map and trail signs',off:'Off'},miniNow())+'<small>Friends show with their first letter, your crew as amber dots.</small>':''}
+    html:()=>`${W&&!PARTY.on?choice('mini','Small map while you ride',{map:'Map only',signs:'Map and trail signs',off:'Off'},miniNow())+'<small>Friends show with their first letter, your crew as amber dots. The orange badge is your snowmobile.</small>':''}
       ${PARTY.on?'':choice('crowd','Other riders on the hill',{real:'Like real life',busy:'Busy',few:'A few',off:'Nobody'},S.crowd||'real')+'<small>Like real life follows how many people each resort really sees: more on easy trails and near the base, hardly anyone far from the lifts. In a group, friends see the same ones. They stay away while a ghost is showing. Nobody keeps your friends’ riders away too.</small>'}
       ${PARTY.on?'':choice('marks','Markers on jumps, rails and trees',{1:'On',0:'Off'},+(S.marks!==false))}
       ${PARTY.on?'':choice('arrive','Arrive by lift or helicopter',{full:'The whole way',short:'Just the end',off:'Off'},S.arrive||'full')+'<small>Lifts on the real mountains, a helicopter in the backcountry. Any press skips it, and a place you have been to plays only the end.</small>'}

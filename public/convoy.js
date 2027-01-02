@@ -1,7 +1,8 @@
 /* Your crew around you (crowd.js has everything else about them): each keeps to one side, ahead, beside or behind, and none of them cuts across in front of you.
    Call a snowmobile and they all get one too. They ride those on their own, with the same machine and the same rules as yours (sled.js). Nothing here touches
    you or the camera. docs/story-crew.md */
-import {SLED,ON,OFF,turning} from './sled.js';
+import {SLED,ON,OFF,turning,drive,canPark} from './sled.js';
+import {send} from './sledcall.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), wrap=a=>a-2*pi*Math.round(a/(2*pi));
 /* Where each of them likes to ride: `gap` metres ahead of you and `lane` metres to your left, on skis or a board, and then on snowmobiles. */
 export const PLACES=[{gap:7,lane:5,sled:{gap:12,lane:9}},{gap:-3,lane:-5,sled:{gap:-2,lane:-8}},{gap:15,lane:-6.5,sled:{gap:24,lane:-10}},{gap:-12,lane:6,sled:{gap:-14,lane:6}}];
@@ -49,26 +50,32 @@ export const theirs=(b,f)=>b.u<BEHIND-1||b.wing*(f.x-b.lead.p.x+b.sway)>keep(b);
 /* ---------- on snowmobiles ---------- */
 const near=(a,o)=>Math.hypot(a.s-o.s,a.x-o.x);
 // They keep theirs while you stand next to yours, and until you click in again.
-const wanted=(b,course)=>{const q=b.lead.p;return !!course.open&&(on(q)||b.p.sled>0&&(q.tumble>0||q.foot&&(q.sledS||q.sledX)&&Math.hypot(q.sledS-q.s,q.sledX-q.x)<40));};
+const wanted=(b,course)=>{const q=b.lead.p;return !!course.open&&(on(q)||q.sledCall||b.p.sled>0&&(q.tumble>0||q.foot&&(q.sledS||q.sledX)&&Math.hypot(q.sledS-q.s,q.sledX-q.x)<40));};
 export const aboard=p=>{Object.assign(p,SLED,{sled:1,foot:true,surface:'foot',kit:null,pep:1.3,seated:false,seat:0,vy:0,rate:0,edge:0,brake:0,press:0,slash:0,crouch:0,low:false});return p;};
 // Ready to ride as they turn up behind you.
-export function turnUp(b,course){if(!wanted(b,course)||!on(b.lead.p))return;const v=b.p.v;aboard(b.p).sledV=v;b.plan_=0;b.stuck=b.back=0;}
+export function turnUp(b,course){b.comes?.stop();b.comes=null;if(!wanted(b,course)||!on(b.lead.p))return;const v=b.p.v;aboard(b.p).sledV=v;b.plan_=0;b.stuck=b.back=0;}
 // Onto the next mountain's map with you (across() in wilds.js): the same snow, speed and direction, in its numbers.
 export function carryOver(b,k,course){
   const p=b.p, m=b.step_;k.move(p);if(p.sledS||p.sledX){[p.sledS,p.sledX]=k.spot(p.sledS,p.sledX);p.sledW+=k.turn;}
   if(m){[m.s,m.x]=k.spot(m.s,m.x);[m.to.s,m.to.x]=k.spot(m.to.s,m.to.x);m.way+=k.turn;m.to={...m.to,w:m.to.w+k.turn};}
-  if(b.way!==undefined)b.way+=k.turn;Object.assign(b,{aim:null,plan_:0,onto:null,goal:null,plan:null,strip:null,yours:0,look2:0,astray:true});
+  if(b.way!==undefined)b.way+=k.turn;b.comes?.stop();Object.assign(b,{comes:null,aim:null,plan_:0,onto:null,goal:null,plan:null,strip:null,yours:0,look2:0,astray:true});
   p.sledY=null;p.nextRail=p.missed=p.approach=p.takeoff=null;if(p.surface!=='air'&&!(p.sledAir>0))p.y=course.height(p.s,p.x);course.at?.(p);
 }
 /* One moment of it. False while they are on skis or a board and should stay there. */
 export function onSled(b,course,dt,people){
   const p=b.p, q=b.lead.p, go=wanted(b,course);
   if(!(p.sled>0)){
+    if(!go&&b.comes){b.comes.stop();b.comes=null;}
     if(!go||p.tumble>0||p.surface==='air'||p.rail||p.fix){b.wait_=undefined;if(go&&!p.foot){p.move=0;p.gas=-1;}return false;}
     if(!p.foot&&p.v>1){p.move=0;p.gas=-1;p.going=true;return 'stop';}
     // Not all at the same moment.
     if((b.wait_=(b.wait_??.05+.6*Math.random())-dt)>0){p.move=0;p.gas=-1;return p.foot?true:'stop';}
-    b.wait_=undefined;const was={s:p.sledS,x:p.sledX,w:p.sledW}, mine=(was.s||was.x)&&near(p,was)<14, yaw=p.base+p.yaw;aboard(p);p.sled=1e-3;p.v=0;p.yaw=p.turn;
+    /* Theirs comes to them as yours comes to you, from where you can't see it. Without a way for it, it is simply there. */
+    if(b.lead.unseen&&!b.had&&!((p.sledS||p.sledX)&&near(p,{s:p.sledS,x:p.sledX})<14)){
+      b.comes||=send({course,who:p,engine:{drive,fresh:SLED,turning},fits:(s,x)=>canPark(course,s,x),hidden:b.lead.unseen})||(b.had=true,null);
+      if(b.comes){const m=b.comes.p, how=b.comes.step(dt,p,people.filter(o=>o!==p));Object.assign(p,{sledS:m.s,sledX:m.x,sledW:m.base+m.turn});if(how!=='comes'){b.comes=null;b.had=true;}b.wait_=0;p.move=0;p.gas=-1;return p.foot?true:'stop';}
+    }
+    b.had=false;b.wait_=undefined;const was={s:p.sledS,x:p.sledX,w:p.sledW}, mine=(was.s||was.x)&&near(p,was)<14, yaw=p.base+p.yaw;aboard(p);p.sled=1e-3;p.v=0;p.yaw=p.turn;
     b.step_={s:p.s,x:p.x,way:yaw,to:mine?was:{s:p.s,x:p.x,w:b.way},t:0,fresh:!mine};b.step_.takes=Math.max(ON,near(p,b.step_.to)/3);b.plan_=0;b.stuck=b.back=0;
   }
   if(p.tumble>0){b.step_=null;Object.assign(p,{sled:0,sledV:0,sledS:p.s,sledX:p.x,sledW:p.base+p.turn});return false;} // knocked off it

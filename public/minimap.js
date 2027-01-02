@@ -4,7 +4,7 @@
 import {loadMap,along,COLOURS} from './trailmap.js';
 import {mountainOf} from './course.js';
 import {CLOSED_INK,closedTurn,closedWhy} from './closed.js';
-import {runMap,runPlace,wayTo,onRim} from './waypoint.js';
+import {runMap,runPlace,wayTo,onRim,sledMark} from './waypoint.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), turnBy=a=>a-2*Math.PI*Math.round(a/(2*Math.PI));
 const compass=(a,b)=>Math.atan2(b[0]-a[0],a[1]-b[1]); // the way from one spot on the map to another: 0 is up, clockwise
 
@@ -130,9 +130,11 @@ export function makeMinimap({button,signs,see,taken,flag,goal=()=>null,there=()=
       const q=placeOf({course:ride.course,p:{turn:0,base:0,s:m.s,x:m.x},run:ride.run},map);if(!q)continue;const x=(q.at[0]-me.at[0])*k, y=(q.at[1]-me.at[1])*k;
       dots.push({m,at:[x*cosT+y*sinT,y*cosT-x*sinT],r:(m.kind==='crew'||m.kind==='rival'?big?6:4.5:big?9:7)*dpr});
     }
+    // Your snowmobile, wherever you left it, or on its way when you called it. Off the map it waits on the rim too.
+    if(ride.sled){const q=ride.course.onMap(ride.sled.s,ride.sled.x), x=(q[0]-me.at[0])*k, y=(q[1]-me.at[1])*k;dots.push({m:{kind:'sled'},at:[x*cosT+y*sinT,y*cosT-x*sinT],r:(big?10:8.5)*dpr});}
     g.textAlign='center';g.textBaseline='middle';
     for(const d of placeDots(dots,{clear:(big?19:15)*dpr,cy:cy-px/2,R:px/2-(big?13:10)*dpr})){
-      if(d.out&&(d.m.kind==='rival'))continue;const X=px/2+d.at[0], Y=cy+d.at[1], friend=d.m.kind==='friend', letter=d.r>=6*dpr?initial(d.m.name):'';
+      if(d.out&&(d.m.kind==='rival'))continue;const X=px/2+d.at[0], Y=cy+d.at[1];if(d.m.kind==='sled'){sledMark(g,X,Y,d.r);continue;}const friend=d.m.kind==='friend', letter=d.r>=6*dpr?initial(d.m.name):'';
       g.beginPath();g.arc(X,Y,d.r,0,7);g.fillStyle=friend&&d.m.color||'#ffb21a';g.fill();g.lineWidth=1.5*dpr;g.strokeStyle='#14181b';g.stroke();
       if(letter){g.font=`800 ${d.r*1.35}px Archivo,system-ui`;g.fillStyle='#14181b';g.fillText(letter,X,Y+d.r*.08);}
     }

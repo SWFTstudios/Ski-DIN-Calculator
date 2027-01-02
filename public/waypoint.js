@@ -3,6 +3,13 @@
    A waypoint is {hill, at, name, line, k}: `at` in the trail map's metres right and down, and if it is on a trail, which one and how far down it. */
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), turnBy=a=>a-2*Math.PI*Math.round(a/(2*Math.PI));
 export const compass=(a,b)=>Math.atan2(b[0]-a[0],a[1]-b[1]); // the way from one spot on the map to another: 0 is up, clockwise
+/* Your snowmobile on a map: an orange badge with a little machine on it, `r` pixels wide each way. */
+export function sledMark(g,x,y,r){
+  g.save();g.translate(x,y);g.setLineDash([]);g.beginPath();g.roundRect(-r,-r,r*2,r*2,r*.55);g.fillStyle='#ff6a13';g.fill();g.lineWidth=r*.2;g.strokeStyle='#fff';g.stroke();
+  const u=r/13;g.scale(u,u);g.translate(-12.4,-13.3);g.lineCap=g.lineJoin='round';g.lineWidth=2.5;g.strokeStyle='#14181b';
+  g.stroke(SLED_LINES||=new Path2D('M3 17h11l2-1.4M3 17v-3.5l6-.6 3.5-3.4h3l4 4.5-2.3 1.6H9M14 9.5l-1.3-3h-2M14 20h6l2-1.8M17.5 15.6l.8 4.4'));g.restore();
+}
+let SLED_LINES=null;
 export const NEAR=22; // this close, in metres, counts as being there
 /* A map for a run that has no trail map of its own: the run from top to bottom, with everything built on it. */
 export function runMap(course,run,name){

@@ -80,3 +80,8 @@ test('over the top to the next mountain they come along, each where they were',(
   go(next,P,all,1/60,()=>{},{warm:0});all.forEach((b,i)=>{assert.ok(Math.hypot(b.u-was[i][0],b.w-was[i][1])<1.5,b.name);assert.equal(b.p.sled,1);});
   go(next,P,all,6,()=>{P.gas=P.move=0;});
 });
+test('their snowmobiles drive up to them too, and nothing appears where you can see it',()=>{
+  const P=Object.assign(me(1607,1299,-.28),{foot:true,surface:'foot',v:0,sledCall:true}), all=crew(big,P), starts=[];for(const b of all)b.lead.unseen=(s,x)=>Math.hypot(s-P.s,x-P.x)>25;
+  for(let i=0;i<30;i++){go(big,P,all,1,()=>{P.gas=P.move=0;});for(const b of all)if(b.comes&&!b.saw){b.saw=true;starts.push(b.name);}if(all.every(b=>b.p.sled>=1))break;}
+  assert.equal(starts.length,4,starts.join());for(const b of all)assert.equal(b.p.sled,1,b.name);
+});

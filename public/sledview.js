@@ -93,7 +93,7 @@ export function makeSledView({scene,ground,centre=()=>0}){
       const g=pool[i]||=(()=>{const m=makeSled();scene.add(m);return m;})(), h=(a,b)=>ground(o.s+a,o.x+b);g.visible=true;
       const key=o.s+' '+o.x+' '+o.w;if(g.userData.key===key&&g.userData.n++%40)return;g.userData.key=key;g.userData.n=1;
       g.position.set(centre(o.s)+o.x,(h(.7,0)+h(-.7,0)+h(0,.4)+h(0,-.4))/4-.05,o.s);
-      g.quaternion.copy(lean.setFromUnitVectors(UP,up.set(h(0,-.6)-h(0,.6),1.2,h(-.6,0)-h(.6,0)).normalize())).multiply(turn.setFromAxisAngle(UP,o.w));g.userData.steer(0);
+      g.quaternion.copy(lean.setFromUnitVectors(UP,up.set(h(0,-.6)-h(0,.6),1.2,h(-.6,0)-h(.6,0)).normalize())).multiply(turn.setFromAxisAngle(UP,o.w));g.userData.steer(o.steer||0);
     });
     for(let i=list.length;i<pool.length;i++)pool[i].visible=false;
   }
