@@ -17,6 +17,7 @@ import { garmentFit, figure, cutBones, bonesOf, reshape, SKULL } from './shape.j
 import { dangle, twoFaced } from './dangle.js';
 import { makeProd, makePartner, clearOfSnow, boombox, makeSwing, makePerch, BOX, DROP } from './carry.js';
 import { cutBody, bodyOf, limbsOf, SLEEVE } from './anatomy.js';
+import { COUNT, tensed, anatomyGeo, anatomyOf } from './muscles.js';
 import { restOn } from './drape.js';
 import { skinOf, napeShade, furOf, eyesOf, bristleOf, ownHair } from './face.js';
 import { feel as feeling } from './feelings.js';
@@ -418,11 +419,13 @@ export function makeRider(o) {
     { const dress = made.kinds.map(k => { const m = mats['b' + k] = snowy(clothe(C, C.mask, k, air, within, cling, fall, tuck, null, feel)); (glow[k] ||= []).push(m); return m; }), suit = new THREE.SkinnedMesh(skin, dress); suit.frustumCulled = false; body.add(suit);
       skeleton = new THREE.Skeleton(bones.slice(0, BONES.length), bindPose(L, R).slice(0, BONES.length).map(m => m.invert())); suit.bind(skeleton, new THREE.Matrix4()); } }
   /* The body itself. `o.base` leaves the clothes off and shows it in its base layer, to look at the shape. */
-  const rolled = { value: new THREE.Vector2() }; let flesh = null, frame = null;
+  const rolled = { value: new THREE.Vector2() }; let flesh = null, frame = null; const tone = { value: new Float32Array(COUNT * 2) }; let tense = null;
   if (fleshed) { // the base layer takes the color of the top, so a fold that opens at the armpit shows more of the same and never a hole
     const geo = worn(cutBody(H, g, o.base ? {} : { top: 1, sleeve: barearms ? SLEEVE : 2.4, open: topCut === 'shirt' && !shirt }, o.lite)), own = frame = draped ? skeleton : new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
     if (o.base) body.traverse(m => { if (m.isSkinnedMesh) m.visible = false; });
-    flesh = new THREE.SkinnedMesh(geo, mats.flesh = bodyOf(o.base ? { ...C, base: true, layer: o.layer } : topCut === 'shirt' && !shirt ? C : { ...C, layered: !!shirt, layer: new THREE.Color(shirt?.color || C.jacket).multiplyScalar(.8) }, { turn: rolled, within, elbow: { value: new THREE.Vector2(R.sh * 1.12 + Math.sin(.85) * L.up, L.sho - Math.cos(.85) * L.up) } })); geos.push(geo); flesh.frustumCulled = false; body.add(flesh); flesh.bind(own, new THREE.Matrix4());
+    flesh = new THREE.SkinnedMesh(geo, mats.flesh = bodyOf(o.base ? { ...C, base: true, layer: o.layer } : topCut === 'shirt' && !shirt ? C : { ...C, layered: !!shirt, layer: new THREE.Color(shirt?.color || C.jacket).multiplyScalar(.8) }, { turn: rolled, within, tone, elbow: { value: new THREE.Vector2(R.sh * 1.12 + Math.sin(.85) * L.up, L.sho - Math.cos(.85) * L.up) } })); geos.push(geo); flesh.frustumCulled = false; body.add(flesh); flesh.bind(own, new THREE.Matrix4());
+    if (!o.lite) tense = tensed(H, bind0, bindPose(L, R), bones, tone.value); // the muscles under the skin follow the joints
+    if (o.anatomy) { flesh.visible = false; const bare = new THREE.SkinnedMesh(worn(anatomyGeo(H)), anatomyOf(tone)); geos.push(bare.geometry); bare.frustumCulled = false; body.add(bare); bare.bind(own, new THREE.Matrix4()); } // the anatomy itself, without skin
   }
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
@@ -1058,6 +1061,7 @@ export function makeRider(o) {
     if (loose) { body.updateWorldMatrix(true, false); readBones(); loose.follow(body.matrixWorld, ridesOn, bones); }
     if (coat) { body.updateWorldMatrix(true, false); readBones(); coat.follow(body.matrixWorld, ridesOn, meets_); sheet.move(coat.now); }
     return touch;
+    if (tense) tense();
   }
   /* The camera pole. It runs from the fist the way the player holds it, turns aside before it would pass through the body, and its far end
      stays above the snow. `tick` lets the far end trail a little, as a metre of carbon with a camera on it does. Call after posing. */

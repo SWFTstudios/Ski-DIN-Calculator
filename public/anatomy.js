@@ -4,6 +4,7 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { piece } from './tailor.js';
 import { STUFF, LAY, patches, shine, hollows } from './stuff.js';
+import { COUNT, fieldAt } from './muscles.js';
 import { CUT } from './shape.js';
 const mix = (a, b, t) => a + (b - a) * t, ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, SPLAY = .2, ARM = .85;
 /* The figure this was made from had a head, and what is left of its chin stuck out of the throat as a round lump whenever the head turned. The throat is brought back to a
@@ -16,7 +17,7 @@ export const SLEEVE = .62; // where a T-shirt ends: this far down the upper arm
    Wherever something is worn the body draws in a little, so it never shows through a fold. A bare forearm, neck or wrist keeps its true size. */
 const creases = {}, welds = {}; // the shade in the body's folds, worked out once
 export function cutBody(H, g, worn = {}, lite) {
-  const { a, scale } = piece('body'), k = lite && a.lite_position ? 'lite_' : '', P = a[k + 'position'][0], N = a[k + 'normal'][0], F = a[k + 'wear'][0], n = P.length / 3, w = Math.sqrt(g), fat = mix(1, w, .7), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), wear = new Float32Array(n * 3), flexes = new Float32Array(n * 2);
+  const { a, scale } = piece('body'), k = lite && a.lite_position ? 'lite_' : '', P = a[k + 'position'][0], N = a[k + 'normal'][0], F = a[k + 'wear'][0], n = P.length / 3, w = Math.sqrt(g), fat = mix(1, w, .7), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), wear = new Float32Array(n * 3), pulls = new Float32Array(n * 4), swells = new Float32Array(n * 4), found = [];
   const B = a[k + 'bone'][0], S = a[k + 'share'][0], sl = Math.sin(SPLAY), cl = Math.cos(SPLAY), sa = Math.sin(ARM), ca = Math.cos(ARM);
   for (let i = 0; i < n; i++) {
     let x = P[i * 3] * scale; const y = P[i * 3 + 1] * scale, z = P[i * 3 + 2] * scale, side = x < 0 ? -1 : 1; x *= side; wear[i * 3] = F[i * 2] / 6000; wear[i * 3 + 1] = F[i * 2 + 1] / 60000 + (worn.sleeve < 1 && wear[i * 3] > -.5 && wear[i * 3] < 1 ? .06 : 0); // under a tee the base layer's own sleeve stops short of its hem
@@ -27,22 +28,19 @@ export function cutBody(H, g, worn = {}, lite) {
     // Muscle. Round the arm: 0 is its outer side, a quarter turn is the front. Each muscle lifts the skin where it lies: the cap of the shoulder, biceps in front and
     // triceps behind, the two bellies of the forearm below the elbow, the point of the elbow, and a wrist that is wider than it is deep.
     const round = Math.atan2(z + .004, out), lobe = (at, a, b, c, d) => Math.max(0, Math.cos(round - at)) ** 2 * ease(a, b, far) * (1 - ease(c, d, far));
-    const flex = arm * (.1 * lobe(.2, -.1, .1, .22, .42) + .13 * lobe(1.45, .28, .5, .62, .9) + .1 * lobe(-1.9, .15, .35, .5, .8) + .1 * lobe(.5, 1.0, 1.15, 1.25, 1.6) + .09 * lobe(2.9, 1.0, 1.18, 1.3, 1.65) + .08 * lobe(-1.57, .9, .98, 1.04, 1.12) - .04 * ease(.7, .88, far) * (1 - ease(.9, 1.02, far)));
+    const flex = 0; // the arm's muscles come from muscles.js now
     const flat = arm * ease(1.7, 1.95, far) * .1;
     const low = (x * sl - y * cl) / CUT.thigh, shinned = low > 1 ? 1 + (low - 1) * CUT.thigh / CUT.shin : low, wide = (fat - 1) * ease(.05, .4, low), across = (x - .052) * cl + y * sl, trunk = 1 - arm - leg;
     // Measured people (US Army survey 2012, men and women together) are wider at the waist and deeper through the chest and seat than the figure was: a waist of 16.5 parts in a hundred of body height, not 14.5.
     const waist = 1 + .13 * ease(.0, .07, y) * (1 - ease(.11, .19, y)), deep = 1 + (z > 0 ? .07 * ease(.13, .19, y) * (1 - ease(.25, .29, y)) : .08 * ease(-.12, -.05, y) * (1 - ease(.0, .06, y)));
-    const around = Math.atan2(z, across), bulge = (at, a, b, c, d, p = 2) => Math.max(0, Math.cos(around - at)) ** p * ease(a, b, shinned) * (1 - ease(c, d, shinned)), tone = leg * (.06 * bulge(1.3, .1, .35, .6, .92) + .04 * bulge(-1.7, .2, .4, .6, .9) + .06 * bulge(1.57, .9, .97, 1.03, 1.1, 4) + .15 * bulge(-1.57, 1.05, 1.22, 1.38, 1.75) - .05 * ease(1.55, 1.85, shinned));
-    flexes[i * 2] = arm * lobe(1.45, .25, .5, .65, .92); flexes[i * 2 + 1] = leg * (bulge(-1.57, .5, .72, .86, .98) + bulge(-1.57, 1.04, 1.2, 1.36, 1.7)); // what swells as the elbow or the knee bends: biceps, and the back of the thigh and the calf
+    const around = Math.atan2(z, across), bulge = (at, a, b, c, d, p = 2) => Math.max(0, Math.cos(around - at)) ** p * ease(a, b, shinned) * (1 - ease(c, d, shinned)), tone = 0;
     const X = trunk * x * waist * mix(w, 1, ease(.27, .31, y)) + arm * (x + out * (thick + flex + flat) * ca) + leg * (x + across * (wide + tone) * cl), Y = y + arm * out * (thick + flex + flat) * sa + leg * across * (wide + tone) * sl, Z = tuck(y, x, z) * (trunk * w * deep + arm * (1 + thick + flex - flat) + leg * deep * (mix(w, fat, ease(.05, .4, low)) + tone));
     const nx = N[i * 4] / 127, ny = N[i * 4 + 1] / 127, nz = N[i * 4 + 2] / 127, tight = worn.top ? trunk * (worn.open ? .017 * (1 - ease(.12, .17, y) * ease(.0, .03, z)) : .017) * (1 - ease(.27, .3, y) * ease(.07, .045, x)) + leg * .007 + arm * mix(.013, .005, ease(.2, .6, far)) * (1 - ease(worn.sleeve - .3, worn.sleeve - .1, far)) : 0;
     // The trunk's own muscle, as far out or in along the skin as each lies: chest and the fold under it, breastbone, the two columns of the stomach and the line between
     // them, collar bones; behind, shoulder blades, the furrow of the spine and the long muscles beside it, the slope from neck to shoulder, the seat and the fold under it.
-    const G = (v, c, r) => Math.exp(-(((v - c) / r) ** 2)), fz = ease(-.012, .018, z), rise = (a, b, c, d) => ease(a, b, y) * (1 - ease(c, d, y));
-    const relief = (1 - arm) * (fz * (.0062 * G(x, .05, .036) * G(y, .214, .03) - .0034 * G(x, .05, .045) * G(y, .168, .011) - .0034 * G(x, 0, .009) * rise(.16, .19, .25, .27) - .003 * G(x, 0, .008) * rise(.03, .06, .15, .17)
-      + .0032 * G(x, .027, .017) * rise(.02, .05, .14, .17) * (1 - .45 * (G(y, .075, .007) + G(y, .108, .007) + G(y, .14, .007))) - .002 * G(x, .052, .008) * rise(.03, .06, .13, .16) + .003 * G(y, .262 + x * .09, .006) * ease(.008, .02, x) * (1 - ease(.075, .095, x)))
-      + (1 - fz) * (.0052 * G(x, .052, .03) * G(y, .216, .034) - .003 * G(x, 0, .01) * rise(.0, .04, .24, .27) + .003 * G(x, .021, .012) * rise(-.01, .03, .1, .16) + .004 * G(x, .04, .03) * G(y, .278, .02) + .0035 * ease(.05, .08, x) * G(y, .15, .04)
-        + .006 * G(x, .05, .034) * G(y, -.028, .034) - .004 * ease(.015, .04, x) * G(y, -.078, .011) - .004 * G(x, 0, .012) * rise(-.08, -.05, .0, .02)));
+    // Every muscle that lies under this point lifts the skin by a part of its thickness, and is remembered so the skin can follow it as it swells.
+    const under = fieldAt(x, y, z, N[i * 4] / 127 * side, N[i * 4 + 1] / 127, N[i * 4 + 2] / 127, found); let relief = 0;
+    for (let j = 0; j < 4; j++) { const f = under[j]; pulls[i * 4 + j] = f ? f[0] + (side < 0 ? COUNT : 0) : 0; swells[i * 4 + j] = f ? f[1] : 0; if (f) relief += f[1] * (j ? .15 : .42); }
     if (worn.top) wear[i * 3 + 2] = Math.min(1, trunk * (1 - ease(.27, .3, y) * ease(.07, .045, x)) + leg * (1 - ease(1.75, 1.9, low > 1 ? 1 + (low - 1) * CUT.thigh / CUT.shin : low)) + arm * (1 - ease(worn.sleeve - .25, worn.sleeve - .1, far)) * (1 - ease(1.7, 1.9, far)));
     const slim = F[i * 2] < -3000 ? 1 - .25 * ease(.001, .012, F[i * 2 + 1] / 60000) : 1; // the face brings the skin of the neck down to the collar: what is above the collar here stays inside it
     pos[i * 3] = (X * side * slim - nx * (tight - relief)) * H; pos[i * 3 + 1] = (Y - ny * (tight - relief)) * H; pos[i * 3 + 2] = (.005 + (Z - .005) * slim - nz * (tight - relief)) * H; nor[i * 3] = nx; nor[i * 3 + 1] = ny; nor[i * 3 + 2] = nz;
@@ -52,7 +50,7 @@ export function cutBody(H, g, worn = {}, lite) {
     for (let t = 0; t < I.length; t += 3) { const p = I[t] * 3, q = I[t + 1] * 3, r = I[t + 2] * 3, ux = pos[q] - pos[p], uy = pos[q + 1] - pos[p + 1], uz = pos[q + 2] - pos[p + 2], vx = pos[r] - pos[p], vy = pos[r + 1] - pos[p + 1], vz = pos[r + 2] - pos[p + 2], cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
       for (const v of [I[t], I[t + 1], I[t + 2]]) { const o = one[v] * 3; acc[o] += cx; acc[o + 1] += cy; acc[o + 2] += cz; } }
     for (let i = 0; i < n; i++) { const o = one[i] * 3, l = Math.hypot(acc[o], acc[o + 1], acc[o + 2]); if (l > 1e-12 && acc[o] * nor[i * 3] + acc[o + 1] * nor[i * 3 + 1] + acc[o + 2] * nor[i * 3 + 2] > 0) { nor[i * 3] = acc[o] / l; nor[i * 3 + 1] = acc[o + 1] / l; nor[i * 3 + 2] = acc[o + 2] / l; } } }
-  const geo = new THREE.BufferGeometry(), set = (k, arr, m, norm) => geo.setAttribute(k, new THREE.BufferAttribute(arr, m, norm)); set('position', pos, 3); set('normal', nor, 3); set('wear', wear, 3); set('flex', flexes, 2); set('cave', creases[k + Math.round(g * 12) + (worn.top ? 't' : '')] ||= hollows(Float32Array.from(pos, v => v / H), a[k + 'index'][0]), 2);
+  const geo = new THREE.BufferGeometry(), set = (k, arr, m, norm) => geo.setAttribute(k, new THREE.BufferAttribute(arr, m, norm)); set('position', pos, 3); set('normal', nor, 3); set('wear', wear, 3); set('pull', pulls, 4); set('swell', swells, 4); set('cave', creases[k + Math.round(g * 12) + (worn.top ? 't' : '')] ||= hollows(Float32Array.from(pos, v => v / H), a[k + 'index'][0]), 2);
   const bone = Uint8Array.from(B), share = Uint8Array.from(S); for (let i = 0; i < n; i++) { // the neck turns with the head, a little at its root and all the way under the jaw
     const y = P[i * 3 + 1] * scale, o = i * 4, at = bone.subarray(o, o + 4).indexOf(12); if (at < 0 || F[i * 2] > -3000 || y < .28) continue; const was = share[o + at], to = Math.round(255 * nape(y, P[i * 3] * scale, P[i * 3 + 2] * scale)), rest = 255 - was; let sum = 0;
     for (let j = o; j < o + 4; j++) if (j !== o + at) sum += share[j] = rest ? Math.floor(share[j] * (255 - to) / rest) : 0; share[o + at] = 255 - sum; }
@@ -71,20 +69,18 @@ export function cutBody(H, g, worn = {}, lite) {
 
 /* Skin and base layer in one go. `turn` is how far each hand is turned round against its elbow: real forearms twist along their whole length, so the skin does too.
    `elbow` is where the left elbow sits in the resting pose. */
-export function bodyOf(look, { turn, elbow, within }) {
-  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 }), u = { turn, elbow, within, bare: { value: new THREE.Color(look.skin) }, layer: { value: new THREE.Color(look.layer || '#33383f') }, tall: { value: look.H }, deeper: { value: look.layered ? .055 : 0 },  gaiter: { value: new THREE.Vector4(...new THREE.Color(look.mask || '#1b1e1d').toArray(), !look.base && ['tube', 'skull', 'bandana'].includes(look.face) ? 1 : 0) } }, [sl, ss] = STUFF.skin, [kl, ks] = STUFF.nylon;
+export function bodyOf(look, { turn, elbow, within, tone = { value: new Float32Array(COUNT * 2) } }) {
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 }), u = { turn, elbow, within, tone, bare: { value: new THREE.Color(look.skin) }, layer: { value: new THREE.Color(look.layer || '#33383f') }, tall: { value: look.H }, deeper: { value: look.layered ? .055 : 0 },  gaiter: { value: new THREE.Vector4(...new THREE.Color(look.mask || '#1b1e1d').toArray(), !look.base && ['tube', 'skull', 'bandana'].includes(look.face) ? 1 : 0) } }, [sl, ss] = STUFF.skin, [kl, ks] = STUFF.nylon;
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u, { patches: { value: patches() } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-attribute vec3 wear;attribute vec2 cave,flex;varying vec2 vCave;uniform vec2 turn;uniform vec2 elbow;varying vec2 vWear;varying vec3 vRest,vFlat;
+attribute vec3 wear;attribute vec2 cave;attribute vec4 pull,swell;uniform float tone[${COUNT * 2}];varying vec2 vCave;uniform vec2 turn;uniform vec2 elbow;varying vec2 vWear;varying vec3 vRest,vFlat;
 vec3 rolled(vec3 v,vec3 k,float a){return v*cos(a)+cross(k,v)*sin(a)+k*dot(k,v)*(1.-cos(a));}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
 vWear=wear.xy;vCave=cave;vRest=position;vFlat=normal;float s_=position.x<0.?-1.:1.,roll_=(s_>0.?turn.x:turn.y)*smoothstep(1.12,1.95,wear.x)*step(wear.x,2.5);vec3 k_=vec3(-s_*${Math.sin(ARM).toFixed(5)},${Math.cos(ARM).toFixed(5)},0.);objectNormal=rolled(objectNormal,k_,roll_);`)
       .replace('#include <begin_vertex>', `vec3 o_=vec3(s_*elbow.x,elbow.y,0.),transformed=o_+rolled(position-o_,k_,roll_);
 #ifdef USE_SKINNING
-// Muscles move: the biceps rises as the elbow bends, the back of the thigh and the calf as the knee does. How far each joint is bent is read off its two bones.
-if(flex.x+flex.y>.01){ float side_=s_>0.?0.:1.;vec3 l_=vec3(s_*${Math.sin(SPLAY).toFixed(5)},-${Math.cos(SPLAY).toFixed(5)},0.);
-  float be_=1.-dot(normalize(mat3(getBoneMatrix(6.+side_))*k_),normalize(mat3(getBoneMatrix(8.+side_))*k_)),bk_=1.-dot(normalize(mat3(getBoneMatrix(2.+side_))*l_),normalize(mat3(getBoneMatrix(4.+side_))*l_));
-  transformed+=objectNormal*tall*(flex.x*min(be_,1.5)*.0065+flex.y*min(bk_,1.5)*.005); }
+// Muscles move: each one under this point of skin is thicker or thinner than at rest by what muscles.js measured on the bones.
+transformed+=objectNormal*tall*1.6*(swell.x*tone[int(pull.x+.5)]+swell.y*tone[int(pull.y+.5)]+swell.z*tone[int(pull.z+.5)]+swell.w*tone[int(pull.w+.5)]);
 #endif`);
     // Under cloth the body counts as a little further away than it is, so a fold that sinks into it still hides it.
     s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>

@@ -39,3 +39,11 @@ The `flex` attribute marks biceps, the back of the thigh and the calf. The body'
 muscles, at no cost per frame outside the graphics card. Snug cloth (the base layer) is shaded by the same folds as skin, so the shape shows through.
 The trunk has its own relief in `cutBody` (`relief`): chest, breastbone, stomach, collar bones, shoulder blades, spine and seat. After the shape is changed every point's direction
 is worked out again from its triangles, so the light sees the muscle, and the shade in the folds (`cave`) is taken from the finished shape. `look.layer` sets the base layer's colour.
+
+## Anatomy
+
+`public/muscles.js` is the rider's anatomy: 29 muscles a side, each a belly between a place on one bone and a place on another (`MUSCLES`). It does three things.
+`fieldAt` tells `cutBody` which muscles lie under each point of skin, so the skin is lifted over every belly and remembers up to four of them (`pull`, `swell`).
+`tensed` measures every muscle's length on the bones after each pose; a shorter muscle is thicker and a stretched one thinner (`tone`, 58 numbers), and the body's
+shader moves the skin by that. `anatomyGeo` draws the bones and muscles themselves: a rider made with `anatomy: true` and `base: true` shows them instead of skin.
+The hand-made lumps on arms, legs and trunk are gone. To change the body's shape, move or resize a muscle. Riders in crowds (`lite`) skip the measuring.
