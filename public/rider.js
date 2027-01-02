@@ -930,7 +930,7 @@ export function makeRider(o) {
       const low_ = p.drag?.[i]; if (low_) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set(s * low_.x * H, low_.y * H, low_.z * H)), low_.w); // down on the snow, laid right over
       const flung = p.fling?.[i]; if (flung) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set(s * flung.x * H, flung.y * H, flung.z * H)), flung.w); // thrown up over the head, or out low against it
       if (p.throw) { to.y += s * p.throw * .13 * H; to.x += s * .03 * H * Math.abs(p.throw); to.z -= s * p.throw * .06 * H; }
-      if (p.wind) { const [a, b, c, d] = handOf(p.wind, s === p.wind.way, board); to.lerp(at(s * (R.sh * a + b * H), L.torso * c, d * H), p.wind.w); } // takeoff.js
+      if (p.wind) { const [a, b, c, d] = handOf(p.wind, s === p.wind.way, board); to.lerp(at(s * (R.sh * a + b * H), L.torso * c, d * H), p.wind.w * (1 - (p.wind.low?.[i] || 0))); } // takeoff.js
       if(p.counter){
         to.y+=s*p.counter*.11;
         to.z-=p.counter*H*(.12+s*.035);

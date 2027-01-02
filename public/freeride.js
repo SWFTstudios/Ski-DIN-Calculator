@@ -8,6 +8,7 @@ import {HOPON,getOn,edgeOn,shouldersOn,hopPose,lookOn} from './hopon.js';
 import { moveBody, applyBody } from './motion.js';
 import { alive } from './alive.js';
 import { EASY, calmDown, easyArms } from './easy.js';
+import { PARKSKI, parkStance, parkSki, polesOnSteel } from './parkski.js';
 import { HABIT, habits, habitOnSnow } from './habits.js';
 import { IDLES } from './handling.js';
 import {fluid,follow as follow_} from './fluid.js';
@@ -111,7 +112,7 @@ export function spawn(course,s=0,x=0){
     low:false,lowTime:0,crouch:0,way:0,combo:0,noseReady:true,resume:false,from:[0,0],
     cell:'', // which phone is in that hand instead of the pole, if any
     pole:0,poleHand:0,poleTo:1,poleLen:1.2,poleX:0,poleY:0,poleZ:1, // a 360 camera on a pole: held by the left (1) or right (-1) hand, how long, and which way it points in body space
-    ...MOVES, ...EASY, ...HABIT, ...GIVE, ...TIGHT, ...FEET, knew:0, poles:true, // falling, sitting, crawling, hopping and noticing things: moves.js
+    ...MOVES, ...EASY, ...PARKSKI, ...HABIT, ...GIVE, ...TIGHT, ...FEET, knew:0, poles:true, // falling, sitting, crawling, hopping and noticing things: moves.js
     trace:null,style:null,dip:0,dipFree:false,manual:0,poise:0,poiseV:0,laid:0,fresh:false,wayWas:0,plain:false, // stick moves, landing into a press and holding it
     charge:0,popNow:false,balance:0, // for the screen and for vibration: how loaded the pop is, the best moment to let go, and how far off balance (past 1 you fall)
     done:false,time:0,stats:{top:0,air:0,drop:0,tricks:0,rails:0,best:0,bestName:'',falls:0}};
@@ -654,7 +655,7 @@ function steelBody(p,dt){
   const off=flight&&p.railFlight.exit, k=flight?clamp(p.airTime/(off?OFF:HOP_ROUND),0,1):0, open=p.board?boardOpen(p,yaw)*(off?.5:1):-.78*side*(off?.5:1), wind=p.rail&&p.low&&Math.abs(p.move)>.3?(p.swap?.75:.42)*p.move:0;
   const lead=flight&&p.railFlight.dir?p.railFlight.dir*(off?.75:.45)*Math.cos(pi*Math.min(1,k*1.15)):0;
   // Coming up to a lip with a spin on your mind, the shoulders wind up the other way first, and swing through as the legs push (takeoff.js).
-  prepare(p,dt);
+  prepare(p,dt);parkStance(p,dt);
   const hopping=p.onReady>.02||p.onPush>.02||p.onAir>.02;
   p.shoulders=follow(p.shoulders,on?clamp(open+wind+lead-.34*p.pedal,-1.15,1.15):twistOf(p)+(hopping?shouldersOn(p,boardOpen(p,yaw)):0),on?15:hopping?13:Math.abs(p.set)>.05?30:8,dt);
   // Standing up hard and tall on the lip, then the legs come back up under you.
@@ -2403,12 +2404,13 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     if(w>.002)pose.fling=[1,-1].map((s,i)=>{const to=s*(board?side:1)<0?{x:.36,y:.2,z:-.04}:{x:.36,y:-.12,z:.05}, was=pose.fling?.[i], share=was?.w>.002?was.w:0, k=.95*w/Math.max(.001,.95*w+share*(1-w));
       return {x:mix(share?was.x:to.x,to.x,k),y:mix(share?was.y:to.y,to.y,k),z:mix(share?was.z:to.z,to.z,k),w:Math.max(.95*w,share)};});}
   pose.crouch+=(board?1.6:1)*sat*(1-pose.crouch*.6); // the longer the flight, the lower you sit into the landing and the longer you stay there
-  if(board){if(p.decked>.002||p.cross)deckPose(p,pose,lateral,forward,side,r.H,free);}else steelPose(p,pose,lateral,forward,gap,r.H,free);
+  if(board){if(p.decked>.002||p.cross)deckPose(p,pose,lateral,forward,side,r.H,free);}else{steelPose(p,pose,lateral,forward,gap,r.H,free);if(sticks)polesOnSteel(p,pose,free);}
   if(p.cross||p.stall>.002||p.treads)jamPose(p,pose,lateral,forward,r.H,free);
   if(air)airForm(p,pose,board,p.lie,p.yaw+front(p,board)-p.turn,1-over,m.form??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));else if(m.form)m.form.w=0;
   offSteel(p,pose,board,1-over,m.offSteel??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   realMotion(p,pose,board,free*(1-sit)*(1-over),m.real??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   windUp(p,pose,board,stance_,toe,free*(1-sit)*(1-over));
+  if(!board)parkSki(p,pose,{sticks,free:free*(1-sit)*(1-over)*(1-clamp(Math.abs(p.press||0)*3,0,1)),sat,back});
   if(board)hopPose(p,pose,side,free*(1-sit)*(1-over));
   recoilPose(p,pose,free);tremorPose(p,pose,free);
   // Touching the steel or leaving it, a snowboarder's legs and back flow on from how they were: nothing moves faster than muscles do.

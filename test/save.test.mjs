@@ -8,12 +8,12 @@ const rider = (c, s, board, more) => Object.assign(spawn(c, s, 0), { own: true, 
 function play(c, p, sec, each) { const r = makeRider({ sport: p.board ? 'board' : 'ski', poles: !p.board }); for (let i = 0; i < sec / DT; i++) { p.move = 0; advance(p, c, DT, p.board, !p.board); animateRide(p, r, c); each?.(i); } return p; }
 // Balance goes while you slide `yaw` radians across a rail `h` metres off the snow.
 function slip(h, yaw, board, more = {}) {
-  const c = rail(h), f = c.rails[0], p = rider(c, 104, board, { surface: 'air', airTime: .5, popped: true, v: 8, vy: -.5, yaw, heading: yaw, startYaw: yaw }); p.y = c.railY(f, 104) + .05; let on = 0, apart = 0;
-  play(c, p, 4, () => { if (p.rail && !on) { on = 1; Object.assign(p, { tip: .6, tipV: 1.2, ...more }); } apart = Math.max(apart, p.astride); }); assert.ok(on); return { p, apart };
+  const c = rail(h), f = c.rails[0], p = rider(c, 104, board, { surface: 'air', airTime: .5, popped: true, v: 8, vy: -.5, yaw, heading: yaw, startYaw: yaw }); p.y = c.railY(f, 104) + .05; let on = 0, apart = 0; const said = []; // everything it told you: a ski can pop off in the tumble after "Racked it"
+  play(c, p, 4, () => { if (p.rail && !on) { on = 1; Object.assign(p, { tip: .6, tipV: 1.2, ...more }); } apart = Math.max(apart, p.astride); if (p.msg !== said.at(-1)) said.push(p.msg); }); assert.ok(on); return { p, apart, said: said.join(' ') };
 }
 test('Lose it on a low rail and you put a foot down on each side and ride on. On a tall one the rail gets there first', () => {
   for (const h of [.3, .45, .6]) { const { p, apart } = slip(h, 0, false); assert.equal(p.stats.falls, 0, h); assert.ok(p.v > 7 && apart > .8, h); assert.ok(!p.straddle); if (h < .5) assert.ok(Math.abs(p.x) > .2, 'both skis end up on one side: ' + p.x); }
-  for (const h of [.85, 1.1]) { const { p } = slip(h, 0, false); assert.equal(p.stats.falls, 1, h); assert.equal(p.msg.includes('Racked') || p.msg.includes('Yard'), true, p.msg); }
+  for (const h of [.85, 1.1]) { const { p, said } = slip(h, 0, false); assert.equal(p.stats.falls, 1, h); assert.ok(said.includes('Racked') || said.includes('Yard'), said); }
   assert.ok(roomOver({ tall: 1 }, { w: .1 }, .5) > 0 && roomOver({ tall: 1 }, { w: .1 }, .9) < 0);
 });
 test('A board has both feet on it, so there is no straddling: low is a step off, tall is a fall', () => {
