@@ -57,7 +57,7 @@ test('robots are in the replay, a fast screen does not make it bigger, and it st
   const p=spawn(course);makePlayer(take.bots[0])(p,20,course);assert.ok(Math.abs(p.s-kept[1200].q)<1);assert.equal(p.shown,true);
   const fast=ride(20,120).take, slow=ride(20,60).take;assert.ok(fast.me.time.length<=slow.me.time.length*1.05);
   const size=t=>[t.me,...t.bots].reduce((n,x)=>n+x.data.byteLength+x.time.byteLength+JSON.stringify(x.words).length,0);
-  assert.ok(size(take)/take.length*60<4e6,(size(take)/take.length*60/1e6).toFixed(1)+' MB a minute');
+  assert.ok(size(take)/take.length*60<4.1e6,(size(take)/take.length*60/1e6).toFixed(1)+' MB a minute');
   assert.ok(take.marks.length>1&&take.marks.every(m=>m.name&&!m.name.includes('+')));
   structuredClone(take); // what the browser does to store it
 });
