@@ -73,3 +73,16 @@ test('Friends online see you lean with the wall',()=>{
   }});
   assert.ok(tried);
 });
+test('a hand on the lip stays where you put it, and you drop back in on your board',async()=>{
+  const {MOVES}=await import('../public/movelist.js'), {animateRide}=await import('../public/freeride.js'), {makeRider}=await import('../public/rider.js'), THREE=await import('../public/vendor/three-0.170.0.module.min.js');
+  const m=MOVES.find(m=>m.id==='b-handplant'), c=m.hill();
+  for(const goofy of [false,true])for(const v of [12,12.6,14]){
+    const p=Object.assign(spawn(c,80,-4),{going:true,own:true,board:true,goofy},m.start(),{v}), r=makeRider({sport:'board',goofy}), mem={};let held=0, worst=0;
+    for(let t=0;t<6&&!m.to(p,t,mem);t+=1/120){
+      m.act(p,c,t,mem);advance(p,c,1/120,true);animateRide(p,r,c);
+      if(p.planting&&p.plant>.995&&p.plantT>.45){r.root.updateMatrixWorld(true);held++;worst=Math.max(worst,r.hands[goofy?0:1].localToWorld(new THREE.Vector3(0,-.05*r.H,0)).distanceTo(new THREE.Vector3(p.plantX+c.centre(p.plantS),p.plantY,p.plantS)));}
+    }
+    assert.ok(held>90,`${v} m/s: on the hand for ${held} steps`);assert.ok(worst<.08,`the palm is ${(worst*100).toFixed(1)} cm from its place`);
+    assert.equal(p.stats.falls,0);assert.ok(p.pipe,'back in the pipe');assert.match(p.msg,/^Handplant/);
+  }
+});
