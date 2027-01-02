@@ -16,9 +16,24 @@ export const SLEEVE = .62; // where a T-shirt ends: this far down the upper arm
 /* The body at the size the clothes are cut to: H is the height, g the build. `worn` says what is on over it: { top, sleeve: how far down the arm it goes }.
    Wherever something is worn the body draws in a little, so it never shows through a fold. A bare forearm, neck or wrist keeps its true size. */
 const creases = {}, welds = {}; // the shade in the body's folds, worked out once
+let fine = null;
+/* The figure comes with about five thousand points, too few for a muscle to show as more than a soft swell. Every triangle is cut into four, and each new
+   point is set on the curve its two neighbours' skin describes, so limbs stay round. Crowds keep the coarse figure. */
+function finer(a) {
+  const P = a.position[0], N = a.normal[0], F = a.wear[0], B = a.bone[0], S = a.share[0], I = a.index[0], n = P.length / 3, mids = new Map(), p = Array.from(P), nn = Array.from(N), f = Array.from(F), b = Array.from(B), sh = Array.from(S), idx = [];
+  const part = v => v < -3000 ? 0 : v > 17400 ? 2 : 1, mid = (i, j) => { if (i > j) [i, j] = [j, i]; const key = i * n + j, had = mids.get(key); if (had !== undefined) return had; const m = p.length / 3;
+    const d = [0, 1, 2].map(c => P[j * 3 + c] - P[i * 3 + c]), ni = [0, 1, 2].map(c => N[i * 4 + c] / 127), nj = [0, 1, 2].map(c => N[j * 4 + c] / 127), di = d[0] * ni[0] + d[1] * ni[1] + d[2] * ni[2], dj = d[0] * nj[0] + d[1] * nj[1] + d[2] * nj[2];
+    for (let c = 0; c < 3; c++) p.push((P[i * 3 + c] + P[j * 3 + c]) / 2 + (di * ni[c] - dj * nj[c]) / 8); const l = Math.hypot(ni[0] + nj[0], ni[1] + nj[1], ni[2] + nj[2]) || 1; for (let c = 0; c < 3; c++) nn.push((ni[c] + nj[c]) / l * 127); nn.push(0);
+    const same = part(F[i * 2]) === part(F[j * 2]), from = F[i * 2] <= F[j * 2] ? i : j; f.push(same ? (F[i * 2] + F[j * 2]) / 2 : F[from * 2], same ? (F[i * 2 + 1] + F[j * 2 + 1]) / 2 : F[from * 2 + 1]);
+    const by = new Map(); for (const v of [i, j]) for (let c = 0; c < 4; c++) if (S[v * 4 + c]) by.set(B[v * 4 + c], (by.get(B[v * 4 + c]) || 0) + S[v * 4 + c]); const top = [...by].sort((x, y) => y[1] - x[1]).slice(0, 4), sum = top.reduce((t, e) => t + e[1], 0); let left = 255;
+    for (let c = 0; c < 4; c++) { const e = top[c], v = e ? c === top.length - 1 ? left : Math.min(left, Math.round(e[1] / sum * 255)) : 0; left -= v; b.push(e ? e[0] : 0); sh.push(v); }
+    mids.set(key, m); return m; };
+  for (let t = 0; t < I.length; t += 3) { const x = I[t], y = I[t + 1], z = I[t + 2], xy = mid(x, y), yz = mid(y, z), zx = mid(z, x); idx.push(x, xy, zx, xy, y, yz, zx, yz, z, xy, yz, zx); }
+  return { position: [Float32Array.from(p)], normal: [Float32Array.from(nn)], wear: [Float32Array.from(f)], bone: [Uint8Array.from(b)], share: [Uint8Array.from(sh)], index: [Uint16Array.from(idx)] };
+}
 export function cutBody(H, g, worn = {}, lite) {
-  const { a, scale } = piece('body'), k = lite && a.lite_position ? 'lite_' : '', P = a[k + 'position'][0], N = a[k + 'normal'][0], F = a[k + 'wear'][0], n = P.length / 3, w = Math.sqrt(g), fat = mix(1, w, .7), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), wear = new Float32Array(n * 3), pulls = new Float32Array(n * 4), swells = new Float32Array(n * 4), found = [];
-  const B = a[k + 'bone'][0], S = a[k + 'share'][0], sl = Math.sin(SPLAY), cl = Math.cos(SPLAY), sa = Math.sin(ARM), ca = Math.cos(ARM);
+  const { a: coarse, scale } = piece('body'), a = lite ? coarse : fine ||= finer(coarse), k = lite && a.lite_position ? 'lite_' : lite ? 'lite' : '', P = a.position[0], N = a.normal[0], F = a.wear[0], n = P.length / 3, w = Math.sqrt(g), fat = mix(1, w, .7), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), wear = new Float32Array(n * 3), pulls = new Float32Array(n * 4), swells = new Float32Array(n * 4), found = [];
+  const B = a.bone[0], S = a.share[0], I = a.index[0], sl = Math.sin(SPLAY), cl = Math.cos(SPLAY), sa = Math.sin(ARM), ca = Math.cos(ARM);
   for (let i = 0; i < n; i++) {
     let x = P[i * 3] * scale; const y = P[i * 3 + 1] * scale, z = P[i * 3 + 2] * scale, side = x < 0 ? -1 : 1; x *= side; wear[i * 3] = F[i * 2] / 6000; wear[i * 3 + 1] = F[i * 2 + 1] / 60000 + (worn.sleeve < 1 && wear[i * 3] > -.5 && wear[i * 3] < 1 ? .06 : 0); // under a tee the base layer's own sleeve stops short of its hem
    
@@ -46,11 +61,11 @@ export function cutBody(H, g, worn = {}, lite) {
     pos[i * 3] = (X * side * slim - nx * (tight - relief)) * H; pos[i * 3 + 1] = (Y - ny * (tight - relief)) * H; pos[i * 3 + 2] = (.005 + (Z - .005) * slim - nz * (tight - relief)) * H; nor[i * 3] = nx; nor[i * 3 + 1] = ny; nor[i * 3 + 2] = nz;
   }
   // The light has to see the new shape too: every point faces the way its own triangles do, and points that lie on a seam of the figure share one direction.
-  { const I = a[k + 'index'][0], one = welds[k] ||= (() => { const at = new Map(), one = new Uint32Array(n); for (let i = 0; i < n; i++) { const key = P[i * 3] + ',' + P[i * 3 + 1] + ',' + P[i * 3 + 2], j = at.get(key); if (j === undefined) { at.set(key, i); one[i] = i; } else one[i] = j; } return one; })(), acc = new Float32Array(n * 3);
+  { const one = welds[k] ||= (() => { const at = new Map(), one = new Uint32Array(n); for (let i = 0; i < n; i++) { const key = P[i * 3] + ',' + P[i * 3 + 1] + ',' + P[i * 3 + 2], j = at.get(key); if (j === undefined) { at.set(key, i); one[i] = i; } else one[i] = j; } return one; })(), acc = new Float32Array(n * 3);
     for (let t = 0; t < I.length; t += 3) { const p = I[t] * 3, q = I[t + 1] * 3, r = I[t + 2] * 3, ux = pos[q] - pos[p], uy = pos[q + 1] - pos[p + 1], uz = pos[q + 2] - pos[p + 2], vx = pos[r] - pos[p], vy = pos[r + 1] - pos[p + 1], vz = pos[r + 2] - pos[p + 2], cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
       for (const v of [I[t], I[t + 1], I[t + 2]]) { const o = one[v] * 3; acc[o] += cx; acc[o + 1] += cy; acc[o + 2] += cz; } }
     for (let i = 0; i < n; i++) { const o = one[i] * 3, l = Math.hypot(acc[o], acc[o + 1], acc[o + 2]); if (l > 1e-12 && acc[o] * nor[i * 3] + acc[o + 1] * nor[i * 3 + 1] + acc[o + 2] * nor[i * 3 + 2] > 0) { nor[i * 3] = acc[o] / l; nor[i * 3 + 1] = acc[o + 1] / l; nor[i * 3 + 2] = acc[o + 2] / l; } } }
-  const geo = new THREE.BufferGeometry(), set = (k, arr, m, norm) => geo.setAttribute(k, new THREE.BufferAttribute(arr, m, norm)); set('position', pos, 3); set('normal', nor, 3); set('wear', wear, 3); set('pull', pulls, 4); set('swell', swells, 4); set('cave', creases[k + Math.round(g * 12) + (worn.top ? 't' : '')] ||= hollows(Float32Array.from(pos, v => v / H), a[k + 'index'][0]), 2);
+  const geo = new THREE.BufferGeometry(), set = (k, arr, m, norm) => geo.setAttribute(k, new THREE.BufferAttribute(arr, m, norm)); set('position', pos, 3); set('normal', nor, 3); set('wear', wear, 3); set('pull', pulls, 4); set('swell', swells, 4); set('cave', creases[k + Math.round(g * 12) + (worn.top ? 't' : '')] ||= hollows(Float32Array.from(pos, v => v / H), I), 2);
   const bone = Uint8Array.from(B), share = Uint8Array.from(S); for (let i = 0; i < n; i++) { // the neck turns with the head, a little at its root and all the way under the jaw
     const y = P[i * 3 + 1] * scale, o = i * 4, at = bone.subarray(o, o + 4).indexOf(12); if (at < 0 || F[i * 2] > -3000 || y < .28) continue; const was = share[o + at], to = Math.round(255 * nape(y, P[i * 3] * scale, P[i * 3 + 2] * scale)), rest = 255 - was; let sum = 0;
     for (let j = o; j < o + 4; j++) if (j !== o + at) sum += share[j] = rest ? Math.floor(share[j] * (255 - to) / rest) : 0; share[o + at] = 255 - sum; }
@@ -61,7 +76,7 @@ export function cutBody(H, g, worn = {}, lite) {
       const was = share[o + b] / both, to = mix(was, ease(mid - half, mid + half, f), .6), nb = Math.round(both * to); share[o + b] = nb; share[o + a] = both - nb; } }
   set('skinIndex', bone, 4); set('skinWeight', share, 4, true);
   // Under closed clothes only the parts an opening can show are drawn: the neck, the waist where a jacket lifts, the wrists and ankles, and the arms out of a T-shirt.
-  let index = a[k + 'index'][0]; if (worn.top) { const short = worn.sleeve < 1, seen = i => { const x = Math.abs(P[i * 3] * scale), y = P[i * 3 + 1] * scale, far = wear[i * 3]; return far > 2.9 ? far > 4.3 || y > -.1 : far > -.5 ? short || far > 1.45 : short || y > .235 ? short || x < .07 : worn.open && y > .17 && P[i * 3 + 2] > 0 ? x < .06 : y < .13; }; const l = []; for (let i = 0; i < index.length; i += 3) if (seen(index[i]) && seen(index[i + 1]) && seen(index[i + 2])) l.push(index[i], index[i + 1], index[i + 2]); index = new Uint16Array(l); }
+  let index = I; if (worn.top) { const short = worn.sleeve < 1, seen = i => { const x = Math.abs(P[i * 3] * scale), y = P[i * 3 + 1] * scale, far = wear[i * 3]; return far > 2.9 ? far > 4.3 || y > -.1 : far > -.5 ? short || far > 1.45 : short || y > .235 ? short || x < .07 : worn.open && y > .17 && P[i * 3 + 2] > 0 ? x < .06 : y < .13; }; const l = []; for (let i = 0; i < index.length; i += 3) if (seen(index[i]) && seen(index[i + 1]) && seen(index[i + 2])) l.push(index[i], index[i + 1], index[i + 2]); index = new Uint16Array(l); }
   // The head brings its own jaw and ears: the ones on this figure came through the cheeks as thin lines.
   { const l = [], low = i => F[i * 2] > -3000 || P[i * 3 + 1] * scale < .336; for (let i = 0; i < index.length; i += 3) if (low(index[i]) && low(index[i + 1]) && low(index[i + 2])) l.push(index[i], index[i + 1], index[i + 2]); index = new Uint16Array(l); }
   geo.setIndex(new THREE.BufferAttribute(index, 1)); return geo;
