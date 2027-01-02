@@ -16,3 +16,10 @@ test('everything a rider wears says what it is made of', () => {
   for (const kit of Object.keys(W.KITS)) for (const m of shapes(makeRider({ ...W.kit(kit), poles: true, extras: Object.keys(W.EXTRAS) }))) if (m.material.customProgramCacheKey?.().startsWith('gear')) { const s = m.geometry.attributes.stuff; assert.equal(s?.count, m.geometry.attributes.position.count, kit); for (const v of s.array) assert.ok(v >= 0 && v < Object.keys(STUFF).length); }
   const d = patches().image; assert.equal(d.data.length, d.width * d.height * 4 * d.depth);
 });
+test('no lump sticks out of the throat, and the neck has no ring round it on a bare face', async () => {
+  const A = await import('../public/anatomy.js'), T = await import('../public/tailor.js'), b = fs.readFileSync(new URL('../public/cloth/body.cloth', import.meta.url)); T.unpack('body', b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+  const g = A.cutBody(1, 1, { top: 1, sleeve: 2.4 }), p = g.attributes.position, w = g.attributes.wear; let seen = 0;
+  for (const i of new Set(g.index.array)) if (w.getX(i) < -.5 && p.getY(i) > .31) { seen++; assert.ok(p.getZ(i) < .045, `the throat stands ${p.getZ(i).toFixed(3)} out at ${p.getY(i).toFixed(3)}`); }
+  assert.ok(seen > 20);
+  const r = makeRider({ ...W.kit('track'), face: 'bare', hat: 'none', eyes: 'none', cm: 175 }), skin = shapes(r).find(m => m.material.customProgramCacheKey?.() === 'skin'); assert.ok(skin.geometry.attributes.nape.array.some(v => v > .9), 'the root of the neck stays with the shoulders'); assert.ok(skin.customDepthMaterial);
+});
