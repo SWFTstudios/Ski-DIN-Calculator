@@ -77,6 +77,7 @@ import rideHud from '../public/ridehud.js';
 import bar from '../public/bar.js';
 import statsJs from '../public/stats.js';
 import stats from './stats.js';
+import tally from './tally.js';
 import keysCss from '../public/keys.css';
 import menuCss from '../public/menu.css';
 import keys from '../public/keys.js';
@@ -134,6 +135,7 @@ import homeJump from '../public/homejump.js';
 import homeCoach from '../public/homecoach.js';
 import homeSame from '../public/homesame.js';
 import homeDrop from '../public/homedrop.js';
+import homeApp from '../public/homeapp.js';
 import homeFlight from '../public/homeflight.js';
 import trainPage from '../public/train.html';
 import trainJs from '../public/train.js';
@@ -247,6 +249,7 @@ import proJs from '../public/pro.js';
 import getPage from '../public/get.html';
 import getJs from '../public/get.js';
 import privacy from '../public/privacy.html';
+import countPage from '../public/count.html';
 import terms from '../public/terms.html';
 import strip from '../public/strip.js';
 import account from '../public/account.js';
@@ -531,7 +534,7 @@ const FILES = {
   '/entry.js': [entryJs, JS], '/shared.html': [sharedPage, HTML], '/parent.html': [parentPage, HTML], '/parent.js': [parentJs, JS],
   '/library': [libraryPage, HTML], '/library.html': [libraryPage, HTML], '/library.js': [libraryJs, JS], '/libfind.js': [libFind, JS], '/library.css': [libraryCss, CSS], '/movelist.js': [moveList, JS],
   '/showroom.js': [showroomJs, JS], '/teach.js': [teachJs, JS], '/teach.css': [teachCss, CSS], '/trickmoves.js': [trickMoves, JS], '/trickcoach.js': [trickCoach, JS],
-  '/': [home, HTML], '/home.css': [homeCss, CSS], '/home.js': [homeJs, JS], '/homedata.js': [homeData, JS], '/homejump.js': [homeJump, JS], '/homecoach.js': [homeCoach, JS], '/homeflight.js': [homeFlight, JS], '/homedrop.js': [homeDrop, JS], '/homesame.js': [homeSame, JS], '/train.html': [trainPage, HTML], '/train.js': [trainJs, JS], '/play': [index, HTML], '/demo': [index, HTML], '/demo.js': [demoJs, JS], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
+  '/': [home, HTML], '/home.css': [homeCss, CSS], '/home.js': [homeJs, JS], '/homedata.js': [homeData, JS], '/homeapp.js': [homeApp, JS], '/homejump.js': [homeJump, JS], '/homecoach.js': [homeCoach, JS], '/homeflight.js': [homeFlight, JS], '/homedrop.js': [homeDrop, JS], '/homesame.js': [homeSame, JS], '/train.html': [trainPage, HTML], '/train.js': [trainJs, JS], '/play': [index, HTML], '/demo': [index, HTML], '/demo.js': [demoJs, JS], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
   '/story.js': [storyJs, JS], '/storyui.js': [storyUi, JS], '/story.css': [storyCss, CSS], '/ink.js': [inkJs, JS], '/ink.css': [inkCss, CSS],
   '/loading.js': [loadingJs, JS], '/loading.css': [loadingCss, CSS], '/art/load-film.webp': [loadFilm, 'image/webp'], '/art/load-hollow.webp': [loadHollow, 'image/webp'], '/art/load-newyork.webp': [loadNewyork, 'image/webp'], '/art/load-rider.webp': [loadRider, 'image/webp'], '/art/load-foundry.webp': [loadFoundry, 'image/webp'], '/art/load-leviathan.webp': [loadLeviathan, 'image/webp'],
   '/calls.js': [callsJs, JS], '/clock.js': [clockJs, JS], '/clockui.js': [clockUi, JS], '/saves.js': [savesJs, JS], '/savesui.js': [savesUi, JS], '/favors.js': [favorsJs, JS], '/favorsui.js': [favorsUi, JS], '/closed.js': [closedJs, JS], '/patrol.js': [patrolJs, JS], '/news.js': [newsJs, JS], '/live.js': [liveJs, JS], '/art/news-patrol.webp': [newsPatrol, 'image/webp'], '/art/news-roam.webp': [newsRoam, 'image/webp'], '/art/news-people.webp': [newsPeople, 'image/webp'], '/art/news-hands.webp': [newsHands, 'image/webp'], '/art/news-live.webp': [newsLive, 'image/webp'], '/patrolui.js': [patrolUi, JS], '/patrolview.js': [patrolView, JS], '/patrol.css': [patrolCss, CSS], '/callsui.js': [callsUi, JS], '/voices.js': [voicesJs, JS], '/air.js': [airJs, JS], '/phonekit.js': [phoneKit, JS], '/phonesound.js': [phoneSound, JS], '/phonekit.css': [phoneKitCss, CSS], '/calls.css': [callsCss, CSS], '/wallet.js': [walletJs, JS], '/finds.js': [findsJs, JS], '/findsview.js': [findsView, JS], '/findsui.js': [findsUi, JS], '/finds.css': [findsCss, CSS], '/chimes.js': [chimesJs, JS],
@@ -560,7 +563,7 @@ const FILES = {
   '/guests.js': [guestsJs, JS], '/style.js': [styleJs, JS],
   '/split.js': [split, JS], '/votes.js': [votes, JS], '/seatmenu.js': [seatmenu, JS], '/phone.js': [phone, JS], '/cursor.js': [cursor, JS], '/qrscan.js': [qrScan, JS], '/qrread.js': [qrRead, JS], '/callouts.js': [callouts, JS], '/looks.js': [looks, JS], '/soundtrack.js': [soundtrack, JS], '/procut.js': [procut, JS], '/timeline.js': [timeline, JS], '/padedit.js': [padEdit, JS], '/party.js': [party, JS], '/party.css': [partyCss, CSS], '/link.js': [link, JS], '/qr.js': [qr, JS], '/pad.html': [padPage, HTML], '/pad.js': [padJs, JS], '/pad.css': [padCss, CSS], '/poling.js': [poling, JS], '/feet.js': [feetJs, JS], '/film.js': [filmModel, JS], '/storyboard.js': [storyboard, JS],
   '/pov.js': [pov, JS], '/headcam.js': [headcam, JS], '/neck.js': [neck, JS], '/sight.js': [sight, JS], '/chop.js': [chop, JS], '/needle.js': [needle, JS], '/rocks.js': [rocks, JS], '/goggles.js': [goggles, JS], '/wet.js': [wet, JS], '/save.js': [save, JS], '/footing.js': [footing, JS], '/catch.js': [catch_, JS], '/freespin.js': [freespin, JS], '/stills.js': [stills, JS], '/lessons.js': [lessons, JS], '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/find.js': [find, JS], '/clips.js': [clips, JS],
-  '/fluid.js': [fluid, JS], '/surfaces.js': [surfaces, JS], '/alive.js': [alive, JS], '/snowman.js': [snowman, JS], '/habits.js': [habits, JS], '/easy.js': [easy, JS], '/walks.js': [walks, JS], '/sweep.js': [sweep, JS], '/tremor.js': [tremor, JS], '/sync.js': [sync, JS], '/safety.js': [safety, JS], '/review.html': [review, HTML], '/review.js': [reviewJs, JS], '/cloud.js': [cloud, JS], '/project.js': [project, JS], '/mark.js': [mark, JS], '/offer.js': [offer, JS], '/pro.html': [proPage, HTML], '/pro.js': [proJs, JS], '/privacy.html': [privacy, HTML], '/terms.html': [terms, HTML], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/freeride.js': [freeride, JS], '/takeoff.js': [takeoff, JS], '/real.js': [real, JS], '/takes.js': [takes, JS], '/form.js': [airForm, JS], '/huck.js': [huck, JS], '/world.js': [world, JS], '/sound.js': [sound, JS], '/course.js': [course, JS], '/ruka.js': [ruka, JS], '/tremblant.js': [tremblant, JS], '/resorts.js': [resorts, JS], '/joins.js': [joins, JS], '/forks.js': [forks, JS], '/tremblantmap.js': [tremblantmap, JS], '/trailmap.js': [trailmap, JS], '/contours.js': [contours, JS], '/mountain.js': [mountain, JS], '/powder.js': [powder, JS], '/prints.js': [prints, JS], '/caked.js': [caked, JS], '/body.js': [body, JS], '/kit.js': [kit, JS], '/gloves.js': [gloves, JS], '/wear.js': [wear, JS], '/headgear.js': [headgear, JS], '/flow.js': [flow, JS], '/wardrobe.js': [wardrobe, JS], '/coach.js': [coach, JS], '/coachview.js': [coachView, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS], '/sideflip.js': [sideflip, JS], '/whip.js': [whip, JS], '/hopon.js': [hopon, JS], '/recoil.js': [recoil, JS],
+  '/fluid.js': [fluid, JS], '/surfaces.js': [surfaces, JS], '/alive.js': [alive, JS], '/snowman.js': [snowman, JS], '/habits.js': [habits, JS], '/easy.js': [easy, JS], '/walks.js': [walks, JS], '/sweep.js': [sweep, JS], '/tremor.js': [tremor, JS], '/sync.js': [sync, JS], '/safety.js': [safety, JS], '/review.html': [review, HTML], '/review.js': [reviewJs, JS], '/cloud.js': [cloud, JS], '/project.js': [project, JS], '/mark.js': [mark, JS], '/offer.js': [offer, JS], '/pro.html': [proPage, HTML], '/pro.js': [proJs, JS], '/privacy.html': [privacy, HTML], '/count.html': [countPage, HTML], '/terms.html': [terms, HTML], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/freeride.js': [freeride, JS], '/takeoff.js': [takeoff, JS], '/real.js': [real, JS], '/takes.js': [takes, JS], '/form.js': [airForm, JS], '/huck.js': [huck, JS], '/world.js': [world, JS], '/sound.js': [sound, JS], '/course.js': [course, JS], '/ruka.js': [ruka, JS], '/tremblant.js': [tremblant, JS], '/resorts.js': [resorts, JS], '/joins.js': [joins, JS], '/forks.js': [forks, JS], '/tremblantmap.js': [tremblantmap, JS], '/trailmap.js': [trailmap, JS], '/contours.js': [contours, JS], '/mountain.js': [mountain, JS], '/powder.js': [powder, JS], '/prints.js': [prints, JS], '/caked.js': [caked, JS], '/body.js': [body, JS], '/kit.js': [kit, JS], '/gloves.js': [gloves, JS], '/wear.js': [wear, JS], '/headgear.js': [headgear, JS], '/flow.js': [flow, JS], '/wardrobe.js': [wardrobe, JS], '/coach.js': [coach, JS], '/coachview.js': [coachView, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS], '/sideflip.js': [sideflip, JS], '/whip.js': [whip, JS], '/hopon.js': [hopon, JS], '/recoil.js': [recoil, JS],
   '/art/corvid-ski.webp': [artCorvidSki, 'image/webp'],
   '/art/corvid-board.webp': [artCorvidBoard, 'image/webp'],
   '/art/daybreak-ski.webp': [artDaybreakSki, 'image/webp'],
@@ -607,6 +610,7 @@ export default {
     const at = new URL(req.url).pathname;
     if (at === '/api/kiosk') return line(req);
     if (at === '/api/stats') return stats(req, env);
+    if (at === '/api/tally') return tally(req, env);
     if (at === '/api/live' || at === '/updates.json') {
       const all = versions(updatesText, sw, env.LIVE?.timestamp);
       return at === '/api/live' ? live(all, new URL(req.url).searchParams.get('v')) : Response.json(all, { headers: { 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' } });
@@ -619,8 +623,8 @@ export default {
     if (PIECES.has(at)) return ground(req, env, PIECES.get(at));
     const path = at, f = FILES[path];
     if (!f || SHARED.has(path) && !strangers(env)) return new Response('Not found', { status: 404 });
-    // The game shows the gear page inside itself; nothing else may be framed.
+    // The game shows the gear page inside itself, and stats.js an empty one for Google's script; nothing else may be framed.
     const cache = path.startsWith('/vendor/') ? 'public, max-age=31536000, immutable' : 'no-cache';
-    return new Response(req.method === 'HEAD' ? null : f[0], { headers: { 'content-type': f[1], 'cache-control': cache, 'x-content-type-options': 'nosniff', 'x-frame-options': path === '/gear.html' ? 'SAMEORIGIN' : 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin' } });
+    return new Response(req.method === 'HEAD' ? null : f[0], { headers: { 'content-type': f[1], 'cache-control': cache, 'x-content-type-options': 'nosniff', 'x-frame-options': path === '/count.html' || path === '/gear.html' ? 'SAMEORIGIN' : 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin' } });
   }
 };

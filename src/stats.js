@@ -2,14 +2,14 @@
    GET /api/stats says which counters are switched on. POST passes a few counts on to PostHog, so a player's browser never talks to PostHog and PostHog never gets their internet address.
    Only the events and fields named here get through, whatever the page sends. */
 const json = (b, status = 200) => Response.json(b, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
-export const EVENTS = { page: ['page'], loaded: ['seconds'], load_failed: [], menu: ['page'], run: ['place', 'sport', 'points'], lesson: ['name', 'sport'], welcome: ['level', 'sport'] };
+export const EVENTS = { page: ['page'], loaded: ['seconds'], load_failed: [], menu: ['page'], run: ['place', 'sport', 'points'], lesson: ['name', 'sport'], welcome: ['level', 'sport'], click: ['name', 'page'], get_app: ['device', 'way', 'from'], app_added: ['device'] };
 const HOSTS = { us: 'https://us.i.posthog.com', eu: 'https://eu.i.posthog.com' }, MOST = 20;
 export const counters = env => ({ cloudflare: /^[0-9a-f]{32}$/.test(env.CF_BEACON) ? env.CF_BEACON : '', google: /^G-[A-Z0-9]{4,16}$/.test(env.GA_ID) ? env.GA_ID : '', posthog: /^phc_\w{20,80}$/.test(env.POSTHOG_KEY) });
 const fine = v => typeof v === 'number' ? Number.isFinite(v) && v >= 0 && v < 1e7 : typeof v === 'string' && /^[\w-]{1,32}$/.test(v);
 export function tidy(b) {
   if (!/^[0-9a-f]{32}$/.test(b?.id) || !Array.isArray(b.events)) return null;
-  return b.events.slice(0, MOST).filter(e => e && Object.hasOwn(EVENTS, e.name)).map(e => ({ event: e.name, distinct_id: b.id,
-    properties: { ...Object.fromEntries(EVENTS[e.name].filter(k => fine(e[k])).map(k => [k, e[k]])), $process_person_profile: false, $geoip_disable: true } }));
+  return b.events.slice(0, MOST).filter(e => e && Object.hasOwn(EVENTS, e.event)).map(e => ({ event: e.event, distinct_id: b.id,
+    properties: { ...Object.fromEntries(EVENTS[e.event].filter(k => fine(e[k])).map(k => [k, e[k]])), $process_person_profile: false, $geoip_disable: true } }));
 }
 export default async function stats(req, env, send = fetch) {
   const on = counters(env);
