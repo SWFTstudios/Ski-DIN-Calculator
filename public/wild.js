@@ -52,7 +52,7 @@ const TILE = 12, STEP = 1.2;
 export function sprouts(course, a, b) { // everything that grows in one square: {s, x, k, pick}
   const out = []; if (course.decor?.indoor || course.city || course.street) return out;
   for (let i = 0; i < TILE / STEP; i++) for (let j = 0; j < TILE / STEP; j++) {
-    const p = a * TILE / STEP + i, q = b * TILE / STEP + j, s = (p + roll(p, q)) * STEP, x = (q + roll(q + 31, p)) * STEP, r = roll(p + 11, q + 5); if (s < 4 || s > course.length || course.decor?.wild && s < 2100 + 260 * roll(p >> 3, q >> 3)) continue; // nothing grows on the high rock
+    const p = a * TILE / STEP + i, q = b * TILE / STEP + j, s = (p + roll(p, q)) * STEP, x = (q + roll(q + 31, p)) * STEP, r = roll(p + 11, q + 5); const out_ = course.land && course.land.inside(s, x) < 1; if (out_ ? course.woods(s, x) < .04 : s < 4 || s > course.length || course.decor?.wild && s < 2100 + 260 * roll(p >> 3, q >> 3)) continue; // nothing grows on the high rock
     const patch = soft(s / 7 + 40, x / 7 + 90) * .65 + soft(s / 23, x / 23 + 11) * .35; if (patch < .47) continue; // it grows in patches, bare snow between them
     const loose = course.snow(s, x); if (loose < .3) continue; // the groomer keeps a trail clean, and people the base
     if (r > ease((patch - .45) / .2) * (loose > .8 ? .4 : .95)) continue; // deep snow buries most of it

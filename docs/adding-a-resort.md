@@ -42,7 +42,7 @@ The ground does not fit in the Worker, so it is one file per resort in the `laps
 
 ## Free roam
 
-One piece of ground for the whole mountain, with no edges: `public/land/<prefix>roam.js`. Nine mountains have one, Tremblant and Ruka too.
+One piece of ground for the whole mountain, `public/land/<prefix>roam.js`. What lies outside it is in `docs/open-world.md`: add the resort to a region in tools/wild.py too. Nine mountains have one, Tremblant and Ruka too.
 
     python3 tools/roam.py <id>              # ground, tree cover, trails, links and lifts, 200 KB to 2.2 MB
     node tools/backwoods.mjs <prefix>roam   # the made-up paths and cabins, always after roam.py

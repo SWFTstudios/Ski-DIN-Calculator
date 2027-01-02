@@ -6,7 +6,8 @@ import { RICH } from './rich.js';
 import { cover } from './powder.js';
 import { onSquare } from './prints.js';
 import { drawJib } from './jibs.js';
-import { CELL, PAD } from './roam.js';
+import { CELL } from './roam.js';
+import { makeWildview } from './wildview.js';
 import { peakProps, rocky } from './peaksview.js';
 import { makeVillages } from './villageview.js';
 import { liftLine } from './liftline.js';
@@ -61,7 +62,7 @@ export function makeRoam(course, dark) {
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
       const s = s0 + i * d, x = x0 + j * d, k = (i + 1) * W + j + 1, a = (Y[k + 1] - Y[k - 1]) / 2 / d, b = (Y[k + W] - Y[k - W]) / 2 / d, l = Math.hypot(a, b, 1), f = soft[i * (n + 1) + j] = wild ? Math.max(.8, course.snow(s, x)) : course.snow(s, x); // where nobody has been there are no old tracks to draw
       pos.push(x, Y[k], s); nor.push(-a / l, 1 / l, -b / l); uv.push((x * c - s * e) / 2.4, (s * c + x * e) / 2.4);
-      const shade = 1 - (size > FINE ? .3 : .08) * course.woods(s, x) * Math.min(1, f * 2), v = (f > .3 ? .985 : 1 - .05 * noise(s * .33, x * .5)) * shade, lip = size > FINE ? 0 : Math.max(Math.min(1, course.lump(s, x)), course.trod(s, x) ? .8 * (1 - course.trod(s, x).deep) : 0), rock = course.made ? rocky(course, s, x) : null; const t = glow ? glow(s, x) : WHITE; if (rock) col.push(...rock.map((r, i) => mix(v * [.975, .988, 1][i], r, rock.k) * t[i])); else col.push(v * (.975 - .2 * lip) * t[0], v * (.988 - .11 * lip) * t[1], v * t[2]);
+      const shade = 1 - (size > FINE ? .3 : .08) * course.woods(s, x) * Math.min(1, f * 2), v = (f > .3 ? .985 : 1 - .05 * noise(s * .33, x * .5)) * shade, lip = size > FINE ? 0 : Math.max(Math.min(1, course.lump(s, x)), course.trod(s, x) ? .8 * (1 - course.trod(s, x).deep) : 0), rock = course.made ? rocky(course, s, x) : wide && course.land.inside(s, x) < 1 ? wide.stone(s, x, l) : null; const t = glow ? glow(s, x) : WHITE; if (rock) col.push(...rock.map((r, i) => mix(v * [.975, .988, 1][i], r, rock.k) * t[i])); else col.push(v * (.975 - .2 * lip) * t[0], v * (.988 - .11 * lip) * t[1], v * t[2]);
     }
     // The skirt goes straight down from the edge, all the way round. The edge itself stays where the snow is, or there would be a dip to step in.
     const rim = []; if (skirt) { for (let j = n; j > 0; j--) rim.push(j); for (let i = 0; i < n; i++) rim.push(i * (n + 1)); for (let j = 0; j < n; j++) rim.push(n * (n + 1) + j); for (let i = n; i > 0; i--) rim.push(i * (n + 1) + n); }
@@ -78,13 +79,17 @@ export function makeRoam(course, dark) {
     };
     g.fill(); g.computeBoundingSphere(); const o = new THREE.Mesh(g, mats); o.receiveShadow = size === FINE; o.renderOrder = 2; /* after everything else: see powder.js */ return add(o);
   }
+  // Squares are counted from this corner, so none ever has a number below zero. The corner itself is a whole number of squares from where the mountain begins.
+  const [S0, S1, X0, X1] = course.ends, O = [Math.floor(S0 / MID) * MID, Math.floor((X0 + side) / MID) * MID - side];
+  // Bare rock where it is too steep for snow to lie, out on the land around the resorts. The same places as on the far mountains.
+  const wide = course.land ? makeWildview(course) : null; if (wide) { const was = wide.group.parent; if (!was) all.add(wide.group); }
   // The whole mountain in 48 metre steps, a little lower than it is so it never shows through, with its forests painted on.
-  {
+  if (!wide) {
     // Made-up ground has craters and cracks narrower than these steps, so the lowest snow nearby counts.
     const low = course.made ? (s, x) => { let y = 1e9; for (const a of [-20, -10, 0, 10, 20]) for (const b of [-20, -10, 0, 10, 20]) y = Math.min(y, course.ground(s + a, x + b)); return y; } : course.ground;
-    const D = course.made ? 32 : 48, a = Math.ceil((course.length + PAD * 2) / D), b = Math.ceil((side + PAD) * 2 / D), pos = [], nor = [], col = [], q = [];
+    const D = course.made ? 32 : 48, a = Math.ceil((S1 - S0) / D), b = Math.ceil((X1 - X0) / D), pos = [], nor = [], col = [], q = [];
     for (let i = 0; i <= a; i++) for (let j = 0; j <= b; j++) {
-      const s = i * D - PAD, x = j * D - side - PAD, k = [(course.ground(s, x + D) - course.ground(s, x - D)) / 2 / D, (course.ground(s + D, x) - course.ground(s - D, x)) / 2 / D], l = Math.hypot(...k, 1), w = clamp(course.woods(s, x) * 1.15) * .86, edge = Math.min(s, course.length - s, side - Math.abs(x)) + PAD;
+      const s = i * D + S0, x = j * D + X0, k = [(course.ground(s, x + D) - course.ground(s, x - D)) / 2 / D, (course.ground(s + D, x) - course.ground(s - D, x)) / 2 / D], l = Math.hypot(...k, 1), w = clamp(course.woods(s, x) * 1.15) * .86, edge = Math.min(s - S0, S1 - s, x - X0, X1 - x);
       pos.push(x, low(s, x) - 5 - Math.max(0, 90 - edge) * 2, s); nor.push(-k[0] / l, 1 / l, -k[1] / l); const t = glow ? glow(s, x) : WHITE, rock = course.made ? rocky(course, s, x) : null; col.push(...[[.97, .12], [.98, .19], [1, .24]].map(([a, b], i) => mix(rock ? mix(a, rock[i], rock.k) : a, b, w) * t[i]));
       if (i && j) { const u = i * (b + 1) + j; q.push(u - b - 2, u - 1, u - b - 1, u - b - 1, u - 1, u); }
     }
@@ -170,8 +175,8 @@ export function makeRoam(course, dark) {
   const away = (s0, x0, size) => { let d = 1e9; for (const e of eyes) d = Math.min(d, Math.hypot(Math.max(s0 - e.s, 0, e.s - s0 - size), Math.max(x0 - e.x, 0, e.x - x0 - size))); return d; }; // metres from you, or whoever is nearest, to a square
   // Squares of one size within `far`, nearest first.
   function around(size, far) {
-    const out = [], seen = eyes.length > 1 ? new Set() : null; for (const e of eyes) { const u = e.s + PAD, v = e.x + side + PAD; for (let i = Math.max(0, Math.floor((u - far) / size)); i <= (u + far) / size; i++) for (let j = Math.max(0, Math.floor((v - far) / size)); j <= (v + far) / size; j++) {
-      if (seen) { const k = i * 4096 + j; if (seen.has(k)) continue; seen.add(k); } const s0 = i * size - PAD, x0 = j * size - side - PAD, a = away(s0, x0, size); if (a <= far && s0 + 10 < course.length + PAD && x0 + 10 < side + PAD) out.push([i * 4096 + j, s0, x0, a, i, j]); } } return out.sort((a, b) => a[3] - b[3]); }
+    const out = [], seen = eyes.length > 1 ? new Set() : null; for (const e of eyes) { const u = e.s - O[0], v = e.x - O[1]; for (let i = Math.max(0, Math.floor((u - far) / size)); i <= (u + far) / size; i++) for (let j = Math.max(0, Math.floor((v - far) / size)); j <= (v + far) / size; j++) {
+      if (seen) { const k = i * 4096 + j; if (seen.has(k)) continue; seen.add(k); } const s0 = i * size + O[0], x0 = j * size + O[1], a = away(s0, x0, size); if (a <= far && s0 + 10 < S1 && x0 + 10 < X1) out.push([i * 4096 + j, s0, x0, a, i, j]); } } return out.sort((a, b) => a[3] - b[3]); }
   const clear = (map, size, far) => { for (const [k, o] of map) if (away(o.s0, o.x0, size) > far) { map.delete(k); if (o.m.isGroup) { o.m.children.forEach(c => { c.geometry.dispose(); c.dispose?.(); }); o.m.removeFromParent(); } else drop(o.m); } };
   function keep(map, size, far, make, budget) { let n = 0; for (const [k, s0, x0, , i, j] of around(size, far)) if (!map.has(k)) { if (n >= budget) break; n++; map.set(k, { m: make(s0, x0), s0, x0, i, j }); } return n; }
   let covered = '';
@@ -190,7 +195,7 @@ export function makeRoam(course, dark) {
     const wait = [];
     for (const p of props) { const a = gap(p.s, p.x), far = course.made && p.far < 1e3 ? p.far * RICH.keen : p.far; if (a < far && !p.g) wait.push([p.far > 9e3 ? 0 : a, p]); if (a > far + 60 && p.g) { p.g.traverse(o => { o.geometry?.dispose(); if (o.sign) { o.sign.dispose(); o.material.dispose(); } }); p.g.removeFromParent(); p.g = null; } }
     for (const [, p] of wait.sort((a, b) => a[0] - b[0]).slice(0, budget > 1 ? 50 : 1)) p.g = add(p.make());
-    return made;
+    return made + wait.length;
   }
   const move = () => { const p = course.here(); here = { s: p.s, x: p.x }; eyes = watched?.length ? watched.map(p => ({ s: p.s, x: p.x })) : [here]; };
   /* What has been dug or packed since the last picture: the snow there is worked out again, and nothing else is. */
@@ -213,12 +218,14 @@ export function makeRoam(course, dark) {
   }
   // The height of the fine snow as it is drawn at a spot, triangle by triangle (prints.js).
   function drawn(s, x) {
-    const i = Math.floor((s + PAD) / FINE), j = Math.floor((x + side + PAD) / FINE), o = fine.get(i * 4096 + j); if (!o || inPipe(s, x) || heaped(s, x)) return top(s, x);
+    const i = Math.floor((s - O[0]) / FINE), j = Math.floor((x - O[1]) / FINE), o = fine.get(i * 4096 + j); if (!o || inPipe(s, x) || heaped(s, x)) return top(s, x);
     const n = 64, d = FINE / n, u = clamp(Math.floor((s - o.s0) / d), 0, n - 1), v = clamp(Math.floor((x - o.x0) / d), 0, n - 1), a = u * (n + 1) + v; return onSquare(o.m.geometry.attributes.position.array, a, a + n + 1, a + 1, a + n + 2, x, s);
   }
   return { group: all, ground: top, drawn, floor: course.made ? (s, x) => rocky(course, s, x) : null, see: course.decor.far || see, tint: glow, night: dark ? 1 : 0, north: false, hall: false, lamp: () => null,
     watch(list) { watched = list; }, // [{s, x}] for everyone on this screen, or null for just you
-    build() { move(); town.update(here.s, here.x, 0, 1e9, eyes); refresh(200); dig(); stake(); },
-    update(s, dt) { move(); dig(); stake(); clock += dt; for (const p of props) if (p.g && p.tick) p.tick(clock, here); town.update(here.s, here.x, dt, 2, eyes); if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
-    dispose() { town.dispose(); all.removeFromParent(); all.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.sign?.dispose(); }); } };
+    // Laid out a piece at a time round a spot you are on your way to, before anyone sees it. Gives back how much there is still to do.
+    ready(s, x) { eyes = [here = { s, x }]; return refresh(1); },
+    wide: !!wide, air: (near, far) => wide?.clear(near, far), build() { move(); if (wide) all.add(wide.group); wide?.follow(here.s, here.x, 1e4); town.update(here.s, here.x, 0, 1e9, eyes); refresh(200); dig(); stake(); },
+    update(s, dt) { move(); wide?.follow(here.s, here.x, 1); dig(); stake(); clock += dt; for (const p of props) if (p.g && p.tick) p.tick(clock, here); town.update(here.s, here.x, dt, 2, eyes); if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
+    dispose() { wide?.group.removeFromParent(); /* a neighbour can go on using it */ town.dispose(); all.removeFromParent(); all.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.sign?.dispose(); }); } };
 }
