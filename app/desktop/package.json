@@ -1,5 +1,5 @@
 {
-  "name": "steez-desktop",
+  "name": "swft-snow",
   "private": true,
   "version": "1.0.0",
   "description": "The SWFT SNOW game for Mac and Windows",
@@ -16,7 +16,7 @@
     "icon": "../../public/icon.png",
     "mac": {
       "target": [{ "target": "dmg", "arch": ["universal"] }],
-      "artifactName": "STEEZ-mac.dmg",
+      "artifactName": "SWFT-SNOW-mac.dmg",
       "category": "public.app-category.sports-games",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
@@ -24,7 +24,7 @@
       "entitlementsInherit": "mac.entitlements",
       "extendInfo": { "NSCameraUsageDescription": "To scan your gear or a code. Nothing is filmed.", "NSMicrophoneUsageDescription": "To record your own voice for a film.", "NSBluetoothAlwaysUsageDescription": "To ride with a wireless controller." }
     },
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "STEEZ-windows.exe" },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "SWFT-SNOW-windows.exe" },
     "nsis": { "oneClick": true, "perMachine": false }
   }
 }

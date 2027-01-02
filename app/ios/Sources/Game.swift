@@ -77,7 +77,7 @@ final class Game: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScript
   private func keep(_ b: [String: Any]) {
     switch b["do"] as? String {
     case "begin":
-      let name = ((b["name"] as? String) ?? "STEEZ").replacingOccurrences(of: "/", with: "-")
+      let name = ((b["name"] as? String) ?? "SWFT SNOW").replacingOccurrences(of: "/", with: "-")
       let u = FileManager.default.temporaryDirectory.appendingPathComponent(name)
       FileManager.default.createFile(atPath: u.path, contents: nil); place = u; file = try? FileHandle(forWritingTo: u)
     case "add": if let s = b["data"] as? String, let d = Data(base64Encoded: s) { file?.write(d) }

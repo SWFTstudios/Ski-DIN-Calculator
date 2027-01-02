@@ -112,7 +112,7 @@ export async function pay(req, env, path, user, body, now, origin) {
 
 /* ---------- the computer downloads ---------- */
 // The installers wait in the laps-clips bucket. Only somebody who owns the game can fetch one.
-const APPS = { mac: ['apps/STEEZ-mac.dmg', 'application/x-apple-diskimage'], windows: ['apps/STEEZ-windows.exe', 'application/vnd.microsoft.portable-executable'] };
+const APPS = { mac: ['apps/SWFT-SNOW-mac.dmg', 'application/x-apple-diskimage'], windows: ['apps/SWFT-SNOW-windows.exe', 'application/vnd.microsoft.portable-executable'] };
 export async function download(env, path, user) {
   if (!gameSale(env)) return fail('missing', 404); if (!user) return fail('signed_out', 401);
   if (user.role !== 'owner' && !await hasGame(env, user.id)) return fail('buy', 403);

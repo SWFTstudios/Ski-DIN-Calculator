@@ -21,7 +21,7 @@
     // Keep hold of what a blob: link stands for, because the phone can't download one itself.
     URL.createObjectURL = o => { const u = make.call(URL, o); if (o instanceof Blob) blobs.set(u, o); return u; };
     URL.revokeObjectURL = u => { blobs.delete(u); drop.call(URL, u); };
-    const save = a => { const b = a.hasAttribute('download') && blobs.get(a.href); if (b) hand(b, a.download || 'STEEZ', 'save').catch(console.error); return !!b; };
+    const save = a => { const b = a.hasAttribute('download') && blobs.get(a.href); if (b) hand(b, a.download || 'SWFT SNOW', 'save').catch(console.error); return !!b; };
     HTMLAnchorElement.prototype.click = function () { if (!save(this)) click.call(this); };
     addEventListener('click', e => { const a = e.target.closest?.('a[download]'); if (a && save(a)) e.preventDefault(); }, true);
   }

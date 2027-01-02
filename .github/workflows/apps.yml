@@ -17,8 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { on: macos-15, app: mac, run: 'dist/mac*/SWFT\ SNOW.app/Contents/MacOS/SWFT\ SNOW', file: STEEZ-mac.dmg }
-          - { on: windows-latest, app: windows, run: 'dist/win-unpacked/SWFT\ SNOW.exe', file: STEEZ-windows.exe }
+          - { on: macos-15, app: mac, run: 'dist/mac*/SWFT\ SNOW.app/Contents/MacOS/SWFT\ SNOW', file: SWFT-SNOW-mac.dmg }
+          - { on: windows-latest, app: windows, run: 'dist/win-unpacked/SWFT\ SNOW.exe', file: SWFT-SNOW-windows.exe }
     runs-on: ${{ matrix.on }}
     timeout-minutes: 40
     defaults: { run: { shell: bash, working-directory: app/desktop } }
@@ -43,7 +43,7 @@ jobs:
           npx electron-builder --publish never $PLAIN
           ls -la dist
       - uses: actions/upload-artifact@v4
-        with: { name: 'STEEZ-${{ matrix.app }}', path: 'app/desktop/dist/${{ matrix.file }}', retention-days: 14, compression-level: 0, if-no-files-found: error }
+        with: { name: 'SWFT-SNOW-${{ matrix.app }}', path: 'app/desktop/dist/${{ matrix.file }}', retention-days: 14, compression-level: 0, if-no-files-found: error }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'check-${{ matrix.app }}', path: 'app/desktop/dist/check.png*', retention-days: 14 }
@@ -71,9 +71,9 @@ jobs:
           emulator-options: -no-window -gpu guest -noaudio -no-boot-anim -no-snapshot
           script: bash app/android/check.sh
       - name: Make the download
-        run: node app/build.mjs android && gradle -p app/android assembleDebug && cp app/android/app/build/outputs/apk/debug/app-debug.apk out/STEEZ-android.apk
+        run: node app/build.mjs android && gradle -p app/android assembleDebug && cp app/android/app/build/outputs/apk/debug/app-debug.apk out/SWFT-SNOW-android.apk
       - uses: actions/upload-artifact@v4
-        with: { name: STEEZ-android, path: out/STEEZ-android.apk, retention-days: 14, compression-level: 0, if-no-files-found: error }
+        with: { name: SWFT-SNOW-android, path: out/SWFT-SNOW-android.apk, retention-days: 14, compression-level: 0, if-no-files-found: error }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: check-android, path: 'out/check.*', retention-days: 14 }
