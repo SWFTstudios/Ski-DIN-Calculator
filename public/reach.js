@@ -11,5 +11,5 @@ export function makeDoable(){
   const from=new Set();
   return {add(f){from.add(f);return ()=>from.delete(f);},
     // One that breaks must not take the others with it.
-    list(p){const all=[];for(const f of from){try{for(const o of f(p)||[])if(o?.label&&typeof o.run==='function')all.push(o);}catch(e){from.delete(f);console.error(e);}}return sorted(all);}};
+    list(p){const all=[];for(const f of from){try{for(const o of f(p)||[])if(o?.label&&typeof o.run==='function'&&(!(p?.sled>0)||o.id==='sled')/* on a snowmobile you can only get off */)all.push(o);}catch(e){from.delete(f);console.error(e);}}return sorted(all);}};
 }

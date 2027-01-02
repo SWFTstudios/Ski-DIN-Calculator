@@ -32,7 +32,7 @@ export function tiles(p,w={}){
 export function makeHandsUI({world,host,run,hang,company=()=>false,names,esc,open:opened,rand=Math.random}){
   const el=document.createElement('div');el.id='hands';el.hidden=true;el.setAttribute('role','group');el.setAttribute('aria-label','What your hands can do');host.append(el);
   let drawn='', list=[];
-  const free=p=>!!p?.foot&&!p.fix&&!p.tumble&&!p.down&&!p.seated&&!p.crawling;
+  const free=p=>!!p?.foot&&!(p.sled>0)&&!p.fix&&!p.tumble&&!p.down&&!p.seated&&!p.crawling;
   const around=()=>{const W=world(), H=W?.hang;return {balls:W?.life?.can?W.life.pocket:null,base:!!H?.on,say:!!company()};};
   function draw(){
     if(el.hidden)return;const p=world()?.stats();if(!free(p)||hang()?.open)return shut();
