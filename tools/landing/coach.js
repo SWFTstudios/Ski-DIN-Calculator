@@ -23,14 +23,14 @@ function joints(){const {me,cam}=window.__stage();me.root.updateWorldMatrix(true
 const m=TRICKS.byId['360safety'].motion;
 // The athlete rides the same trick with legs that bend less, a back that stays up and arms that hang.
 const stiffen=()=>{const {me}=window.__stage(),pose=me.pose;me.pose=p=>pose({...p,crouch:(p.crouch||0)*.42,tuck:(p.tuck||0)*.5,lean:(p.lean||0)*.3-.1,arms:(p.arms||0)*.4});};
-window.trick=async who=>{size(600,640);W.setMe(kit(J[who]));await settle();if(who==='athlete')stiffen();W.show();W.demo(m,()=>{});W.run(false);W.size(600,640);};
+window.trick=async who=>{size(600,640);W.begin();W.setMe(kit(J[who]));await settle();if(who==='athlete')stiffen();W.show();W.demo(m,()=>{});W.run(false);W.size(600,640);};
 window.frame=i=>{const d=J.LO+(J.HI-J.LO)*i/(J.N-1);W.seek(d);return [grab(),joints(),d];};
-window.fit=async board=>{size(900,1100);W.setMe(kit(board?{...J.athlete,sport:'board'}:J.model,{cm:178}));await settle();W.still(true);W.show();W.focus('');W.run(false);W.size(900,1100);return [grab(),joints()];};
-window.eyes=async(cm,d)=>{size(1600,900);W.setMe(kit(J.model,{cm}));await settle();W.show();W.demo(m,()=>{});W.eye('line',()=>{});W.run(false);W.size(1600,900);W.seek(d);return grab();};
+window.fit=async board=>{size(900,1100);W.begin();W.setMe(kit(board?{...J.athlete,sport:'board'}:J.model,{cm:178}));await settle();W.still(true);W.show();W.focus('');W.run(false);W.size(900,1100);return [grab(),joints()];};
+window.eyes=async(cm,d)=>{size(1600,900);W.begin();W.setMe(kit(J.model,{cm}));await settle();W.show();W.demo(m,()=>{});W.eye('line',()=>{});W.run(false);W.size(1600,900);W.seek(d);return grab();};
 window.ready=true;
 </script>`;
 // The stage keeps its rider and camera to itself, so lend this page a copy that hands them over.
-const lend=s=>s.replace("let focus = ''",`window.__stage=()=>({me,cam});let focus = ''`);
+const lend=s=>s.replace('    begin(){',"    _:window.__stage=()=>({me,cam}), begin(){");
 http.createServer((q,r)=>{const u=q.url.split('?')[0];if(u==='/'){r.setHeader('content-type','text/html');return r.end(page);}try{let b=fs.readFileSync(path.join(ROOT,path.normalize(u)));if(u==='/world.js')b=lend(b.toString());r.setHeader('content-type',{'.js':'text/javascript','.webp':'image/webp'}[path.extname(u)]||'application/octet-stream');r.end(b);}catch{r.statusCode=404;r.end();}}).listen(0,async function(){
   const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:1000,height:1100}});
   p.on('pageerror',e=>console.log('page:',e.message));p.on('console',m=>m.type()==='error'&&console.log(m.text().slice(0,300)));

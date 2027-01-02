@@ -42,7 +42,7 @@ function match(){
   both.setAttribute('aria-valuetext',$('when').textContent+'. '+$('gap').textContent);
 }
 both.oninput=match;$('lines').onclick=e=>{marked=!marked;e.target.textContent=marked?'Hide the lines':'Show the lines';e.target.setAttribute('aria-pressed',marked);match();};match();document.fonts?.ready.then(match);
-new IntersectionObserver((e,o)=>{if(!e[0].isIntersecting)return;o.disconnect();for(const v of views){v.s=new Image();v.s.onload=match;v.s.src=`/media/coach-${v.who}.webp`;}},{rootMargin:'600px'}).observe($('train'));
+new IntersectionObserver((e,o)=>{if(!e[0].isIntersecting)return;o.disconnect();for(const v of views){v.s=new Image();v.s.onload=match;v.s.src=`/media/coach2-${v.who}.webp`;}},{rootMargin:'600px'}).observe($('train'));
 
 /* The measured rider. Solid labels are in the game, dashed ones are to come. */
 const FIT={ski:{now:'Height and weight, ski length, width and mount point, boot sole length, and a DIN setting from the standard charts.',next:'The exact boots and bindings you ride, down to how they flex.'},
@@ -55,13 +55,13 @@ function measure(kind){
   const hip=mid('hip');line(hip[0]+70,hip[1]+30,630,hip[1]+30);tag(630,hip[1]+30,'Weight');
   const boot=p('footL')[0]>p('footR')[0]?p('footL'):p('footR');line(boot[0]+20,boot[1],630,boot[1]-10,true);tag(630,boot[1]-10,kind==='ski'?'Boots':'Foot angles',true);
   line(feet[0],feet[1]+70,feet[0],low+130);tag(feet[0]-(kind==='ski'?104:98),low+150,kind==='ski'?'Skis and DIN':'Board length');
-  $('tape').innerHTML=out.join('');$('fitPic').src=`/media/fit-${kind}.webp`;$('fitNow').textContent=FIT[kind].now;$('fitNext').textContent=FIT[kind].next;document.querySelectorAll('[data-fit]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.fit===kind));
+  $('tape').innerHTML=out.join('');$('fitPic').src=`/media/fit2-${kind}.webp`;$('fitNow').textContent=FIT[kind].now;$('fitNext').textContent=FIT[kind].next;document.querySelectorAll('[data-fit]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.fit===kind));
 }
 document.querySelectorAll('[data-fit]').forEach(b=>b.onclick=()=>measure(b.dataset.fit));measure('ski');
 
 /* The same jump from five eye heights. The other four pictures load when the slider is close. */
-const TALL=[145,160,175,190,205], up=$('tall'), look=()=>{const cm=TALL[up.value];fill(up);$('sight').src=`/media/eyes-${cm}.webp`;$('tallOut').textContent=cm+' cm';up.setAttribute('aria-valuetext',cm+' centimetres');};
-up.oninput=look;look();new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){o.disconnect();TALL.forEach(cm=>{new Image().src=`/media/eyes-${cm}.webp`;});}},{rootMargin:'300px'}).observe($('pov'));
+const TALL=[145,160,175,190,205], up=$('tall'), look=()=>{const cm=TALL[up.value];fill(up);$('sight').src=`/media/eyes2-${cm}.webp`;$('tallOut').textContent=cm+' cm';up.setAttribute('aria-valuetext',cm+' centimetres');};
+up.oninput=look;look();new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){o.disconnect();TALL.forEach(cm=>{new Image().src=`/media/eyes2-${cm}.webp`;});}},{rootMargin:'300px'}).observe($('pov'));
 
 /* The hills, one metre to one unit both ways. */
 const map=$('map'), NS='http://www.w3.org/2000/svg', H=HOMEDATA.hills;
