@@ -11,6 +11,7 @@ import {sighted,bent} from './sight.js';
 import {makeRest,VIEWS,makeLook,makeFollower,makeHand,strength,carried,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
 import {aim as aimAction,aimSelf,aimCell,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCrew,CREW as POSTED} from './crew.js';
+import './angles.js';
 const CREW=[...POSTED,'follow','angle'];
 import {makeSplit} from './split.js';
 import {makeParkView} from './parkview.js';
@@ -479,7 +480,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     ghost.last=time;
   }
   function rerun(f){
-    P.meet=P.eyes=null;
+    P.meet=P.eyes=P.lens=null;
     reel.t=f.src;
     const dt=f.dt;
     if(f.shot&&f.shot!==worn){const now=ACTIONCAM.clean(f.shot);worn=f.shot;if(JSON.stringify(now)!==JSON.stringify(action)){action=now;f.cut=true;lens();}}
@@ -495,7 +496,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       lastAir=P.surface==='air'?Math.max(0,P.y-course.height(P.s,P.x)):0;mountain.build(P.s-60,P.s+130);if(CREW.includes(view))mountain.build(P.s-420,P.s-60,true);
       left?.removeFromParent();left=null;me.bare=P.foot;me.equip(!P.foot);me.moved=null;
     }
-    outline.show(null);kit();animateRide(P,me,course);carry(P,me);shovel(P,me);me.shadow.visible=false;
+    outline.show(null);kit();if(view==='angle'&&ANGLES.LIST[f.angle?.id]?.reach)P.lens=reel.crew.shot(view,f.src,{look:f.look,size:f.size,much:0,angle:f.angle}).eye; // some shots are about the hand that comes at the glass
+    animateRide(P,me,course);carry(P,me);shovel(P,me);me.shadow.visible=false;
     if(f.cut)me.rest();
     drawGhost(f);
     // Snow is thrown up 60 times a second of the ride, however many pictures are drawn in that time.
@@ -1033,7 +1035,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       else if(f&&CREW.includes(view)){
         const c=reel.crew.shot(view,f.src,{look:f.look,size:f.size,tall,much,filmer:f.filmer,angle:f.angle,spot:f.spot});
         if(c.post!==reel.post)snap=true;reel.post=c.post;gaze.track=null;roll=0;
-        cam.position.set(...c.eye);cam.lookAt(...c.at);cam.rotateZ(c.roll);focal=c.far;
+        cam.position.set(...c.eye);
+        // A glove that comes at the lens pulls the picture part of the way over to it.
+        if(P.lens&&view==='angle'){let near=null,d=1.5;for(const h of me.hands){const at=h.getWorldPosition(new THREE.Vector3()), q=at.distanceTo(cam.position);if(q<d){d=q;near=at;}}const k=.55*Math.min(1,(1.5-d)/.7);if(near)c.at=c.at.map((v,i)=>v+(near.getComponent(i)-v)*k);}
+        cam.lookAt(...c.at);cam.rotateZ(c.roll);focal=c.far;
         fov=c.fov;if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
       }
       else{if(snap){follower.reset();hand.reset();}follower.step(real,P,x);
